@@ -133,6 +133,27 @@ Deno.test('gusset: with separate tine material, the side tines are tines and the
   } finally { Object.assign(PROP, saved); }
 });
 
+for (const iface of [false, 'flat', 'all']) Deno.test(`gusset: separateTines keeps side contact roles with iface=${iface}`, () => {
+  const saved = { iface: PROP.iface, separateTines: PROP.separateTines };
+  try {
+    PROP.iface = iface; PROP.separateTines = false;
+    const ordinary = build({ tines: false, layerHeight: 0.2 }).r;
+    PROP.separateTines = true;
+    const tagged = build({ tines: false, layerHeight: 0.2 }).r;
+    assert(ordinary.ok && tagged.ok, ordinary.reason ?? tagged.reason);
+    assert(JSON.stringify(tagged.tris.map((v) => v.slice(0, 3))) === JSON.stringify(ordinary.tris.map((v) => v.slice(0, 3))),
+           'role capture changed gusset geometry');
+    const side = tagged.tris.filter((v) => v[0] < 5), contacts = new Set(side.map((v) => v[4]));
+    assert(tagged.sideTines > 0 && contacts.size === tagged.sideTines, 'missing side contact records');
+    for (const record of contacts) {
+      assert(record?.role === 'tine', 'side tine misclassified as body or interface');
+      assert(record.contact?.direction[0] === -1 && record.contact.footprint.length === 4, 'side contact metadata lost');
+    }
+    assert(tagged.tris.some((v) => v[4]?.role === 'body'), 'missing gusset body');
+    assert(tagged.tris.some((v) => v[4]?.role === 'interface') === !!iface, 'incorrect gusset crest role');
+  } finally { Object.assign(PROP, saved); }
+});
+
 /** The side tines' layer cells, as [bottom, top] z, read off the geometry: every
  *  vertex past the side (x < 5) belongs to one. */
 function sideCells(r) {
