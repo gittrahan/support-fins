@@ -68,6 +68,18 @@ function inside([x, y], poly) {
   return c;
 }
 
+/** Face -> neighbour faces, CSR, from buildTopology's adjacency pairs; cached. */
+function adjacency(topo) {
+  if (topo._faceAdj) return topo._faceAdj;
+  const { nFaces, adjA, adjB } = topo;
+  const start = new Int32Array(nFaces + 1);
+  for (let e = 0; e < adjA.length; e++) { start[adjA[e] + 1]++; start[adjB[e] + 1]++; }
+  for (let f = 0; f < nFaces; f++) start[f + 1] += start[f];
+  const list = new Int32Array(start[nFaces]), at = start.slice(0, nFaces);
+  for (let e = 0; e < adjA.length; e++) { list[at[adjA[e]]++] = adjB[e]; list[at[adjB[e]]++] = adjA[e]; }
+  return (topo._faceAdj = { start, list });
+}
+
 /**
  * The downward counterbores of the part as posed.
  * @param topo   buildTopology's (pos, nrm, vid, nFaces)
@@ -82,32 +94,30 @@ function inside([x, y], poly) {
 export function findCounterbores(topo, result, rot, opts = {}) {
   const { pos, nrm, vid, nFaces } = topo;
   const off = result.offset;
-  const nv = topo.vertexCount;
-  const sx = new Float64Array(nv), sy = new Float64Array(nv), sz = new Float64Array(nv);
-  for (let f = 0; f < nFaces; f++) {
-    for (let k = 0; k < 3; k++) {
-      const p = (f * 3 + k) * 3, v = vid[f * 3 + k];
-      const x = pos[p], y = pos[p + 1], z = pos[p + 2];
-      sx[v] = rot[0] * x + rot[3] * y + rot[6] * z + off.x;
-      sy[v] = rot[1] * x + rot[4] * y + rot[7] * z + off.y;
-      sz[v] = rot[2] * x + rot[5] * y + rot[8] * z + off.z;
-    }
-  }
-  const zOf = (f) => (sz[vid[f * 3]] + sz[vid[f * 3 + 1]] + sz[vid[f * 3 + 2]]) / 3;
-  const zMin = (f) => Math.min(sz[vid[f * 3]], sz[vid[f * 3 + 1]], sz[vid[f * 3 + 2]]);
-  const zMax = (f) => Math.max(sz[vid[f * 3]], sz[vid[f * 3 + 1]], sz[vid[f * 3 + 2]]);
+  // seated z of corner c (face*3 + k), from the positions: no per-vertex pass
+  const cz = (c) => rot[2] * pos[c * 3] + rot[5] * pos[c * 3 + 1] + rot[8] * pos[c * 3 + 2] + off.z;
+  const zMin = (f) => Math.min(cz(f * 3), cz(f * 3 + 1), cz(f * 3 + 2));
+  const zMax = (f) => Math.max(cz(f * 3), cz(f * 3 + 1), cz(f * 3 + 2));
+  const zOf = (f) => (cz(f * 3) + cz(f * 3 + 1) + cz(f * 3 + 2)) / 3;
   const nz = (f) => rot[2] * nrm[f * 3] + rot[5] * nrm[f * 3 + 1] + rot[8] * nrm[f * 3 + 2];
 
-  // directed edge a->b -> its face; the face across it owns b->a
-  const owner = new Map();
-  const key = (a, b) => a * nv + b;
-  for (let f = 0; f < nFaces; f++) {
-    for (let k = 0; k < 3; k++) owner.set(key(vid[f * 3 + k], vid[f * 3 + (k + 1) % 3]), f);
-  }
-  const across = (a, b) => owner.get(key(b, a));
-
+  // a ceiling candidate is rare: one cheap pass, and out if there is none
   const flat = new Uint8Array(nFaces);
-  for (let f = 0; f < nFaces; f++) if (nz(f) < FLAT && zMin(f) > BED_EPS) flat[f] = 1;
+  let any = false;
+  for (let f = 0; f < nFaces; f++) if (nz(f) < FLAT && zMin(f) > BED_EPS) { flat[f] = 1; any = true; }
+  if (!any) return [];
+
+  // the face across edge a-b of f, from the topology's face adjacency (CSR, cached
+  // on the topology: it never changes with the pose)
+  const adj = adjacency(topo);
+  const across = (f, a, b) => {
+    for (let i = adj.start[f]; i < adj.start[f + 1]; i++) {
+      const g = adj.list[i], v0 = vid[g * 3], v1 = vid[g * 3 + 1], v2 = vid[g * 3 + 2];
+      if ((v0 === a || v1 === a || v2 === a) && (v0 === b || v1 === b || v2 === b)) return g;
+    }
+    return undefined;
+  };
+  const edges = (f) => [0, 1, 2].map((k) => [vid[f * 3 + k], vid[f * 3 + (k + 1) % 3], f * 3 + k]);
 
   const seen = new Uint8Array(nFaces);
   const found = [];
@@ -119,8 +129,8 @@ export function findCounterbores(topo, result, rot, opts = {}) {
     while (stack.length) {
       const f = stack.pop();
       faces.push(f);
-      for (let k = 0; k < 3; k++) {
-        const g = across(vid[f * 3 + k], vid[f * 3 + (k + 1) % 3]);
+      for (const [a, b] of edges(f)) {
+        const g = across(f, a, b);
         if (g !== undefined && flat[g] && !seen[g] && Math.abs(zOf(g) - z) < LEVEL) { seen[g] = 1; stack.push(g); }
       }
     }
@@ -131,15 +141,14 @@ export function findCounterbores(topo, result, rot, opts = {}) {
 
   function ringOf(faces, z) {
     const mine = new Set(faces);
-    const next = new Map();         // boundary a -> b
+    const next = new Map();         // boundary vertex a -> { b, wall: the face across, corner }
     for (const f of faces) {
-      for (let k = 0; k < 3; k++) {
-        const a = vid[f * 3 + k], b = vid[f * 3 + (k + 1) % 3];
-        const g = across(a, b);
+      for (const [a, b, corner] of edges(f)) {
+        const g = across(f, a, b);
         if (g === undefined) return null;          // an open edge: not a solid here
         if (mine.has(g)) continue;
         if (next.has(a)) return null;              // a pinched loop
-        next.set(a, b);
+        next.set(a, { b, wall: g, corner });
       }
     }
     const loops = [];
@@ -149,41 +158,41 @@ export function findCounterbores(topo, result, rot, opts = {}) {
       let v = start;
       do {
         if (!left.delete(v)) return null;
-        loop.push(v);
-        v = next.get(v);
-      } while (v !== start && v !== undefined);
-      if (v === undefined) return null;
+        loop.push(next.get(v));
+        v = next.get(v).b;
+      } while (v !== start && next.has(v));
+      if (v !== start) return null;
       loops.push(loop);
       if (loops.length > 2) return null;
     }
     if (loops.length !== 2) return null;
-    const plan = (loop) => loop.map((v) => [sx[v], sy[v]]);
+    const plan = (loop) => loop.map(({ corner: c }) => {
+      const x = pos[c * 3], y = pos[c * 3 + 1], zz = pos[c * 3 + 2];
+      return [rot[0] * x + rot[3] * y + rot[6] * zz + off.x, rot[1] * x + rot[4] * y + rot[7] * zz + off.y];
+    });
     let [outer, inner] = loops.map(plan);
     let [lo, li] = loops;
     if (Math.abs(shoelace(outer)) < Math.abs(shoelace(inner))) { [outer, inner] = [inner, outer]; [lo, li] = [li, lo]; }
     if (!inside(inner[0], outer)) return null;
 
     // the walls: the recess's go down from the outer loop, the hole's up from the inner
-    const wall = (loop, a, b) => across(loop[a], loop[b]);
-    for (let i = 0; i < lo.length; i++) {
-      const g = wall(lo, i, (i + 1) % lo.length);
+    for (const { wall: g } of lo) {
       if (!(zMin(g) < z - SIDE) || zMax(g) > z + SIDE) return null;
     }
     // the hole must rise past both stepped layers: climb its near-vertical faces
     const t1 = boundaryAbove(z, opts), t2 = layerAfter(t1, opts);
     let top = -Infinity;
     const climb = [], been = new Set();
-    for (let i = 0; i < li.length; i++) {
-      const g = wall(li, i, (i + 1) % li.length);
+    for (const { wall: g } of li) {
       if (zMin(g) < z - SIDE || !(zMax(g) > z + SIDE)) return null;
       if (!been.has(g)) { been.add(g); climb.push(g); }
     }
     while (climb.length && top < t2) {
       const f = climb.pop();
       top = Math.max(top, zMax(f));
-      for (let k = 0; k < 3; k++) {
-        const g = across(vid[f * 3 + k], vid[f * 3 + (k + 1) % 3]);
-        if (g !== undefined && !been.has(g) && Math.abs(nz(g)) < 0.2 && zMin(g) >= z - SIDE) { been.add(g); climb.push(g); }
+      for (let i = adj.start[f]; i < adj.start[f + 1]; i++) {
+        const g = adj.list[i];
+        if (!been.has(g) && Math.abs(nz(g)) < 0.2 && zMin(g) >= z - SIDE) { been.add(g); climb.push(g); }
       }
     }
     if (top < t2 - 1e-6) return null;
