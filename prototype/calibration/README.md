@@ -275,6 +275,18 @@ changing in the engine.
 - **2026-10-07, PLA (Matthew):** A (one wall ALONG the bore) is better than X (walls across).
   The engine's bore walls stay as they are.
 
+### punchout/ -- does a one-layer membrane let a downward counterbore print flat? (#504)
+Block on the plate with six counterbores opening downward, ceilings 5.0 mm up. Row M3
+(front): 6.5 mm recess, 3.4 mm hole; row M5 (back): 9.0 mm recess, 5.5 mm hole. Columns
+(raised on top): **0** no membrane (control), **1** one 0.2 mm layer across the screw hole
+at the ceiling, fused into the part (what the site would add), **2** two layers. No
+supports. Print at 0.2 mm layers, 0.2 mm first layer, supports OFF.
+For a user: from below, is each ceiling flat or sagged (0 vs 1 vs 2)? Did any membrane
+tear or droop while printing? Punch each out with a screwdriver or the screw: clean,
+or does it leave a lip? Does an M3 / M5 cap screw head seat flat? If 1 is flat and
+punches clean, the site adds one layer; if it tears, two.
+- **waiting on print.**
+
 ### sampler/ -- one part with every hard shape, as the site supports it (no setting)
 Not a rung coupon: a showcase that sets nothing. A spine on the plate with, front:
 40 / 30 / 20 deg ramps rising 10 mm (angle raised on top), a 20 mm ball, a 2 mm
