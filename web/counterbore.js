@@ -302,17 +302,18 @@ export function bridgedMask(topo, rot, offset, bores) {
  * (an open mesh: cut.js says why, and the part is built as modelled).
  * @param obj  { positions, colors? } in the part's own frame
  * @param opts { threshold, levels } or { threshold, layerHeight }
- * @returns { positions, colors, topology, result, bores }
+ * @returns { positions, colors, topology, result, bores, cutters } (cutters: the
+ *          negative parts subtracted, in the part's frame)
  */
 export async function stepCounterbores(obj, topo, result, rot, opts = {}) {
   const bores = findCounterbores(topo, result, rot, opts);
   if (!bores.length) return null;
   const w = await manifold();
-  const cut = await cutNegatives({ positions: obj.positions, colors: obj.colors ?? null,
-    extras: cutters(w, bores, rot, result.offset) });
+  const extras = cutters(w, bores, rot, result.offset);
+  const cut = await cutNegatives({ positions: obj.positions, colors: obj.colors ?? null, extras });
   if (cut.why || !cut.cut) return null;
   const topology = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: cut.positions } : null) });
   topology.bridged = bridgedMask(topology, rot, result.offset, bores);
   return { positions: cut.positions, colors: cut.colors, topology,
-    result: analyze(topology, opts.threshold ?? DEFAULT_THRESHOLD, rot), bores };
+    result: analyze(topology, opts.threshold ?? DEFAULT_THRESHOLD, rot), bores, cutters: extras };
 }

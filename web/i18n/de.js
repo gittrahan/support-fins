@@ -673,4 +673,12 @@ export default {
   "Full coverage was stopped early, with {area} mm² of overhang still bare — change any setting to build it in full": "Volle Abdeckung wurde vorzeitig gestoppt, {area} mm² Überhang sind noch ungestützt – ändere eine beliebige Einstellung, um sie vollständig zu erstellen",
   "the wall would cut into the part where its surface steps — draw two lines, one each side of the step": "die Wand würde dort in das Teil schneiden, wo seine Fläche eine Stufe hat — zeichne zwei Linien, eine auf jeder Seite der Stufe",
   "Too big for the build volume — the bigger the part, the longer fins take (minutes on a part metres across).": "Zu groß für den Bauraum — je größer das Teil, desto länger dauern die Finnen (Minuten bei einem Teil von mehreren Metern).",
+  "Bridge counterbores": "Senkungen überbrücken",
+  "flat, nothing to clean up": "flach, nichts nachzuarbeiten",
+  "A counterbore that opens downward gets two one-layer steps cut into its ceiling: a slot across the recess, then a rectangle round the hole. The slicer prints them as bridges, so the ceiling comes out flat with no supports and nothing to clean up. This changes the part by those two layers. Untick to keep the part as modelled.": "Eine nach unten offene Senkung bekommt zwei Stufen von je einer Schicht in ihre Decke geschnitten: einen Schlitz quer über die Vertiefung, dann ein Rechteck um das Loch. Der Slicer druckt sie als Brücken, sodass die Decke flach wird – ohne Stützen und ohne Nacharbeit. Das ändert das Teil um diese zwei Schichten. Abwählen, um das Teil wie modelliert zu lassen.",
+  "Counterbores": "Senkungen",
+  "{n} bridged in steps": {"one":"{n} in Stufen überbrückt","other":"{n} in Stufen überbrückt"},
+  "{n} as modelled": {"one":"{n} wie modelliert","other":"{n} wie modelliert"},
+  "Downward counterbores: the first layer over each ceiling is a slot across the recess and the next a rectangle round the hole, so they print as bridges, flat, with nothing to clean up.": "Nach unten offene Senkungen: Die erste Schicht über jeder Decke ist ein Schlitz quer über die Vertiefung, die nächste ein Rechteck um das Loch. So werden sie als Brücken gedruckt – flach, ohne Nacharbeit.",
+  "none needed: counterbores bridged in steps": {"one":"keine nötig: Senkung in Stufen überbrückt","other":"keine nötig: Senkungen in Stufen überbrückt"},
 };

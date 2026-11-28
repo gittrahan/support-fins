@@ -227,6 +227,7 @@
         type="button" class="note-info" id="s-fin-info" hidden
         aria-label="How these supports work, and what this pose leaves uncovered">i</button></dd>
     <dt><i class="sw sw-pad"></i><span data-i18n="Bed pad">Bed&nbsp;pad</span></dt> <dd id="s-pad">—</dd>
+    <dt id="s-bores-dt" hidden><span data-i18n="Counterbores">Counterbores</span></dt> <dd id="s-bores" hidden></dd>
     <dt data-i18n="Analysis">Analysis</dt>                            <dd id="s-time">—</dd>
   </dl>
   <div class="part-btns">
@@ -623,6 +624,12 @@
            default; Auto and Full only (hidden in Draw, ui/settings.js). -->
       <label data-tip-pic="curved-walls" data-i18n-title class="check" id="curved-walls-fld" title="Let the walls under a curved overhang bend with it down to the plate wherever they can, even at more plastic. Extra walls cover what the curves miss. Auto and Full coverage only.">
         <input type="checkbox" id="curved-walls"><span data-i18n="Curved walls">Curved walls</span> <span class="mut" data-i18n="follow the curve, more plastic">follow the curve, more plastic</span>
+      </label>
+      <!-- Bridge counterbores (#504, counterbore.js + ui/counterbores.js): a downward
+           counterbore's ceiling gets the stepped bridging trick cut in, for the pose.
+           Ticked by default; shown only when the part, as posed, has one. -->
+      <label data-i18n-title class="check" id="step-bores-fld" hidden title="A counterbore that opens downward gets two one-layer steps cut into its ceiling: a slot across the recess, then a rectangle round the hole. The slicer prints them as bridges, so the ceiling comes out flat with no supports and nothing to clean up. This changes the part by those two layers. Untick to keep the part as modelled.">
+        <input type="checkbox" id="step-bores" checked><span data-i18n="Bridge counterbores">Bridge counterbores</span> <span class="mut" data-i18n="flat, nothing to clean up">flat, nothing to clean up</span>
       </label>
     </div>
     <div class="group">

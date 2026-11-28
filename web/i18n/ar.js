@@ -594,4 +594,12 @@ export default {
   "Cancel": "إلغاء",
   "the wall would cut into the part where its surface steps — draw two lines, one each side of the step": "سيقطع الجدار القطعة عند الدرجة في سطحها — ارسم خطين، واحدًا على كل جانب من الدرجة",
   "Too big for the build volume — the bigger the part, the longer fins take (minutes on a part metres across).": "أكبر من حجم الطباعة — كلما كبرت القطعة طال إنشاء الزعانف (دقائق لقطعة بطول أمتار).",
+  "Bridge counterbores": "جسور للثقوب المتدرجة",
+  "flat, nothing to clean up": "مستوية، بلا تنظيف",
+  "A counterbore that opens downward gets two one-layer steps cut into its ceiling: a slot across the recess, then a rectangle round the hole. The slicer prints them as bridges, so the ceiling comes out flat with no supports and nothing to clean up. This changes the part by those two layers. Untick to keep the part as modelled.": "الثقب المتدرج المفتوح للأسفل يُقطع في سقفه درجتان بسماكة طبقة واحدة لكل منهما: شق عبر التجويف، ثم مستطيل حول الثقب. يطبعهما برنامج التقطيع كجسور، فيخرج السقف مستويًا بلا دعامات ولا تنظيف. هذا يغيّر القطعة بهاتين الطبقتين. ألغِ التحديد لإبقاء القطعة كما صُممت.",
+  "Counterbores": "الثقوب المتدرجة",
+  "{n} bridged in steps": {"zero":"{n} بجسور متدرجة","one":"{n} بجسور متدرجة","two":"{n} بجسور متدرجة","few":"{n} بجسور متدرجة","many":"{n} بجسور متدرجة","other":"{n} بجسور متدرجة"},
+  "{n} as modelled": {"zero":"{n} كما صُممت","one":"{n} كما صُمم","two":"{n} كما صُمما","few":"{n} كما صُممت","many":"{n} كما صُممت","other":"{n} كما صُممت"},
+  "Downward counterbores: the first layer over each ceiling is a slot across the recess and the next a rectangle round the hole, so they print as bridges, flat, with nothing to clean up.": "الثقوب المتدرجة المفتوحة للأسفل: الطبقة الأولى فوق كل سقف شق عبر التجويف، والتالية مستطيل حول الثقب، فتُطبع كجسور: مستوية، بلا تنظيف.",
+  "none needed: counterbores bridged in steps": {"zero":"لا حاجة: الثقوب المتدرجة مُجسَّرة بدرجات","one":"لا حاجة: الثقب المتدرج مُجسَّر بدرجات","two":"لا حاجة: الثقبان المتدرجان مُجسَّران بدرجات","few":"لا حاجة: الثقوب المتدرجة مُجسَّرة بدرجات","many":"لا حاجة: الثقوب المتدرجة مُجسَّرة بدرجات","other":"لا حاجة: الثقوب المتدرجة مُجسَّرة بدرجات"},
 };

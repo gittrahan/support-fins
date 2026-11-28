@@ -576,4 +576,12 @@ export default {
 	"Cancel": "Annuleren",
 	"the wall would cut into the part where its surface steps — draw two lines, one each side of the step": "de wand zou in het onderdeel snijden waar het oppervlak een trede heeft — teken twee lijnen, één aan elke kant van de trede",
 	"Too big for the build volume — the bigger the part, the longer fins take (minutes on a part metres across).": "Te groot voor het bouwvolume — hoe groter het onderdeel, hoe langer de vinnen duren (minuten bij een onderdeel van meters).",
+  "Bridge counterbores": "Verzinkingen overbruggen",
+  "flat, nothing to clean up": "vlak, niets na te werken",
+  "A counterbore that opens downward gets two one-layer steps cut into its ceiling: a slot across the recess, then a rectangle round the hole. The slicer prints them as bridges, so the ceiling comes out flat with no supports and nothing to clean up. This changes the part by those two layers. Untick to keep the part as modelled.": "Een verzinking die naar beneden opent krijgt twee treden van één laag in haar plafond: een sleuf dwars over de uitsparing, dan een rechthoek rond het gat. De slicer print ze als bruggen, zodat het plafond vlak wordt, zonder support en zonder nawerk. Dit verandert het onderdeel met die twee lagen. Vink uit om het onderdeel te laten zoals gemodelleerd.",
+  "Counterbores": "Verzinkingen",
+  "{n} bridged in steps": {"one":"{n} in treden overbrugd","other":"{n} in treden overbrugd"},
+  "{n} as modelled": {"one":"{n} zoals gemodelleerd","other":"{n} zoals gemodelleerd"},
+  "Downward counterbores: the first layer over each ceiling is a slot across the recess and the next a rectangle round the hole, so they print as bridges, flat, with nothing to clean up.": "Naar beneden open verzinkingen: de eerste laag boven elk plafond is een sleuf dwars over de uitsparing en de volgende een rechthoek rond het gat, zodat ze als bruggen printen: vlak, zonder nawerk.",
+  "none needed: counterbores bridged in steps": {"one":"niet nodig: verzinking in treden overbrugd","other":"niet nodig: verzinkingen in treden overbrugd"},
 };

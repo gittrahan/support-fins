@@ -18,7 +18,7 @@ import { drawnWalls, drawMsg, selectedWall, selectedNote, drawShown, drawMateria
 import {
   finMode, finsVisible, materialDensity, syncSectionSums, autoLike,
 } from './settings.js';
-import { analysisTiming, topology, lastResult, rotM3 } from './part.js';
+import { analysisTiming, part, topology, lastResult, rotM3 } from './part.js';
 import { islandsBuilt } from './islands.js';
 import { ifaceMaterial } from './scene.js';
 import { activeAdded, activeWalls, finMaterial, padMaterial, builtRequest } from './finbuild.js';
@@ -383,10 +383,16 @@ function updateFinReadout(built, ms) {
     : '';
   const noneNeeded = !n && !removedN && !sw?.count
     && !(drawShown() && drawnWalls.length) && onlySmallHoles(built);
+  // the counterbores' steps took the only overhang (ui/counterbores.js): nothing to fin
+  const bridged = part?.userData.step?.count ?? 0;
+  const bridgedOnly = bridged > 0 && !n && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
+    && lastResult?.regions.length === 0 && !built.unserved && !built.floating?.length
+    && !(built.seating?.kind === 'point' && !built.pad);
   box.textContent = (autoTxt + ribTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded
     ? tn('none needed: small hole left for bridging', 'none needed: small holes left for bridging', built.smallHoleRegions)
-    : t('none possible'));
-  box.classList.toggle('warn', n === 0 && !drawnOk && !sw?.count && !noneNeeded);
+    : bridgedOnly ? tn('none needed: counterbore bridged in steps', 'none needed: counterbores bridged in steps', bridged)
+      : t('none possible'));
+  box.classList.toggle('warn', n === 0 && !drawnOk && !sw?.count && !noneNeeded && !bridgedOnly);
 
   // `lead` = short + must-see, stays in the panel; `help` = how-it-works and
   // how-to-fix, goes behind the (i). Split so the panel doesn't read as a wall.
