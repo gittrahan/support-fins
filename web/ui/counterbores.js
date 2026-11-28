@@ -65,6 +65,7 @@ let found = 0;
 let none = null;          // { topology, key, found }
 let job = 0;
 let cutting = 0;          // the live part's cut in flight (its build waits on it)
+let inflight = null;      // { key, topology } it is for
 /** Is the live part being cut? An export waits as for a build (finbuild.js buildPending). */
 export const stepping = () => cutting > 0;
 
@@ -108,21 +109,25 @@ export async function stepMesh(mesh, topology, rot, threshold, stale = () => fal
  * settings? True when the build has to wait -- the part was put back as modelled or
  * is being cut, and `reshade` re-analyses it (and so asks again) once it is -- false
  * to build now.
- * @param live { mesh, topology, rot, threshold, setTopology, reshade, waiting }
+ * @param live { mesh, topology, result (its analysis as posed), rot, threshold, setTopology, reshade, waiting }
  */
-export function stepGate({ mesh, topology, rot, threshold, setTopology, reshade, waiting }) {
+export function stepGate({ mesh, topology, result, rot, threshold, setTopology, reshade, waiting }) {
   const key = stepKey(rot), s = mesh.userData.step;
   if (s && s.key === key) { syncStepUI(mesh); return false; }
   if (s) { setTopology(unstep(mesh)); reshade(); return true; }
+  // the same cut already on its way (a slider dragged meanwhile): wait for it
+  if (cutting && inflight?.key === key && inflight.topology === topology) { waiting(); return true; }
   if (none && none.topology === topology && none.key === key) { found = none.found; syncStepUI(mesh); return false; }
   const grid = gridOf();
-  found = findCounterbores(topology, analyze(topology, threshold, rot), rot, grid).length;
+  found = findCounterbores(topology, result, rot, grid).length;
   if (!found || !ticked()) { none = { topology, key, found }; syncStepUI(mesh); return false; }
   const id = ++job;
+  inflight = { key, topology };
   waiting();
   cutting++;
   stepMesh(mesh, topology, rot, threshold, () => id !== job).finally(() => cutting--).then((r) => {
     if (id !== job) return;
+    inflight = null;
     if (r.failed || !mesh.userData.step) { none = { topology, key, found: 0 }; found = 0; }
     else setTopology(r.topology);
     syncStepUI(mesh);
@@ -132,4 +137,4 @@ export function stepGate({ mesh, topology, rot, threshold, setTopology, reshade,
 }
 
 /** A new part, or none: forget the last look. */
-export function forgetSteps() { found = 0; none = null; job++; }
+export function forgetSteps() { found = 0; none = null; inflight = null; job++; syncStepUI(null); }

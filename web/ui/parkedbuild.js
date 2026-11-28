@@ -69,8 +69,10 @@ function next() {
   for (const m of plate.models) if (m.stash?.fins && parked(m)) ghostLook(m.stash.fins, m.stash.finsKey === key);
   if (job) {
     if (job.key === key && current(job)) return;      // its reply calls next
-    worker?.terminate();                              // built for settings since changed
-    worker = undefined;
+    if (!job.stepping) {                              // built for settings since changed
+      worker?.terminate();
+      worker = undefined;
+    }
     job = null;
   }
   const m = plate.models.find((s) => parked(s) && s.stash.finsKey !== key);

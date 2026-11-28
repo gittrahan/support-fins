@@ -355,7 +355,7 @@ export function refreshFins() {
 
   // a downward counterbore is cut into its stepped bridges first (ui/counterbores.js):
   // the build waits for the cut, and runs on the part that prints
-  if (stepGate({ mesh: part, topology, rot: rotM3.elements, threshold, setTopology: setLiveTopology, reshade: shade,
+  if (stepGate({ mesh: part, topology, result: lastResult, rot: rotM3.elements, threshold, setTopology: setLiveTopology, reshade: shade,
     waiting: () => { supersedeBuild(); markFinsStale(); armSpinner(); } })) return;
 
   finT0 = performance.now();

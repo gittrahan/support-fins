@@ -53,6 +53,16 @@ Deno.test('counterbore: the steps follow the print\'s own layers (a 0.3 mm first
   assertClose(c.t2, 5.5, 1e-6, 'rectangle one layer more');
 });
 
+Deno.test('counterbore: past the end of the layer list the top height repeats, the same way every time', () => {
+  // a list that stops at 2.1 (0.3 first layer, 0.2 after): 4.9, 5.1 extrapolated, so the
+  // ceiling (5.0) sits on a layer's middle -- it snaps as the full list does
+  const levels = [0, 0.3];
+  while (levels.at(-1) < 2) levels.push(+(levels.at(-1) + 0.2).toFixed(6));
+  const [c] = found('counterbore_down', IDENTITY3, { levels });
+  assertClose(c.t1, 5.3, 1e-6, 'slot layer top, extrapolated');
+  assertClose(c.t2, 5.5, 1e-6, 'rectangle layer top, extrapolated');
+});
+
 Deno.test('counterbore: turned on the plate it is still found; tilted or upside down it is not', () => {
   assert(found('counterbore_down', rotZ(30)).length === 1, 'turned 30 deg about z');
   assert(found('counterbore_down', rotX(30)).length === 0, 'tilted: the ring is no longer level');
