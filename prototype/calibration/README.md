@@ -287,7 +287,8 @@ supports OFF.
 For a user: from below, is each ceiling flat or sagged? Did S's bridges and square print
 clean? Cut out P's layer: clean, or a lip? Does an M3 / M5 cap screw head seat flat in
 each? If S is as flat as P, the site uses S (nothing to clean up).
-- **waiting on print.**
+- **2026-11-28 (Matthew):** 0 bad (sagged); S and P both good, S "flat as can be". The site
+  uses S: nothing to clean up.
 
 ### sampler/ -- one part with every hard shape, as the site supports it (no setting)
 Not a rung coupon: a showcase that sets nothing. A spine on the plate with, front:
