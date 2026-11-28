@@ -87,7 +87,7 @@ const mx = (a) => a.reduce((p, q) => (q > p ? q : p), -Infinity);
 export function tracedWalls(topo, result, rot, opts = {}) {
   // the Coverage slider sets the spacing: sparse (0) spacingSparse, the default (0.5)
   // `spacing`, dense (1) spacingDense, linear between
-  const cov = Math.max(0, Math.min(1, opts.coverage ?? 0.5));
+  const cov = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
   const spacing = opts.tracedSpacing ?? (cov <= 0.5
     ? TRACED.spacingSparse + (TRACED.spacing - TRACED.spacingSparse) * cov / 0.5
     : TRACED.spacing + (TRACED.spacingDense - TRACED.spacing) * (cov - 0.5) / 0.5);
@@ -116,13 +116,15 @@ function layout(topo, result, rot, opts, spacing) {
   const hits = (x, y) => {
     const H = [];
     for (const f of tgrid.get(gk(Math.floor(x / CELL), Math.floor(y / CELL))) ?? []) {
-      const p = V(f, 0), q = V(f, 1), r = V(f, 2);
-      const d = (q[1] - r[1]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[1] - r[1]); if (Math.abs(d) < 1e-9) continue;
-      const u = ((q[1] - r[1]) * (x - r[0]) + (r[0] - q[0]) * (y - r[1])) / d, v = ((r[1] - p[1]) * (x - r[0]) + (p[0] - r[0]) * (y - r[1])) / d;
+      // (no arrays per triangle: this runs a few times per mm of every fin)
+      const o = f * 9, px = tris[o], py = tris[o + 1], pz = tris[o + 2], qx = tris[o + 3], qy = tris[o + 4], qz = tris[o + 5];
+      const rx = tris[o + 6], ry = tris[o + 7], rz = tris[o + 8];
+      const d = (qy - ry) * (px - rx) + (rx - qx) * (py - ry); if (Math.abs(d) < 1e-9) continue;
+      const u = ((qy - ry) * (x - rx) + (rx - qx) * (y - ry)) / d, v = ((ry - py) * (x - rx) + (px - rx) * (y - ry)) / d;
       if (u < -1e-9 || v < -1e-9 || u + v > 1 + 1e-9) continue;
-      const a = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], b = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-      const nz = a[0] * b[1] - a[1] * b[0], L = Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], nz);
-      H.push({ z: u * p[2] + v * q[2] + (1 - u - v) * r[2], nz: nz / L });
+      const ax = qx - px, ay = qy - py, az = qz - pz, bx = rx - px, by = ry - py, bz = rz - pz;
+      const nz = ax * by - ay * bx, L = Math.hypot(ay * bz - az * by, az * bx - ax * bz, nz);
+      H.push({ z: u * pz + v * qz + (1 - u - v) * rz, nz: nz / L });
     }
     return H;
   };
@@ -249,9 +251,17 @@ function layout(topo, result, rot, opts, spacing) {
       const p0 = at(t0), p1 = at(t1), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
       const nx = -(p1[1] - p0[1]) / L, ny = (p1[0] - p0[0]) / L;
       for (const d of TRACED.shifts) {
-        const n0 = props.length;
+        const n0 = props.length, m0 = triangles.length, c0 = tines, k0 = globalThis.__TINECAP?.length;
         piece(kind, (t) => { const q = at(t); return [q[0] + nx * d, q[1] + ny * d]; }, len, t0, t1, { ...extra, shifted: true }, depth);
-        if (props.length > n0) return;
+        const got = props.slice(n0).reduce((sum, q) => sum + (q.span ?? 0), 0);
+        if (got >= 0.5 * lenMm) return;
+        // too little of it built: take it back and try the next shift (tines out of the capture too)
+        if (props.length > n0) {
+          if (globalThis.__TINECAP) globalThis.__TINECAP.length = k0;
+          stats.walls -= props.length - n0;
+          for (const q of props.slice(n0)) stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill' }[q.traced] ?? 'cross']--;
+          props.length = n0; triangles.length = m0; tines = c0;
+        }
       }
     }
     refuse((r.reason ?? 'refused').split(' — ')[0]);
@@ -442,12 +452,15 @@ function layout(topo, result, rot, opts, spacing) {
   sheets.sort((p, q) => q.area - p.area);
   const areas = sheets.filter((S) => S.kind === 'area'), par = areas.map((_, i) => i);
   const find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
-  const plan = areas.map((S) => new Set(S.own.keys()));
-  for (let a = 0; a < areas.length; a++) {
-    for (let b = a + 1; b < areas.length; b++) {
-      let both = 0; for (const k of plan[b]) if (plan[a].has(k)) both++;
-      if (both >= TRACED.groupOverlap * Math.min(plan[a].size, plan[b].size)) par[find(b)] = find(a);
-    }
+  // shared cells per pair of areas, from each cell's owners (not every pair x every cell)
+  const owners = new Map(), both = new Map();
+  areas.forEach((S, i) => { for (const k of S.own.keys()) { let l = owners.get(k); if (!l) owners.set(k, (l = [])); l.push(i); } });
+  for (const l of owners.values()) {
+    for (let x = 0; x < l.length; x++) for (let y = x + 1; y < l.length; y++) { const key = l[x] * 100003 + l[y]; both.set(key, (both.get(key) ?? 0) + 1); }
+  }
+  for (const [key, n] of both) {
+    const a = Math.floor(key / 100003), b = key % 100003;
+    if (n >= TRACED.groupOverlap * Math.min(areas[a].own.size, areas[b].own.size)) par[find(b)] = find(a);
   }
   const groups = new Map();
   areas.forEach((S, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(S); });
@@ -472,7 +485,8 @@ function layout(topo, result, rot, opts, spacing) {
 /** Auto with `opts.traced` (fins.js): `base` the seating and bed pad as Draw builds them, the traced walls, the fill pass under the regions they
  *  left mostly bare (a lattice's struts, a surface no line fitted), then Auto's angled
  *  wedges on the broad leaning faces no wall serves -- the two fallbacks at the normal
- *  wall width. Traced walls carry their own cross fins, so they get no face ribs.
+ *  wall width. Parallel and cross fins carry no face ribs (the cross fins tie them); arcs
+ *  rib themselves (drawnWall braceTall) and fill walls get tall.js's ribs as in Full.
  *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
  *  fill pass merged onto `built`. */
 export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) {
