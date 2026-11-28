@@ -74,7 +74,8 @@ export const TRACED = {
   wedgeHeld: 0.5,    // fins.js: Auto's wedge goes on a leaning patch the walls near it hold less of than this
   fillShare: 0.5,
   fillMin: 10,
-  minFinger: 15,     // mm of strip (cells x cell): a shorter gap the fins missed stays to the fill
+  minFinger: 15,
+  maxRing: 0.75,     // share of a closed ring its arcs go round (the least overhanging rest shows red)     // mm of strip (cells x cell): a shorter gap the fins missed stays to the fill
   // mm over the bed: with no traced wall below this, the wedges reaching down here are built anyway (grip)
   gripZ: 5,
 };
@@ -216,8 +217,9 @@ function layout(topo, result, rot, opts, spacing) {
                      plateOnly: opts.plateOnly === true, topo, rot, offset: result.offset,
                      keepClear: result.excludedSupportVolumes };
   const triangles = [], props = [];
-  const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
+  const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, ringsCapped: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
   let tines = 0, TARGET = null;
+  const ringLeft = [];
   // below this the first layers self-support (draw.js squatWall: a squat wall needs minHeightSquat under the gap)
   const LOW = PROP.minHeightSquat + PROP.gap + 0.05;
   // the overrun past the red stays on faces within 10 deg of the angle (not up a steep neighbour)
@@ -444,10 +446,30 @@ function layout(topo, result, rot, opts, spacing) {
     const near = rest.reduce((p, m) => (Math.hypot(m.i - e0.i, m.j - e0.j) < Math.hypot(p.i - e0.i, p.j - e0.j) ? m : p));
     const d1 = bfs([far(bfs([near], gap))], gap);
     const bins = new Map();
-    for (const [k, v] of d1) { const b = Math.floor(v * c / 2), m = S.own.get(k), s = bins.get(b) ?? [0, 0, 0]; s[0] += m.i * c; s[1] += m.j * c; s[2]++; bins.set(b, s); }
-    const pts = [...bins.entries()].sort((p, q) => p[0] - q[0]).map(([, s]) => [s[0] / s[2], s[1] / s[2]]);
+    for (const [k, v] of d1) {
+      const b = Math.floor(v * c / 2), m = S.own.get(k), s = bins.get(b) ?? [0, 0, 0, 0];
+      s[0] += m.i * c; s[1] += m.j * c; s[2]++; s[3] += -m.n[2] / (Math.hypot(...m.n) || 1); bins.set(b, s);
+    }
+    const sorted = [...bins.entries()].sort((p, q) => p[0] - q[0]);
+    let pts = sorted.map(([, s]) => [s[0] / s[2], s[1] / s[2]]), steep = sorted.map(([, s]) => s[3] / s[2]);
     if (pts.length < 3) return;
-    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const along = (P) => { const a = [0]; for (let i = 1; i < P.length; i++) a.push(a[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return a; };
+    let cum = along(pts);
+    // a CLOSED ring (its two ends meet) gets arcs round at most maxRing of it (Matthew
+    // 2026-11-28: a full circle of fins is a bit much). The quarter left out is the one
+    // closest to the angle, the least overhanging; it shows red, it isn't hidden.
+    const loop = cum.at(-1) + Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]);
+    if (kind === 'arc' && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) <= 6 && loop > 30) {
+      const n = pts.length, drop = Math.max(1, Math.round(n * (1 - TRACED.maxRing)));
+      let bi = 0, best = Infinity;
+      for (let i = 0; i < n; i++) { let sum = 0; for (let k = 0; k < drop; k++) sum += steep[(i + k) % n]; if (sum < best) { best = sum; bi = i; } }
+      // keep the rest, starting just after the dropped window, in loop order
+      const keep = []; for (let k = drop; k < n; k++) keep.push((bi + k) % n);
+      pts = keep.map((i) => pts[i]); steep = keep.map((i) => steep[i]);
+      if (pts.length < 3) return;
+      cum = along(pts);
+      stats.ringsCapped++;
+    }
     if (cum[cum.length - 1] < minLen) return false;   // (along its middle: a finger's length)
     const len = cum[cum.length - 1] + 4;   // 2 mm past each end
     const ext = (p, q, e) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [q[0] + (q[0] - p[0]) / L * e, q[1] + (q[1] - p[1]) / L * e]; };
@@ -490,7 +512,14 @@ function layout(topo, result, rot, opts, spacing) {
   for (const S of sheets) {
     stats.sheets[S.kind]++;
     if (S.kind === 'tiny') continue;
-    if (S.kind === 'band') { layBand(S); continue; }
+    if (S.kind === 'band') {
+      // a band its arcs went along keeps its gaps (a capped ring's quarter, a stretch the
+      // builder refused) red: the fill would only scatter stubs along a ring
+      const n0 = props.length;
+      layBand(S);
+      if (props.length > n0) for (const m of S.own.values()) ringLeft.push([m.i * c, m.j * c, m.z - PROP.gap]);
+      continue;
+    }
     const list = [...S.own.values()], h = heading(list);
     const rad = !S.shared && h.coherence < TRACED.coherent ? radial(list) : null;
     if (rad && rad.score > TRACED.radial) laySpokes(S, list, rad);
@@ -521,7 +550,7 @@ function layout(topo, result, rot, opts, spacing) {
       if (layBand(F, 'finger', TRACED.minFinger)) stats.sheets.finger++;
     }
   }
-  return { triangles, props, tines, stats };
+  return { triangles, props, tines, stats, ringLeft };
 }
 
 /** Auto with `opts.traced` (fins.js): `base` the seating and bed pad as Draw builds them, the traced walls, the fill pass under the regions they
@@ -601,7 +630,10 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   // missed by a little stays a gap -- filling it scatters stubs, the look this replaces).
   // At least the default density: a sparse slider must not starve a region they skipped.
   const fillCov = Math.max(coverage, FIN.coverDefault);
-  const left = bareByRegion(topo, result, rot, { coverage: fillCov }, built);
+  // (a band the arcs went along counts as held here: its gaps -- a capped ring's quarter,
+  // a stretch the builder refused -- would only get stubs back from the fill)
+  const left = bareByRegion(topo, result, rot, { coverage: fillCov },
+    t.ringLeft.length ? { ...built, fins: [...built.fins, { kind: 'prop', line: t.ringLeft }] } : built);
   const fillRegions = new Set(left.flatMap((r, ri) => (r.bare >= TRACED.fillShare * r.total && r.bare >= TRACED.fillMin ? [ri] : [])));
   let fillWalls = 0;
   if (fillRegions.size) {
