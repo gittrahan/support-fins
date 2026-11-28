@@ -32,6 +32,7 @@
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
  *   downhill.js   downhill walls kept only if the whole build is no worse (#25)
+ *   traced.js     Traced fins (opts.traced, Auto): long parallel fins per surface
  *
  * Each module imports only modules above it in this list and never fins.js.
  */
@@ -50,6 +51,7 @@ import { bareArea, fillCoverage, heldRegions } from './fins/fill.js';
 import { findIslands } from './islands.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch, unservedAfterWedges, wedgeVeto } from './fins/wedges.js';
 import { judgeDownhill } from './fins/downhill.js';
+import { tracedBuild } from './fins/traced.js';
 import { automaticTargets } from './fins/coverage.js';
 import { bends, CURVED } from './prop/curved.js';
 import { applyNozzle, applyWallLines } from './nozzle.js';
@@ -335,6 +337,14 @@ function buildFinsCore(topo, result, rot, opts = {}) {
   // rather than a plain breakaway prop); 'prop' proper leaves them off. The old
   // leaning-fin machinery (rankSites / chooseSpan / buildFin) was deleted once
   // nothing reached it; git history has it.
+  // Traced fins (fins/traced.js, behind the flag): the seating and pad as Draw builds them,
+  // then its own walls, with Auto's wedges and the fill pass as fallbacks
+  if (mode === 'auto' && opts.traced === true) {
+    const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
+    return tracedBuild(topo, result, rot, opts, {
+      base: buildFinsCore(topo, result, rot, { ...opts, mode: 'draw' }),
+      pitch: coverPitch(coverage), withFill: (o, built) => withFill(topo, result, rot, o, built) });
+  }
   if (mode === 'auto' || mode === 'stabilize' || mode === 'full') {
     // Downhill walls (issue #25) stay only if the whole build is no worse for them:
     // see fins/downhill.js. Unset = judge both; true / false = build that one.
