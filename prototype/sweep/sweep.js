@@ -113,7 +113,7 @@ const POSES = {
 const FULL_ONLY_POSES = { x30: rotX(30) };
 const COVERAGES = [0, 0.5, 1];               // sparse, default, dense
 const { fullSetModels, fullVariants, FULL_POSES, FULL_OPTS } = FULL ? await import('./full-set.js') : {};
-const { deepWalls } = FULL ? await import('./deep.js') : {};
+const { deepWalls } = FULL || 'measure' in args ? await import('./deep.js') : {};
 const poses = FULL ? FULL_POSES.map((p) => [p, POSES[p] ?? FULL_ONLY_POSES[p]]) : Object.entries(POSES);
 const variants = FULL ? fullVariants
   : () => COVERAGES.map((coverage) => [`cov${coverage}`, { mode: 'auto', bedPad: true, tines: true, coverage }]);
@@ -188,6 +188,9 @@ function coverage(part, sup) {
   return total > 0 ? r2((100 * served) / total) : null;
 }
 
+// --opts '<json>': extra buildFins options on every case (e.g. '{"traced":true}', to sweep a
+// flagged path against the same engine without it)
+const EXTRA = args.opts ? JSON.parse(args.opts) : {};
 const only = args.only ? new Set(JSON.parse(Deno.readTextFileSync(args.only))) : null;
 if (args.export) Deno.mkdirSync(args.export, { recursive: true });
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -202,7 +205,7 @@ for (const [name, pos] of models) {
         globalThis.__TINECAP = [];
         const t0 = performance.now();
         const res = analyze(topo, 45, rot);
-        const b = buildFins(topo, res, rot, FULL ? { ...FULL_OPTS, ...opts, islands: findIslands(topo, res, rot) } : opts);
+        const b = buildFins(topo, res, rot, FULL ? { ...FULL_OPTS, ...opts, ...EXTRA, islands: findIslands(topo, res, rot) } : { ...opts, ...EXTRA });
         const ms = performance.now() - t0;
         const caps = globalThis.__TINECAP;
         const walls = (b.props || []).filter((p) => p.line && p.line.length && !p.squat);
@@ -228,7 +231,8 @@ for (const [name, pos] of models) {
           cov: coverage(part, b.triangles),
           hash: meshHash(b.triangles, b.padTriangles || []),
         };
-        if (FULL) {
+        // --measure: Full's mesh grams, bare area and deep walls on any sweep (a flagged path vs off)
+        if (FULL || 'measure' in args) {
           const deep = deepWalls(pos, rot, res.offset, b.fins, b.triangles);
           // b.volume leaves the fill walls out, so read the plastic off the mesh, as
           // the page's readout does
