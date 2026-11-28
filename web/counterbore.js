@@ -44,7 +44,9 @@ function boundaryAbove(z, { levels, layerHeight = 0.2 }) {
   if (levels?.length > 1) {
     for (let i = 1; i < levels.length; i++) if ((levels[i - 1] + levels[i]) / 2 > z + 1e-6) return levels[i];
     const n = levels.length, h = levels[n - 1] - levels[n - 2];
-    return levels[n - 1] + Math.max(1, Math.ceil((z - levels[n - 1]) / h + 0.5)) * h;
+    // past the list the top layer's height repeats; the same nudge as the uniform grid,
+    // so a ceiling on a layer's middle snaps the same way every time
+    return levels[n - 1] + Math.max(1, Math.floor((z + 1e-6 - levels[n - 1]) / h + 0.5) + 1) * h;
   }
   return (Math.floor((z + 1e-6) / layerHeight + 0.5) + 1) * layerHeight;
 }
@@ -271,7 +273,8 @@ export function cutters(w, bores, rot, offset) {
 /**
  * The cut part's bridged faces, as a mask for its topology (topo.bridged, which
  * analyze skips): after the cut the ceiling, the slot's roof and the rectangle's
- * corners all face down inside the recess outline, and every one is a bridge the
+ * corners are level faces inside the recess outline at those three heights, and
+ * every one is a bridge the
  * trick prints -- not an overhang to fin, nor to count as bare. For the pose it was
  * cut in: a new pose is a new cut, from the uncut part.
  * @param topo the CUT part's topology; `bores` from findCounterbores on the uncut
@@ -281,7 +284,8 @@ export function bridgedMask(topo, rot, offset, bores) {
   const { pos, nFaces, nrm } = topo;
   const mask = new Uint8Array(nFaces);
   for (let f = 0; f < nFaces; f++) {
-    if (rot[2] * nrm[f * 3] + rot[5] * nrm[f * 3 + 1] + rot[8] * nrm[f * 3 + 2] > -0.5) continue;
+    // level faces only (a chamfer at the hole's edge is a real overhang, and stays one)
+    if (rot[2] * nrm[f * 3] + rot[5] * nrm[f * 3 + 1] + rot[8] * nrm[f * 3 + 2] > -0.99) continue;
     let x = 0, y = 0, z = 0;
     for (let k = 0; k < 3; k++) {
       const p = (f * 3 + k) * 3, px = pos[p], py = pos[p + 1], pz = pos[p + 2];
@@ -290,7 +294,8 @@ export function bridgedMask(topo, rot, offset, bores) {
       z += rot[2] * px + rot[5] * py + rot[8] * pz;
     }
     x = x / 3 + offset.x; y = y / 3 + offset.y; z = z / 3 + offset.z;
-    if (bores.some((b) => z > b.z - LEVEL && z < b.t2 + LEVEL && inside([x, y], b.outer))) mask[f] = 1;
+    // at the ceiling, the slot's roof or the rectangle's: the trick's three bridge heights
+    if (bores.some((b) => [b.z, b.t1, b.t2].some((h) => Math.abs(z - h) < LEVEL) && inside([x, y], b.outer))) mask[f] = 1;
   }
   return mask;
 }
