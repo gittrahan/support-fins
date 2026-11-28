@@ -3,6 +3,7 @@
  * model of the plate (ui/models.js), each where it stands; an STL, the model being
  * edited.
  */
+import { stepCutters } from './counterbores.js';
 import * as THREE from 'three';
 import { writeBinarySTL, download } from '../stl.js';
 import { writePlate3MF } from '../threemf.js';
@@ -81,7 +82,11 @@ function modelGeometry({ mesh, topology, rot, offset, name: partName, added, lay
   const kept = slicer && centre ? {
     partTris: toPrint(slicer.positions, centre),
     colors: slicer.colors,
-    extras: slicer.extras.map((e) => ({ kind: e.kind, name: e.name, settings: e.settings, tris: toPrint(e.positions, centre) })),
+    extras: [...slicer.extras.map((e) => ({ kind: e.kind, name: e.name, settings: e.settings, tris: toPrint(e.positions, centre) })),
+      // the counterbore steps (ui/counterbores.js) cut the part the fins are for; the
+      // uncut part written here takes them as a negative part, as the slicer's own
+      ...stepCutters(mesh).map((e) => ({ kind: 'negative', name: 'counterbore steps', tris: toPrint(e.positions),
+        ...((model ? model.form['material-format'] : el('material-format').value) === 'prusa2' ? { settings: { prusa2: [] } } : {}) }))],
   } : null;
   // the two settings the slicer must match, carried in the file name (#279)
   const savedNozzle = model ? Number(model.form.nozzle ?? nozzle) : nozzle;

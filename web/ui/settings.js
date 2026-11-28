@@ -336,6 +336,7 @@ el('tall-ribs-height').addEventListener('change', () => {
 });
 // Curved walls (#25): read by Auto's build in the Worker (finbuild.js finOpts).
 el('curved-walls').addEventListener('change', () => { syncCoverageUI(); refreshFins(); });
+el('step-bores').addEventListener('change', () => refreshFins());
 
 // Interface material (GitHub #21): a wall's top band becomes its own solid, exported
 // as a part of the supports in the 3MF -- under flat contacts, or everywhere (tines

@@ -665,4 +665,12 @@ export default {
   "Stop building and turn fins off.": "Pare de gerar e desligue as aletas.",
   "the wall would cut into the part where its surface steps — draw two lines, one each side of the step": "a parede cortaria a peça onde a superfície tem um degrau — desenhe duas linhas, uma de cada lado do degrau",
   "Too big for the build volume — the bigger the part, the longer fins take (minutes on a part metres across).": "Grande demais para o volume de impressão — quanto maior a peça, mais as aletas demoram (minutos numa peça de vários metros).",
+  "Bridge counterbores": "Pontes em escareados",
+  "flat, nothing to clean up": "plano, nada para limpar",
+  "A counterbore that opens downward gets two one-layer steps cut into its ceiling: a slot across the recess, then a rectangle round the hole. The slicer prints them as bridges, so the ceiling comes out flat with no supports and nothing to clean up. This changes the part by those two layers. Untick to keep the part as modelled.": "Um escareado aberto para baixo recebe dois degraus de uma camada cortados no seu teto: uma ranhura através do rebaixo e depois um retângulo à volta do furo. O fatiador imprime-os como pontes, por isso o teto sai plano, sem suportes e sem nada para limpar. Isto altera a peça nessas duas camadas. Desmarque para manter a peça como modelada.",
+  "Counterbores": "Escareados",
+  "{n} bridged in steps": {"one":"{n} com pontes em degraus","many":"{n} com pontes em degraus","other":"{n} com pontes em degraus"},
+  "{n} as modelled": {"one":"{n} como modelado","many":"{n} como modelados","other":"{n} como modelados"},
+  "Downward counterbores: the first layer over each ceiling is a slot across the recess and the next a rectangle round the hole, so they print as bridges, flat, with nothing to clean up.": "Escareados abertos para baixo: a primeira camada sobre cada teto é uma ranhura através do rebaixo e a seguinte um retângulo à volta do furo, por isso imprimem como pontes: planos, sem nada para limpar.",
+  "none needed: counterbores bridged in steps": {"one":"não são precisos: escareado com pontes em degraus","many":"não são precisos: escareados com pontes em degraus","other":"não são precisos: escareados com pontes em degraus"},
 };

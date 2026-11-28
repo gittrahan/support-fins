@@ -26,6 +26,7 @@ import { resetScale } from './scale.js';
 import { updateIslands, renderIslandText, hadIslands } from './islands.js';
 import { liveXY, parkedOff } from './models.js';
 import { checkOverlap, overlapping } from './arrange.js';
+import { forgetSteps, stepKey, syncStepUI, unstep } from './counterbores.js';
 
 const partMaterial = new THREE.MeshStandardMaterial({
   color: 0xffffff, roughness: 0.62, metalness: 0.05,
@@ -108,6 +109,7 @@ export function setPart(geometry, filename, { quat } = {}) {
   geometry.setAttribute(
     'color', new THREE.Float32BufferAttribute(new Float32Array(nFaces * 9), 3));
 
+  forgetSteps();
   const tWeld = performance.now();
   topology = buildTopology(geometry);
   weldMs = performance.now() - tWeld;
@@ -180,6 +182,7 @@ export function clearPart() {
 export function stashPart() {
   if (!part) return null;
   const rec = { mesh: part, topology, name: partName, weldMs };
+  forgetSteps();
   gizmo.detach();
   part.remove(hoverFace);
   hoverFace.visible = false;
@@ -221,6 +224,7 @@ export function unstashPart(rec) {
   part = rec.mesh;
   part.material = partMaterial;     // parked, it wore the row's dimmed look
   topology = rec.topology;
+  forgetSteps();
   partName = rec.name;
   weldMs = rec.weldMs;
   part.add(hoverFace);
@@ -341,10 +345,23 @@ export function paintOverhangs(res = lastResult) {
   }
 }
 
+/** The live part's topology after its mesh was cut or put back (ui/counterbores.js). */
+export function setLiveTopology(topo) {
+  topology = topo;
+  painted = null;
+  markPrintTrisDirty();
+}
+
 export function shade() {
   if (!part || !topology) return new THREE.Vector3();
   smallHoleHighlight = null;  // a new pose/threshold needs its own completed build
   rotM3.setFromMatrix4(rotM4.makeRotationFromQuaternion(part.quaternion));
+  // counterbore steps are cut for one pose and layer grid: any other shows the part
+  // as modelled, and the next build cuts it again (ui/counterbores.js)
+  if (part.userData.step && part.userData.step.key !== stepKey(rotM3.elements)) {
+    setLiveTopology(unstep(part));
+    syncStepUI(part);
+  }
 
   const t0 = performance.now();
   const res = analyze(topology, threshold, rotM3.elements);

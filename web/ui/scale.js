@@ -15,6 +15,7 @@
  * A slicer's own parts (#104) scale with it, about the same centre, so the 3MF
  * export still puts them where the part is.
  */
+import { modelledColors, modelledPositions } from './counterbores.js';
 import * as THREE from 'three';
 import { el } from './dom.js';
 import { addBadge } from './toolbar.js';
@@ -99,7 +100,8 @@ function setScale(m) {
   const g = part.geometry;
   if (!base) {
     const { centre, slicer } = g.userData;
-    base = { pos: g.getAttribute('position').array.slice(), centre, slicer, colors: g.userData.colors };
+    // as modelled: a counterbore's steps (ui/counterbores.js) are cut again after
+    base = { pos: modelledPositions(part).slice(), centre, slicer, colors: modelledColors(part) };
   }
   const c = base.centre;
   const geometry = new THREE.BufferGeometry();

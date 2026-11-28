@@ -21,6 +21,7 @@ import { sweepDrawn, printTriangles } from './walls.js';
 import { threshold } from './part.js';
 import { finMode, finsVisible, autoLike } from './settings.js';
 import { settingsKey } from './history.js';
+import { stepMesh, unstep } from './counterbores.js';
 import { ghostFins, ghostLook } from './plateview.js';
 import { currentPlate, isBusy, redraw } from './plates.js';
 
@@ -76,10 +77,23 @@ function next() {
   if (m) build(m, key);
 }
 
-function build(m, key) {
-  const s = m.stash, mesh = s.part.mesh, topo = s.part.topology;
-  if (!finsVisible) { land({ m, s, key }, null); return; }
+async function build(m, key) {
+  const s = m.stash, mesh = s.part.mesh;
   const rot = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(mesh.quaternion)).elements;
+  // its counterbore steps to the plate's settings, as the live model's
+  // (ui/counterbores.js): put back as modelled with fins off or the box unticked,
+  // cut again for a new layer grid. Held as the job meanwhile, so next() waits.
+  const hold = job = { id: ++gen, m, s, key, stepping: true };
+  if (!finsVisible && mesh.userData.step) s.part.topology = unstep(mesh);
+  else if (finsVisible) {
+    const r = await stepMesh(mesh, s.part.topology, rot, threshold, () => job !== hold || !current(hold));
+    if (job !== hold) return;
+    if (!current(hold)) { job = null; scheduleParked(); return; }
+    s.part.topology = r.topology;
+  }
+  job = null;
+  const topo = s.part.topology;
+  if (!finsVisible) { land({ m, s, key }, null); return; }
   const res = analyze(topo, threshold, rot);
   const opts = finOpts(finMode === 'full' ? findIslands(topo, res, rot) : undefined);
   job = { id: ++gen, m, s, key, topo, res, rot, mesh, opts };

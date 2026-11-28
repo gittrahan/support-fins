@@ -22,7 +22,8 @@ import {
   drawnTris, drawnMesh, drawMaterial, drawShown, clearPreview, rebuildDrawn,
 } from './walls.js';
 import { finsVisible, finMode, autoLike } from './settings.js';
-import { topology, rotM3, lastResult, updateFit, setSmallHoleHighlight } from './part.js';
+import { part, topology, rotM3, lastResult, threshold, updateFit, setSmallHoleHighlight, setLiveTopology, shade } from './part.js';
+import { setStepGrid, stepGate, stepping, syncStepUI, unstep } from './counterbores.js';
 import { scheduleParked } from './parkedbuild.js';
 import { liveStart, liveMessage, liveEnd, liveStopping, liveWalls } from './livebuild.js';
 import { stopOpts } from '../fins/progress.js';
@@ -95,7 +96,8 @@ let inspectionBusy = false, inspectionFrame = null, inspectionTimer = null;
 export const inspectionPending = () => inspectionBusy;
 /** A worker build is outstanding: the fins on screen are the last settings', not
  *  the current ones -- Export waits, so a file never carries the wrong ones (#279). */
-export const buildPending = () => finBusy;
+// or the live part's counterbore cut (ui/counterbores.js), which its build waits on
+export const buildPending = () => finBusy || stepping();
 /** The build on screen and the request + analysis it came from, for a coverage
  *  report (ui/report.js) -- null while a newer one is pending or none is shown. */
 export const builtRequest = () => (currentBuild() && !finBusy && lastBuilt && lastOpts
@@ -167,6 +169,8 @@ export function finOpts(isl = islands) {
 export function pageLevels() {
   return firstLayerLevels(el('layer-height').valueAsNumber, el('first-layer').valueAsNumber);
 }
+// counterbore steps snap to the same grid (ui/counterbores.js)
+setStepGrid(() => ({ levels: pageLevels(), layerHeight: el('layer-height').valueAsNumber }));
 
 /** The engine settings a Worker needs to build what this page would: the same
  *  ones an Auto build sends (Suggest's Worker scores poses with them). */
@@ -333,6 +337,8 @@ export function refreshFins() {
   setSmallHoleHighlight(null);
   scheduleParked();                    // the parked models follow the plate's settings
   if (!finsVisible || !lastResult || !topology) {
+    // fins off: the part as modelled too -- the counterbore steps ride with the fins
+    if (part?.userData.step) { setLiveTopology(unstep(part)); syncStepUI(part); shade(); }
     supersedeBuild();                  // no build wanted now: drop any in-flight one so it can't re-add fins
     clearSpinner();
     for (const m of [finMesh, padMesh]) { if (m) { scene.remove(m); m.geometry.dispose(); } }
@@ -346,6 +352,11 @@ export function refreshFins() {
     updateReadout(null);
     return;
   }
+
+  // a downward counterbore is cut into its stepped bridges first (ui/counterbores.js):
+  // the build waits for the cut, and runs on the part that prints
+  if (stepGate({ mesh: part, topology, rot: rotM3.elements, threshold, setTopology: setLiveTopology, reshade: shade,
+    waiting: () => { supersedeBuild(); markFinsStale(); armSpinner(); } })) return;
 
   finT0 = performance.now();
   lastOpts = finOpts();

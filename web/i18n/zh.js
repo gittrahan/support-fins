@@ -688,4 +688,12 @@ export default {
   "Stop building and turn fins off.": "停止生成并关闭支撑鳍。",
   "the wall would cut into the part where its surface steps — draw two lines, one each side of the step": "墙体会在表面台阶处切入零件 —— 请画两条线，台阶两侧各一条",
   "Too big for the build volume — the bigger the part, the longer fins take (minutes on a part metres across).": "超出打印体积——零件越大，生成支撑鳍越慢（几米大的零件需要几分钟）。",
+  "Bridge counterbores": "沉孔桥接",
+  "flat, nothing to clean up": "平整，无需清理",
+  "A counterbore that opens downward gets two one-layer steps cut into its ceiling: a slot across the recess, then a rectangle round the hole. The slicer prints them as bridges, so the ceiling comes out flat with no supports and nothing to clean up. This changes the part by those two layers. Untick to keep the part as modelled.": "朝下开口的沉孔会在其顶面切出两级各一层的台阶：先是一条横跨凹槽的槽，再是一个围绕孔的矩形。切片软件会把它们打印成桥接，因此顶面平整，无需支撑，也无需清理。这会把零件改动这两层。取消勾选可保持零件原样。",
+  "Counterbores": "沉孔",
+  "{n} bridged in steps": {"other":"{n} 个以台阶桥接"},
+  "{n} as modelled": {"other":"{n} 个保持原样"},
+  "Downward counterbores: the first layer over each ceiling is a slot across the recess and the next a rectangle round the hole, so they print as bridges, flat, with nothing to clean up.": "朝下的沉孔：每个顶面之上的第一层是一条横跨凹槽的槽，下一层是围绕孔的矩形，因此它们会以桥接方式打印：平整，无需清理。",
+  "none needed: counterbores bridged in steps": {"other":"无需：沉孔已用台阶桥接"},
 };
