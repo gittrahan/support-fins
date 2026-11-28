@@ -155,7 +155,13 @@ function layout(topo, result, rot, opts, spacing) {
         const ci = Math.round(x / TRACED.cell), cj = Math.round(y / TRACED.cell), key = gk(ci, cj);
         let lv = cells.get(key); if (!lv) cells.set(key, (lv = []));
         let m = lv.find((l) => Math.abs(l.z - z) < TRACED.levelMerge);
-        if (!m) lv.push((m = { z, zs: 0, ws: 0, n: [0, 0, 0], a: 0, i: ci, j: cj }));
+        if (!m) {
+          // red lying flush on an up-facing face is inside the solid, not over air (a deck
+          // modelled across the tops of its legs as overlapping boxes): no surface to hold
+          const flush = hits(ci * TRACED.cell, cj * TRACED.cell).some((h) => h.nz > 0.5 && Math.abs(h.z - z) < 0.05);
+          lv.push((m = { z, zs: 0, ws: 0, n: [0, 0, 0], a: 0, i: ci, j: cj, flush }));
+        }
+        if (m.flush) continue;
         m.zs += z * w; m.ws += w; m.z = m.zs / m.ws;
         m.n[0] += nn[0] / L * w; m.n[1] += nn[1] / L * w; m.n[2] += nn[2] / L * w; m.a += w;
       }
@@ -164,7 +170,7 @@ function layout(topo, result, rot, opts, spacing) {
   // grow sheets breadth-first from the lowest node; a cell joins one sheet once (a height
   // field), neighbours within 2 cells, a height step within a slope allowance (bridges
   // the slivers between facets just steeper than the angle)
-  const nodes = []; for (const lv of cells.values()) for (const m of lv) nodes.push(m);
+  const nodes = []; for (const lv of cells.values()) for (const m of lv) if (!m.flush) nodes.push(m);
   nodes.sort((p, q) => p.z - q.z);
   const sheets = [];
   for (const s of nodes) {
@@ -178,7 +184,7 @@ function layout(topo, result, rot, opts, spacing) {
           const key = gk(c.i + di, c.j + dj); if (own.has(key)) continue;
           const d = Math.hypot(di, dj); if (d > 2.3) continue;
           for (const m of cells.get(key) ?? []) {
-            if (m.sheet !== undefined || Math.abs(m.z - c.z) > 0.6 + 1.2 * d) continue;
+            if (m.flush || m.sheet !== undefined || Math.abs(m.z - c.z) > 0.6 + 1.2 * d) continue;
             m.sheet = id; own.set(key, m); queue.push(m); break;
           }
         }
@@ -203,7 +209,6 @@ function layout(topo, result, rot, opts, spacing) {
   };
   for (const S of sheets) {
     shape(S);
-    if (globalThis.__DBGW) { const v = [...S.own.values()]; console.log('sheet', S.id, S.kind, S.area.toFixed(0), 'hw', S.halfWidth, 'x', mn(v.map((m) => m.i)), mx(v.map((m) => m.i)), 'y', mn(v.map((m) => m.j)), mx(v.map((m) => m.j)), 'z', mn(v.map((m) => m.z)).toFixed(1), mx(v.map((m) => m.z)).toFixed(1)); }
   }
 
   // ---- walls: Draw's builder along a path, split where it finds a cut or a step
