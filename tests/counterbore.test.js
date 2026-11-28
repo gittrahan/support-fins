@@ -1,0 +1,102 @@
+// Downward counterbores, bridged in steps (GitHub #504, web/counterbore.js). Fixtures:
+// tests/fixtures/gen_counterbore.py. The trick was printed first (calibration coupon
+// prototype/calibration/counterbore/, column S: "flat as can be").
+import { fileURLToPath } from 'node:url';
+import { assert, assertClose, isClosed, readSTL, rotX } from './_util.js';
+import { analyze, buildTopology, IDENTITY3 } from '../web/overhangs.js';
+import { buildFins } from '../web/fins.js';
+import { findCounterbores, stepCounterbores } from '../web/counterbore.js';
+
+const fixture = (name) => readSTL(Deno.readFileSync(fileURLToPath(new URL(`./fixtures/${name}.stl`, import.meta.url))));
+const topoOf = (pos) => buildTopology({ getAttribute: () => ({ array: pos }) });
+const rotZ = (d) => { const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180); return [c, s, 0, -s, c, 0, 0, 0, 1]; };
+
+function found(name, rot = IDENTITY3, opts = { layerHeight: 0.2 }) {
+  const topo = topoOf(fixture(name));
+  return findCounterbores(topo, analyze(topo, 45, rot), rot, opts);
+}
+
+// is (x, y, z) inside the solid? A ray straight up, counting the triangles it passes
+// through (nudged off the axes so it misses edges)
+function solidAt(pos, x, y, z) {
+  x += 1.234e-4; y += 2.345e-4;
+  let n = 0;
+  for (let t = 0; t < pos.length; t += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = pos.subarray(t, t + 9);
+    const d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (Math.abs(d) < 1e-12) continue;
+    const u = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / d;
+    const v = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / d;
+    const w = 1 - u - v;
+    if (u < 0 || v < 0 || w < 0) continue;
+    if (u * az + v * bz + w * cz > z) n++;
+  }
+  return n % 2 === 1;
+}
+
+Deno.test('counterbore: the downward ring is found, with its two stepped layers', () => {
+  const [c, more] = found('counterbore_down');
+  assert(c && !more, 'one counterbore');
+  assertClose(c.z, 5, 1e-3, 'ceiling');
+  assertClose(c.t1, 5.2, 1e-6, 'slot layer top');
+  assertClose(c.t2, 5.4, 1e-6, 'rectangle layer top');
+  assertClose(c.inner.n1 - c.inner.n0, 5.5, 0.01, 'slot as wide as the hole');
+  assert(Math.abs(c.dir[0]) === 1, 'a round recess: the slot runs along x');
+});
+
+Deno.test('counterbore: the steps follow the print\'s own layers (a 0.3 mm first layer)', () => {
+  const levels = [0, 0.3];
+  while (levels.at(-1) < 20) levels.push(+(levels.at(-1) + 0.2).toFixed(6));
+  const [c] = found('counterbore_down', IDENTITY3, { levels });
+  // boundaries ... 4.9, 5.1, 5.3, 5.5: [4.9, 5.1] is sliced at 5.0, on the ceiling
+  assertClose(c.t1, 5.3, 1e-6, 'slot to the top of the first layer sliced above the ceiling');
+  assertClose(c.t2, 5.5, 1e-6, 'rectangle one layer more');
+});
+
+Deno.test('counterbore: turned on the plate it is still found; tilted or upside down it is not', () => {
+  assert(found('counterbore_down', rotZ(30)).length === 1, 'turned 30 deg about z');
+  assert(found('counterbore_down', rotX(30)).length === 0, 'tilted: the ring is no longer level');
+  assert(found('counterbore_down', rotX(180)).length === 0, 'upside down: the recess opens upward');
+});
+
+Deno.test('counterbore: lookalikes are left as modelled', () => {
+  assert(found('counterbore_shelf').length === 0, 'a holed shelf: its outer edge goes up');
+  assert(found('counterbore_blind').length === 0, 'a blind recess: no hole above');
+  assert(found('counterbore_lip').length === 0, 'a 0.3 mm lip: under the minimum ring');
+});
+
+Deno.test('counterbore: the cut part prints the trick, stays closed, and needs no fins', async () => {
+  const pos = fixture('counterbore_down');
+  const topo = topoOf(pos), result = analyze(topo, 45, IDENTITY3);
+  const auto = buildFins(topo, result, IDENTITY3, { mode: 'auto', bedPad: true });
+  assert(auto.unserved >= 1, `as modelled the ring is bare (unserved ${auto.unserved})`);
+
+  const s = await stepCounterbores({ positions: pos }, topo, result, IDENTITY3, { threshold: 45, layerHeight: 0.2 });
+  assert(s, 'stepped');
+  assert(isClosed(s.positions), 'the cut part is a closed solid');
+  // seat unchanged: the cut is inside the part
+  assert(JSON.stringify(s.result.offset) === JSON.stringify(result.offset), 'same seat');
+  const open = (x, y, z) => !solidAt(s.positions, x, y, z);
+  // layer 1 (5.0-5.2): a slot as wide as the hole across the recess, along x
+  assert(open(0, 0, 5.1) && open(5, 0, 5.1) && open(-5, 0, 5.1) && open(0, 2.6, 5.1), 'slot open to the recess wall');
+  assert(!open(0, 4, 5.1) && !open(0, -4, 5.1), 'beside the slot the ring is solid: the bridges');
+  // layer 2 (5.2-5.4): the rectangle round the hole, its corners open
+  assert(open(2.6, 2.6, 5.3), 'rectangle corner open in layer 2');
+  assert(!open(4, 0, 5.3), 'past the rectangle, layer 2 is solid: the cross bridges');
+  // layer 3: the round hole as modelled; and as modelled, the ring was solid
+  assert(!open(2.6, 2.6, 5.5) && open(0, 0, 5.5), 'layer 3: the round hole');
+  assert(solidAt(pos, 5, 0, 5.1) && solidAt(pos, 2.6, 2.6, 5.3), 'the uncut part was solid there');
+
+  assert(s.result.regions.length === 0, `no overhang left (${s.result.regions.map((r) => r.area.toFixed(1))})`);
+  for (const mode of ['auto', 'full']) {
+    const b = buildFins(s.topology, s.result, IDENTITY3, { mode, bedPad: true });
+    assert(b.fins.length === 0 && !b.unserved, `${mode}: ${b.fins.length} fins, unserved ${b.unserved}`);
+  }
+});
+
+Deno.test('counterbore: a lookalike is not cut', async () => {
+  const pos = fixture('counterbore_blind');
+  const topo = topoOf(pos);
+  assert(await stepCounterbores({ positions: pos }, topo, analyze(topo, 45, IDENTITY3), IDENTITY3, { threshold: 45 }) === null,
+    'nothing to step');
+});
