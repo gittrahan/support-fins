@@ -1,0 +1,554 @@
+/**
+ * Traced fins: a few long fins laid out per surface, the
+ * way a person draws them by hand -- parallel fins running downhill across each
+ * ceiling at one spacing, a few straight cross fins tying the tall ones together, and
+ * arcs only along the stretch of a narrow ring that is red. Auto's region-by-region
+ * walls scatter short stubs at random angles under a big curved ceiling; this lays
+ * one set of lines per surface instead.
+ *
+ * Built with Draw's wall builder (draw.js drawnWall), the one Full's fill pass uses,
+ * so tines, cut checks, squat walls and the bed come for free. Reached from Auto with
+ * `opts.traced === true` (fins.js); off, nothing here runs.
+ *
+ *  1. Surfaces. The red faces (the analysis at the user's angle, small holes out)
+ *     sampled onto a 1 mm plan grid, grown into height-field sheets from the lowest
+ *     point: one height per cell per sheet, so a tube's inside and outside are two.
+ *  2. Kind. A sheet under TRACED.tinyArea is left to the fill; one no wider than
+ *     TRACED.bandHalf and long is a band (a ring, a lip); the rest are areas.
+ *  3. Direction. An area's fins run its area-weighted downhill heading; a level one
+ *     (or a cone's ceiling, whose headings cancel) takes its long axis. Areas that
+ *     overlap in plan share one heading and one line grid, so stacked surfaces'
+ *     fins line up instead of cross-hatching. A surface falling away from one axis
+ *     all round (a funnel) gets radial spokes.
+ *  4. Cross fins. An area whose fins pass BRACE.tallH gets straight fins across them a
+ *     third in from each end, in place of per-wall ribs.
+ *  5. Bands get arc fins along their centreline, never a closed loop.
+ *  In-between fins go half a step between two fins only where they run more than
+ *  TRACED.infillDeg off downhill (a tilted cone's sides). The Coverage slider sets the
+ *  spacing (spacingSparse .. spacing .. spacingDense).
+ *
+ * FALLBACKS (tracedBuild, at the normal wall width): Auto's angled wedges on a broad
+ * leaning face the walls don't hold, then the fill pass (fill.js) under a region they
+ * left mostly bare -- a lattice's struts, a surface no line fitted. A gap the lines
+ * missed by a little is not filled: that scatters stubs, the look this replaces.
+ *
+ * THICKNESS. Traced fins are one line: TRACED.thFrac of the wall width (0.6 of the
+ * 1.0 mm two-line wall at a 0.4 nozzle, which the slicer lays as one 0.6 line). On a
+ * turned part with a 150 mm cone ceiling, sliced at 35 deg, that was 35 g of support
+ * against PrusaSlicer's own 71 g. It scales with the nozzle and Wall lines like every
+ * width. Not print-tested yet.
+ */
+import { BRACE, PROP } from '../prop.js';
+import { findWallPatches } from '../planes.js';
+import { FIN } from './config.js';
+import { seatedPartTris } from './seating.js';
+import { heldDrawnWall, restoreTines } from './heldtines.js';
+import { reachOf } from './coverage.js';
+import { bareByRegion, fillReach, heldRegions } from './fill.js';
+import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
+
+export const TRACED = {
+  spacing: 9,        // mm between parallel fins at the default Coverage
+  spacingSparse: 12, // ...at Coverage 0 (PROP.maxUnsupportedSpan: the 6 mm reach either side)
+  spacingDense: 6,   // ...at Coverage 1 (fillReach(1) is 4 mm: 3 mm either side holds it)
+  thFrac: 0.6,       // fin width as a share of PROP.th (0.6 x 1.0 = one 0.6 mm line)
+  cell: 1,           // plan grid (mm) the red is sampled onto
+  levelMerge: 1.2,   // samples in a cell within this height are one level
+  tinyArea: 12,      // mm2: a sheet smaller than this is left to the fill pass
+  bandHalf: 5,       // mm: a sheet no wider than 2x this, and long, is a band
+  minPiece: 6,       // mm: a stretch shorter than this is not built
+  minSpoke: 10,      // mm: a radial spoke shorter than this is not laid
+  edgeInset: 3,      // mm: a surface's outer fins this far in from its edges
+  shifts: [2, -2, 4, -4], // mm across itself a line refused beside the part is tried again
+  jump: 2.5,         // mm: a height step along a line that breaks it
+  maxArc: 30,        // mm: the longest single arc piece along a band
+  overrun: 3,        // mm past the red at each end of a fin
+  level: 0.05,       // mean slope (tan) under which a surface is level: fins along its long axis
+  coherent: 0.3,     // below this the downhill headings cancel (a cone): long axis or spokes
+  radial: 0.9,       // radial score above which a fanning surface gets spokes
+  groupOverlap: 0.15, // share of the smaller sheet's plan two areas must overlap to share a grid
+  // fins.js: the fill pass runs under a region the traced fins left at least this share
+  // of bare (and at least fillMin mm2) -- a lattice's struts, a surface no line fitted
+  infillDeg: 60,     // deg off downhill past which in-between fins go in (null: none); a tilted
+                     // cone's sides, where the fill would otherwise scatter stubs
+  wedgeHeld: 0.5,    // fins.js: Auto's wedge goes on a leaning patch the walls near it hold less of than this
+  fillShare: 0.5,
+  fillMin: 10,
+};
+
+const gk = (i, j) => i * 100003 + j;
+const mn = (a) => a.reduce((p, q) => (q < p ? q : p), Infinity);
+const mx = (a) => a.reduce((p, q) => (q > p ? q : p), -Infinity);
+
+/**
+ * The traced walls for the red in `result`. Returns { triangles, props, tines, stats }:
+ * props carry line/triRanges/height/span like the fill pass's, tagged `traced`.
+ */
+export function tracedWalls(topo, result, rot, opts = {}) {
+  // the Coverage slider sets the spacing: sparse (0) spacingSparse, the default (0.5)
+  // `spacing`, dense (1) spacingDense, linear between
+  const cov = Math.max(0, Math.min(1, opts.coverage ?? 0.5));
+  const spacing = opts.tracedSpacing ?? (cov <= 0.5
+    ? TRACED.spacingSparse + (TRACED.spacing - TRACED.spacingSparse) * cov / 0.5
+    : TRACED.spacing + (TRACED.spacingDense - TRACED.spacing) * (cov - 0.5) / 0.5);
+  const th0 = PROP.th, tip0 = PROP.tip;
+  PROP.th = th0 * TRACED.thFrac;
+  PROP.tip = Math.min(tip0, PROP.th);
+  try { return layout(topo, result, rot, opts, spacing); } finally { PROP.th = th0; PROP.tip = tip0; }
+}
+
+function layout(topo, result, rot, opts, spacing) {
+  const tris = seatedPartTris(topo, rot, result.offset);
+  const nF = topo.nFaces;
+  const V = (f, k) => [tris[f * 9 + k * 3], tris[f * 9 + k * 3 + 1], tris[f * 9 + k * 3 + 2]];
+
+  // ---- every crossing of the part at a plan point, with its normal z
+  const CELL = 4, tgrid = new Map();
+  for (let f = 0; f < nF; f++) {
+    const o = f * 9, x0 = Math.min(tris[o], tris[o + 3], tris[o + 6]), x1 = Math.max(tris[o], tris[o + 3], tris[o + 6]);
+    const y0 = Math.min(tris[o + 1], tris[o + 4], tris[o + 7]), y1 = Math.max(tris[o + 1], tris[o + 4], tris[o + 7]);
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) {
+      for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) {
+        const k = gk(i, j); let l = tgrid.get(k); if (!l) tgrid.set(k, (l = [])); l.push(f);
+      }
+    }
+  }
+  const hits = (x, y) => {
+    const H = [];
+    for (const f of tgrid.get(gk(Math.floor(x / CELL), Math.floor(y / CELL))) ?? []) {
+      const p = V(f, 0), q = V(f, 1), r = V(f, 2);
+      const d = (q[1] - r[1]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[1] - r[1]); if (Math.abs(d) < 1e-9) continue;
+      const u = ((q[1] - r[1]) * (x - r[0]) + (r[0] - q[0]) * (y - r[1])) / d, v = ((r[1] - p[1]) * (x - r[0]) + (p[0] - r[0]) * (y - r[1])) / d;
+      if (u < -1e-9 || v < -1e-9 || u + v > 1 + 1e-9) continue;
+      const a = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], b = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+      const nz = a[0] * b[1] - a[1] * b[0], L = Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], nz);
+      H.push({ z: u * p[2] + v * q[2] + (1 - u - v) * r[2], nz: nz / L });
+    }
+    return H;
+  };
+
+  // ---- 1. surfaces: the red sampled onto the plan grid, one height per (cell, level)
+  const red = new Uint8Array(nF);
+  // every red face, not just the regions over MIN_REGION_AREA: a ring at the angle is many
+  // slivers, each too small alone, that one band joins up
+  for (let f = 0; f < nF; f++) red[f] = result.over[f];
+  if (result.excludedSupportFaces) for (let f = 0; f < nF; f++) if (result.excludedSupportFaces[f]) red[f] = 0;
+  const cells = new Map();
+  let cutNz = -1;
+  for (let f = 0; f < nF; f++) {
+    if (!red[f]) continue;
+    const p = V(f, 0), q = V(f, 1), r = V(f, 2);
+    const a = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], b = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    const nn = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], L = Math.hypot(...nn);
+    if (L < 1e-12) continue;
+    if (nn[2] / L > cutNz) cutNz = nn[2] / L;
+    const k = Math.max(1, Math.ceil(Math.max(Math.hypot(...a), Math.hypot(...b), Math.hypot(r[0] - q[0], r[1] - q[1], r[2] - q[2])) / (TRACED.cell / 2)));
+    const w = L / 2 / ((k + 1) * (k + 2) / 2);
+    for (let i = 0; i <= k; i++) {
+      for (let j = 0; j <= k - i; j++) {
+        const x = p[0] + (a[0] * i + b[0] * j) / k, y = p[1] + (a[1] * i + b[1] * j) / k, z = p[2] + (a[2] * i + b[2] * j) / k;
+        const ci = Math.round(x / TRACED.cell), cj = Math.round(y / TRACED.cell), key = gk(ci, cj);
+        let lv = cells.get(key); if (!lv) cells.set(key, (lv = []));
+        let m = lv.find((l) => Math.abs(l.z - z) < TRACED.levelMerge);
+        if (!m) lv.push((m = { z, zs: 0, ws: 0, n: [0, 0, 0], a: 0, i: ci, j: cj }));
+        m.zs += z * w; m.ws += w; m.z = m.zs / m.ws;
+        m.n[0] += nn[0] / L * w; m.n[1] += nn[1] / L * w; m.n[2] += nn[2] / L * w; m.a += w;
+      }
+    }
+  }
+  // grow sheets breadth-first from the lowest node; a cell joins one sheet once (a height
+  // field), neighbours within 2 cells, a height step within a slope allowance (bridges
+  // the slivers between facets just steeper than the angle)
+  const nodes = []; for (const lv of cells.values()) for (const m of lv) nodes.push(m);
+  nodes.sort((p, q) => p.z - q.z);
+  const sheets = [];
+  for (const s of nodes) {
+    if (s.sheet !== undefined) continue;
+    const id = sheets.length, own = new Map(), queue = [s]; s.sheet = id; own.set(gk(s.i, s.j), s);
+    for (let qi = 0; qi < queue.length; qi++) {
+      const c = queue[qi];
+      for (let di = -2; di <= 2; di++) {
+        for (let dj = -2; dj <= 2; dj++) {
+          if (!di && !dj) continue;
+          const key = gk(c.i + di, c.j + dj); if (own.has(key)) continue;
+          const d = Math.hypot(di, dj); if (d > 2.3) continue;
+          for (const m of cells.get(key) ?? []) {
+            if (m.sheet !== undefined || Math.abs(m.z - c.z) > 0.6 + 1.2 * d) continue;
+            m.sheet = id; own.set(key, m); queue.push(m); break;
+          }
+        }
+      }
+    }
+    sheets.push({ id, own });
+  }
+  // ---- 2. kind, by the widest inscribed distance (cells to the sheet's edge)
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const S of sheets) {
+    S.area = [...S.own.values()].reduce((p, m) => p + m.a, 0);
+    const dist = new Map(), q = [];
+    for (const [k, m] of S.own) if (N4.some(([di, dj]) => !S.own.has(gk(m.i + di, m.j + dj)))) { dist.set(k, 1); q.push(m); }
+    for (let qi = 0; qi < q.length; qi++) {
+      const m = q[qi], d = dist.get(gk(m.i, m.j));
+      for (const [di, dj] of N4) { const k = gk(m.i + di, m.j + dj); if (S.own.has(k) && !dist.has(k)) { dist.set(k, d + 1); q.push(S.own.get(k)); } }
+    }
+    S.halfWidth = mx([...dist.values()]);
+    S.kind = S.area < TRACED.tinyArea ? 'tiny'
+      : S.halfWidth <= TRACED.bandHalf && S.own.size > 12 * S.halfWidth ? 'band' : 'area';
+  }
+
+  // ---- walls: Draw's builder along a path, split where it finds a cut or a step
+  const wallOpts = { tines: opts.tines ?? true, tineDensity: opts.tineDensity, layerHeight: opts.layerHeight,
+                     plateOnly: opts.plateOnly === true, topo, rot, offset: result.offset,
+                     keepClear: result.excludedSupportVolumes };
+  const triangles = [], props = [];
+  const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0 } };
+  let tines = 0, TARGET = null;
+  // below this the first layers self-support (draw.js squatWall: a squat wall needs minHeightSquat under the gap)
+  const LOW = PROP.minHeightSquat + PROP.gap + 0.05;
+  // the overrun past the red stays on faces within 10 deg of the angle (not up a steep neighbour)
+  // (the angle isn't in the analysis; the shallowest red face is at it)
+  const angle = Math.acos(Math.min(1, -cutNz)) * 180 / Math.PI;
+  const OVER_NZ = -Math.cos(Math.min(80, angle + 10) * Math.PI / 180);
+  const surfAt = (x, y) => {
+    const zt = TARGET(x, y); if (!Number.isFinite(zt)) return NaN;
+    let best = NaN, bd = 2.5;
+    for (const h of hits(x, y)) if (h.nz < OVER_NZ && Math.abs(h.z - zt) < bd) { bd = Math.abs(h.z - zt); best = h.z; }
+    return best;
+  };
+  const refuse = (why) => { stats.refused[why] = (stats.refused[why] ?? 0) + 1; };
+  const piece = (kind, at, len, t0, t1, extra, depth = 0) => {
+    const lenMm = (t1 - t0) * len;
+    if (lenMm < (extra.minLen ?? TRACED.minPiece)) { if (lenMm > 1) refuse('short'); return; }
+    const P = (t) => { const q = at(t); return [q[0], q[1], surfAt(q[0], q[1])]; };
+    const A = P(t0), B = P(t1), M = P((t0 + t1) / 2);
+    if (![A, B, M].every((p) => Number.isFinite(p[2]))) { refuse('no surface at an end'); return; }
+    const r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
+    if (r.ok) {
+      const lo = triangles.length;
+      for (const t of r.tris) triangles.push(t);
+      restoreTines(r);
+      props.push({ line: r.top, triRanges: [[lo, triangles.length]], height: r.height ?? 0, span: r.length ?? lenMm,
+                   tines: r.tines ?? 0, seatingSkipped: r.seatingSkipped ?? 0, anchorsSkipped: r.anchorsSkipped ?? 0,
+                   partAttached: !!r.partAttached, squat: !!r.squat, traced: kind });
+      tines += r.tines ?? 0; stats.walls++; stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill' }[kind] ?? 'cross']++;
+      return;
+    }
+    if (r.cutAt && depth < 10) {
+      let bt = t0, bd = Infinity;
+      for (let t = t0; t <= t1; t += 0.5 / len) { const q = at(t), d = Math.hypot(q[0] - r.cutAt[0], q[1] - r.cutAt[1]); if (d < bd) { bd = d; bt = t; } }
+      const g = 2 / len;
+      piece(kind, at, len, t0, bt - g, extra, depth + 1); piece(kind, at, len, bt + g, t1, extra, depth + 1); return;
+    }
+    if (depth < 6 && lenMm > 2 * TRACED.minPiece && /curve|tight|side wall|nothing to hold/.test(r.reason ?? '')) {
+      const m = (t0 + t1) / 2, g = 1 / len;
+      piece(kind, at, len, t0, m - g, extra, depth + 1); piece(kind, at, len, m + g, t1, extra, depth + 1); return;
+    }
+    // too close to the part beside it (a boss, a wall): the same line moved off it a little,
+    // as the fill pass's shifts do
+    if (!extra.shifted && /too close/.test(r.reason ?? '')) {
+      const p0 = at(t0), p1 = at(t1), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      const nx = -(p1[1] - p0[1]) / L, ny = (p1[0] - p0[0]) / L;
+      for (const d of TRACED.shifts) {
+        const n0 = props.length;
+        piece(kind, (t) => { const q = at(t); return [q[0] + nx * d, q[1] + ny * d]; }, len, t0, t1, { ...extra, shifted: true }, depth);
+        if (props.length > n0) return;
+      }
+    }
+    refuse((r.reason ?? 'refused').split(' — ')[0]);
+  };
+  // walk a path in 0.5 mm steps and build the runs that stay on the sheet
+  const run = (kind, at, len, extra = {}, maxArc = Infinity) => {
+    const N = Math.ceil(len * 2), z = [];
+    for (let i = 0; i <= N; i++) { const q = at(i / N); z.push(surfAt(q[0], q[1])); }
+    const ok = z.map((v) => Number.isFinite(v) && v > LOW);
+    const emit = (a, b) => {
+      const k = Math.max(1, Math.ceil((b - a) / N * len / maxArc));
+      for (let j = 0; j < k; j++) piece(kind, at, len, (a + (b - a) * j / k) / N, (a + (b - a) * (j + 1) / k) / N, extra);
+    };
+    let start = null;
+    for (let i = 0; i <= N; i++) {
+      const brk = !ok[i] || (i > 0 && ok[i - 1] && Math.abs(z[i] - z[i - 1]) > TRACED.jump);
+      if (start !== null && brk) { emit(start, i - 1); start = null; }
+      if (ok[i] && start === null) start = i;
+    }
+    if (start !== null) emit(start, N);
+  };
+  // the sheet's height near (x,y): its own cell, else the nearest within 2 cells (the overrun)
+  const sheetZ = (S, reach = 2) => (x, y) => {
+    const i = Math.round(x / TRACED.cell), j = Math.round(y / TRACED.cell); let best = NaN, bd = Infinity;
+    for (let di = -reach; di <= reach; di++) {
+      for (let dj = -reach; dj <= reach; dj++) {
+        const m = S.own.get(gk(i + di, j + dj)); if (!m) continue;
+        const d = di * di + dj * dj; if (d < bd) { bd = d; best = m.z; }
+      }
+    }
+    return best;
+  };
+
+  // ---- 3-4. areas: one heading, parallel fins, cross fins in place of tall ribs
+  const heading = (list) => {
+    let sx = 0, sy = 0, sm = 0, a = 0;
+    for (const m of list) {
+      const nz = Math.abs(m.n[2]) || 1e-9;
+      sx += -m.n[0] / nz * m.a; sy += -m.n[1] / nz * m.a; sm += Math.hypot(m.n[0], m.n[1]) / nz * m.a; a += m.a;
+    }
+    const g = Math.hypot(sx, sy);
+    if (sm / a < TRACED.level || g / sm < TRACED.coherent) {   // level, or headings that cancel: the long axis
+      let cx = 0, cy = 0; for (const m of list) { cx += m.i; cy += m.j; } cx /= list.length; cy /= list.length;
+      let xx = 0, xy = 0, yy = 0; for (const m of list) { const dx = m.i - cx, dy = m.j - cy; xx += dx * dx; xy += dx * dy; yy += dy * dy; }
+      const t = 0.5 * Math.atan2(2 * xy, xx - yy);
+      return { u: [Math.cos(t), Math.sin(t)], coherence: sm / a < TRACED.level ? 1 : g / sm };
+    }
+    return { u: [sx / g, sy / g], coherence: g / sm };
+  };
+  const c = TRACED.cell, O = TRACED.overrun;
+  const layArea = (S, list, shared) => {
+    const h = shared?.h ?? heading(list), [ux, uy] = h.u, vx = -uy, vy = ux;
+    TARGET = sheetZ(S);
+    const A = list.map((m) => (m.i * ux + m.j * uy) * c), C = list.map((m) => (m.i * vx + m.j * vy) * c);
+    const c0 = mn(C), c1 = mx(C);
+    let k, first;
+    if (shared) {
+      const n0 = Math.ceil((c0 - shared.origin) / spacing - 0.5), n1 = Math.floor((c1 - shared.origin) / spacing + 0.5);
+      k = Math.max(0, n1 - n0); first = shared.origin + n0 * spacing;
+    }
+    // alone: the outer lines TRACED.edgeInset in from each edge (a line on the very edge
+    // stands on the chamfer or the plate), the rest spread evenly, no wider than spacing
+    let step = spacing;
+    if (!shared) {
+      const e = Math.min(spacing / 2, TRACED.edgeInset), w = c1 - c0 - 2 * e;
+      if (w <= 0) { k = 0; first = (c0 + c1) / 2; } else { k = Math.ceil(w / spacing); step = w / k; first = c0 + e; }
+    }
+    const before = props.length;
+    for (let i = 0; i <= k; i++) {
+      const off = Math.min(c1 - 0.5, Math.max(c0 + 0.5, first + i * step));
+      const on = A.filter((_, idx) => Math.abs(C[idx] - off) < 1.5);
+      if (!on.length) continue;
+      const a0 = mn(on) - O, a1 = mx(on) + O;
+      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0);
+    }
+    // in-between fins: half a step between two fins, only along stretches where they run
+    // more than infillDeg off downhill -- across a slope the gap along its level line is
+    // spacing / cos(off), past what the reach holds
+    const infillDeg = opts.tracedInfill ?? TRACED.infillDeg;
+    if (infillDeg !== null) {
+      const ic = Math.cos(infillDeg * Math.PI / 180);
+      const cosOff = (x, y) => {
+        const m = S.own.get(gk(Math.round(x / c), Math.round(y / c))); if (!m) return 1;
+        const nz = Math.abs(m.n[2]) || 1e-9, hx = -m.n[0] / nz, hy = -m.n[1] / nz, g = Math.hypot(hx, hy);
+        return g < 0.1 ? 1 : Math.abs((hx * ux + hy * uy) / g);
+      };
+      for (let i = 0; i < k; i++) {
+        const off = first + (i + 0.5) * step;
+        const on = A.filter((_, idx) => Math.abs(C[idx] - off) < 1.5);
+        if (!on.length) continue;
+        const a0 = mn(on) - O, a1 = mx(on) + O, at = (t) => { const s2 = a0 + (a1 - a0) * t; return [s2 * ux + off * vx, s2 * uy + off * vy]; };
+        const N = Math.ceil((a1 - a0) * 2); let st = null;
+        const flush = (e) => {
+          if (st !== null && (e - st) / 2 >= 8) { const t0 = st / N, t1 = e / N; run('infill', (t) => at(t0 + (t1 - t0) * t), (a1 - a0) * (t1 - t0)); }
+          st = null;
+        };
+        for (let q = 0; q <= N; q++) { const p2 = at(q / N), across = cosOff(p2[0], p2[1]) < ic; if (across && st === null) st = q; if (!across) flush(q); }
+        flush(N);
+      }
+    }
+    if (props.slice(before).some((q) => q.height > BRACE.tallH)) {
+      const a0 = mn(A), a1 = mx(A), at = a1 - a0 > 40 ? [a0 + (a1 - a0) / 3, a0 + 2 * (a1 - a0) / 3] : [(a0 + a1) / 2];
+      for (const s of at) {
+        const e0 = c0 - O, e1 = c1 + O;
+        run('cross', (t) => { const q = e0 + (e1 - e0) * t; return [s * ux + q * vx, s * uy + q * vy]; }, e1 - e0);
+      }
+    }
+  };
+  // a surface falling toward or away from one axis all round (a funnel): radial spokes. The
+  // centre is the point nearest every cell's downhill line; extra spokes start further out
+  // where the gap between their neighbours opens past the spacing (umbrella ribs).
+  const radial = (list) => {
+    let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+    const H = list.map((m) => { const nz = Math.abs(m.n[2]) || 1e-9, hx = -m.n[0] / nz, hy = -m.n[1] / nz, g = Math.hypot(hx, hy); return g > 1e-6 ? [hx / g, hy / g] : null; });
+    list.forEach((m, k) => {
+      const h = H[k]; if (!h) return;
+      const w = m.a, px = -h[1], py = h[0], d = px * m.i + py * m.j;
+      a11 += w * px * px; a12 += w * px * py; a22 += w * py * py; b1 += w * px * d; b2 += w * py * d;
+    });
+    const det = a11 * a22 - a12 * a12; if (Math.abs(det) < 1e-9) return null;
+    const cx = (b1 * a22 - b2 * a12) / det, cy = (a11 * b2 - a12 * b1) / det;
+    let sc = 0, sw = 0;
+    list.forEach((m, k) => {
+      const h = H[k]; if (!h) return;
+      const rx = m.i - cx, ry = m.j - cy, r = Math.hypot(rx, ry) || 1;
+      sc += m.a * Math.abs((h[0] * rx + h[1] * ry) / r); sw += m.a;
+    });
+    return { cx: cx * c, cy: cy * c, score: sc / sw };
+  };
+  const laySpokes = (S, list, ctr) => {
+    TARGET = sheetZ(S);
+    const R = list.map((m) => Math.hypot(m.i * c - ctr.cx, m.j * c - ctr.cy)), r0 = mn(R), r1 = mx(R) + O;
+    const N = Math.max(4, Math.round(2 * Math.PI * mx(R) / spacing));
+    const tz = (k) => { let t = 0; while (k && !(k & 1) && t < 6) { k >>= 1; t++; } return k === 0 ? 6 : t; };
+    const rFull = 0.6 * spacing * N / (2 * Math.PI);   // where all N spokes are 0.6 x spacing apart
+    for (let k = 0; k < N; k++) {
+      const start = Math.max(r0 - O, rFull / 2 ** tz(k)), t = 2 * Math.PI * k / N, ux = Math.cos(t), uy = Math.sin(t);
+      if (start >= r1 - TRACED.minSpoke) continue;   // an umbrella rib this short is a stub
+      run('spoke', (s) => { const r = start + (r1 - start) * s; return [ctr.cx + r * ux, ctr.cy + r * uy]; }, r1 - start, { minLen: TRACED.minSpoke });
+    }
+  };
+  // ---- 5. bands: the centreline (geodesic distance bins from one end), arcs along it, a loop broken
+  const layBand = (S) => {
+    const list = [...S.own.values()];
+    const bfs = (seeds, skip) => {
+      const d = new Map(), q = [...seeds]; for (const s of seeds) d.set(gk(s.i, s.j), 0);
+      for (let qi = 0; qi < q.length; qi++) {
+        const m = q[qi], dm = d.get(gk(m.i, m.j));
+        for (let di = -2; di <= 2; di++) {
+          for (let dj = -2; dj <= 2; dj++) {
+            const k = gk(m.i + di, m.j + dj), cc = S.own.get(k);
+            if (!cc || d.has(k) || skip?.has(k)) continue;
+            const st = Math.hypot(di, dj); if (st > 2.3) continue;
+            d.set(k, dm + st); q.push(cc);
+          }
+        }
+      }
+      return d;
+    };
+    const far = (d) => { let best = null, bd = -1; for (const [k, v] of d) if (v > bd) { bd = v; best = S.own.get(k); } return best; };
+    const e0 = far(bfs([list[0]]));
+    const gap = new Set(list.filter((m) => Math.hypot(m.i - e0.i, m.j - e0.j) * c <= 2).map((m) => gk(m.i, m.j)));
+    const rest = list.filter((m) => !gap.has(gk(m.i, m.j)));
+    if (!rest.length) return;
+    const near = rest.reduce((p, m) => (Math.hypot(m.i - e0.i, m.j - e0.j) < Math.hypot(p.i - e0.i, p.j - e0.j) ? m : p));
+    const d1 = bfs([far(bfs([near], gap))], gap);
+    const bins = new Map();
+    for (const [k, v] of d1) { const b = Math.floor(v * c / 2), m = S.own.get(k), s = bins.get(b) ?? [0, 0, 0]; s[0] += m.i * c; s[1] += m.j * c; s[2]++; bins.set(b, s); }
+    const pts = [...bins.entries()].sort((p, q) => p[0] - q[0]).map(([, s]) => [s[0] / s[2], s[1] / s[2]]);
+    if (pts.length < 3) return;
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const len = cum[cum.length - 1] + 4;   // 2 mm past each end
+    const ext = (p, q, e) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [q[0] + (q[0] - p[0]) / L * e, q[1] + (q[1] - p[1]) / L * e]; };
+    const at = (t) => {
+      const s = t * len - 2;
+      if (s <= 0) return ext(pts[1], pts[0], -s);
+      let i = cum.findIndex((v) => v >= s);
+      if (i < 0) return ext(pts[pts.length - 2], pts[pts.length - 1], s - cum[cum.length - 1]);
+      i = Math.max(1, i);
+      const f = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
+    };
+    TARGET = sheetZ(S);
+    run('arc', at, len, { braceTall: true }, TRACED.maxArc);
+  };
+
+  // ---- lay every sheet, biggest first; areas overlapping in plan share a heading and grid
+  sheets.sort((p, q) => q.area - p.area);
+  const areas = sheets.filter((S) => S.kind === 'area'), par = areas.map((_, i) => i);
+  const find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
+  const plan = areas.map((S) => new Set(S.own.keys()));
+  for (let a = 0; a < areas.length; a++) {
+    for (let b = a + 1; b < areas.length; b++) {
+      let both = 0; for (const k of plan[b]) if (plan[a].has(k)) both++;
+      if (both >= TRACED.groupOverlap * Math.min(plan[a].size, plan[b].size)) par[find(b)] = find(a);
+    }
+  }
+  const groups = new Map();
+  areas.forEach((S, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(S); });
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const all = g.flatMap((S) => [...S.own.values()]), h = heading(all), vx = -h.u[1], vy = h.u[0];
+    const C = all.map((m) => (m.i * vx + m.j * vy) * c), shared = { h, origin: (mn(C) + mx(C)) / 2 };
+    for (const S of g) S.shared = shared;
+  }
+  for (const S of sheets) {
+    stats.sheets[S.kind]++;
+    if (S.kind === 'tiny') continue;
+    if (S.kind === 'band') { layBand(S); continue; }
+    const list = [...S.own.values()], h = heading(list);
+    const rad = !S.shared && h.coherence < TRACED.coherent ? radial(list) : null;
+    if (rad && rad.score > TRACED.radial) laySpokes(S, list, rad);
+    else layArea(S, list, S.shared);
+  }
+  return { triangles, props, tines, stats };
+}
+
+/** Auto with `opts.traced` (fins.js): `base` the seating and bed pad as Draw builds them, the traced walls, the fill pass under the regions they
+ *  left mostly bare (a lattice's struts, a surface no line fitted), then Auto's angled
+ *  wedges on the broad leaning faces no wall serves -- the two fallbacks at the normal
+ *  wall width. Traced walls carry their own cross fins, so they get no face ribs.
+ *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
+ *  fill pass merged onto `built`. */
+export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) {
+  const withTines = opts.tines ?? true;
+  const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
+  if (base.seating?.kind === 'point' && !base.pad) return { ...base, mode: 'auto' };
+  const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines });
+  const fin = (q, id, extra) => ({
+    seatingSkipped: q.seatingSkipped ?? 0, anchorsSkipped: q.anchorsSkipped ?? 0, height: q.height, length: q.span,
+    tines: q.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
+    id, kind: 'prop', triRanges: q.triRanges, line: q.line, span: q.span, ...extra,
+  });
+  let built = {
+    ...base, mode: 'auto',
+    triangles: t.triangles, props: t.props, fins: t.props.map((q, i) => fin(q, i, { traced: q.traced, braces: [] })),
+    tines: t.tines, servedRegions: [],
+  };
+  // fallback 1, Auto's wedges: a broad leaning face a vertical wall can't reach. Before
+  // the fill, as in Auto, so a fill wall that holds little doesn't veto the wedge.
+  const wedgeOpts = { tines: withTines, pitch, tineDensity: opts.tineDensity, layerHeight: opts.layerHeight };
+  const wedgeTris = [];
+  let wedgeTines = 0;
+  // a patch is served when the walls already there hold TRACED.wedgeHeld of its red (the fill's
+  // reach rule), not merely stand near it (Auto's propServesPatch): a squat wall beside a
+  // leaning face holds little of it
+  const near = reachOf(built.props.flatMap((q) => q.line ?? []), fillReach(Math.max(coverage, FIN.coverDefault)));
+  const seatedTris = seatedPartTris(topo, rot, result.offset);
+  // over the patch's RED faces: Auto's patches reach down-facing faces steeper than the
+  // angle, which the user never asked to have held
+  const heldShare = (p) => {
+    let held = 0, all = 0;
+    for (const f of p.faces) {
+      if (!result.over[f]) continue;
+      const o = f * 9, a = topo.area[f];
+      all += a;
+      if (near((seatedTris[o] + seatedTris[o + 3] + seatedTris[o + 6]) / 3, (seatedTris[o + 1] + seatedTris[o + 4] + seatedTris[o + 7]) / 3,
+               (seatedTris[o + 2] + seatedTris[o + 5] + seatedTris[o + 8]) / 3)) held += a;
+    }
+    return all >= PERP.minArea ? held / all : null;   // null: no red worth a wedge
+  };
+  for (const p of findWallPatches(topo, rot, result.offset, null, result.excludedSupportFaces)) {
+    if (!(p.n.z < -0.05 && p.area >= PERP.minArea && (p.u1 - p.u0) >= PERP.minWidth)) continue;
+    // a patch with red: wedged unless held. Without (a leaning face Auto grips against
+    // tipping): Auto's rule, wedged unless a wall stands under it
+    const share = heldShare(p);
+    if (share === null ? propServesPatch(p, built.props) : share >= TRACED.wedgeHeld) continue;
+    const w = buildPerpFins(p, topo, rot, result.offset, wedgeOpts);
+    if (!w.count) continue;
+    const at = built.triangles.length + wedgeTris.length;
+    for (const v of w.triangles) wedgeTris.push(v);
+    for (const wd of w.wedges) {
+      built.fins.push({ height: wd.height, length: wd.span, tines: wd.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
+        id: built.fins.length, kind: 'wedge', triRanges: [[wd.triRange[0] + at, wd.triRange[1] + at]], line: wd.line, span: wd.span });
+    }
+    wedgeTines += w.tines;
+  }
+  if (wedgeTris.length) built = { ...built, triangles: [...built.triangles, ...wedgeTris], tines: built.tines + wedgeTines };
+  // fallback 2, the fill: only where the traced fins left a region mostly bare (a gap they
+  // missed by a little stays a gap -- filling it scatters stubs, the look this replaces).
+  // At least the default density: a sparse slider must not starve a region they skipped.
+  const fillCov = Math.max(coverage, FIN.coverDefault);
+  const left = bareByRegion(topo, result, rot, { coverage: fillCov }, built);
+  const fillRegions = new Set(left.flatMap((r, ri) => (r.bare >= TRACED.fillShare * r.total && r.bare >= TRACED.fillMin ? [ri] : [])));
+  let fillWalls = 0;
+  if (fillRegions.size) {
+    const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions }, built);
+    fillWalls = f.fill.walls;
+    built = { ...f, fill: undefined };
+  }
+  const fins = built.fins;
+  const bare = bareAfterWedges(topo, rot, result, [], wedgeTris);
+  return {
+    ...built,
+    braceCount: withTines ? fins.length : fins.filter((f) => f.kind === 'wedge').length,
+    propCount: withTines ? 0 : fins.filter((f) => f.kind !== 'wedge').length,
+    unserved: bare.length - heldRegions(topo, result, rot, { coverage }, { fins: [] }, fins, bare).length,
+    traced: { ...t.stats, fillWalls, wedges: fins.filter((f) => f.kind === 'wedge').length },
+  };
+}

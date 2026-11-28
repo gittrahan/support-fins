@@ -683,6 +683,31 @@ export function bareArea(topo, result, rot, opts, built, withPoints = false) {
 }
 
 /**
+ * Per region of result.regions, how much of its MUST red `built`'s walls hold:
+ * [{ bare, total }] in mm2, a point held within fillReach of a wall top, as bareArea
+ * measures it. Traced fins (fins.js) send the fill only to the regions they left
+ * mostly bare.
+ */
+export function bareByRegion(topo, result, rot, opts, built) {
+  const tops = [];
+  for (const w of built.fins ?? []) if (w.kind !== 'sway') for (const p of w.line ?? []) tops.push(p);
+  const near = reachOf(tops, fillReach(Math.max(0, Math.min(1, opts.coverage ?? 0.5))));
+  const cls = classify(topo, result, rot);
+  const out = result.regions.map(() => ({ bare: 0, total: 0 }));
+  const regionOf = new Int32Array(topo.nFaces).fill(-1);
+  result.regions.forEach((g, ri) => { for (const f of g.faces) regionOf[f] = ri; });
+  // one pass: each merged point names its faces, and so its region
+  const faces = [];
+  leftoverPoints(topo, result, rot, () => false, cls, null, faces).forEach((p, k) => {
+    let ri = -1; for (const f of faces[k]) if (regionOf[f] >= 0) { ri = regionOf[f]; break; }
+    if (ri < 0) return;
+    out[ri].total += p[3];
+    if (!near(p[0], p[1], p[2])) out[ri].bare += p[3];
+  });
+  return out;
+}
+
+/**
  * Which of `regions` (indices into result.regions) the walls `added` hold, on top of
  * `built`'s: a region is held when they take FILL.minGain of its red off it -- the
  * gain the fill asks of a wall -- or all of it. Red as bareArea measures it. Full
