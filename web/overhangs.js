@@ -170,6 +170,8 @@ export function buildTopology(geometry) {
  */
 export function analyze(topo, thresholdDeg = DEFAULT_THRESHOLD, rot = IDENTITY3) {
   const { pos, nFaces, nrm, area, adjA, adjB } = topo;
+  // faces a host has made bridges for this pose (counterbore.js): not overhangs
+  const bridged = topo.bridged ?? null;
   const cut = -(Math.cos((thresholdDeg * Math.PI) / 180) + ANGLE_EPS);
 
   const zr = topo._zr;
@@ -198,7 +200,7 @@ export function analyze(topo, thresholdDeg = DEFAULT_THRESHOLD, rot = IDENTITY3)
     if (h < BED_EPS) { onBed[f] = 1; bedArea += area[f]; continue; }
 
     const nzr = rot[2] * nrm[f * 3] + rot[5] * nrm[f * 3 + 1] + rot[8] * nrm[f * 3 + 2];
-    if (nzr < cut) { over[f] = 1; overArea += area[f]; overFaceCount++; }
+    if (nzr < cut && !(bridged && bridged[f])) { over[f] = 1; overArea += area[f]; overFaceCount++; }
   }
 
   // union-find over adjacent overhang faces
