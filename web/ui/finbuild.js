@@ -399,6 +399,7 @@ export function workerTopology(topo) {
   delete msg._insideGrid;
   delete msg.vid;         // islands.js's too: the engine never reads it (19 MB at 1.5M faces)
   delete msg._vgraph;     // islands.js's vertex graph: the page's, and big (6 ints a face)
+  delete msg._faceAdj;    // counterbore.js's face adjacency: the page's (3 ints a face)
   return msg;
 }
 
