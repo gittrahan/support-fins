@@ -43,11 +43,12 @@ import { findWallPatches } from '../planes.js';
 import { FIN } from './config.js';
 import { seatedPartTris } from './seating.js';
 import { heldDrawnWall, restoreTines } from './heldtines.js';
-import { inBoreWall } from '../prop/attached.js';
+import { clearBetween, inBoreWall } from '../prop/attached.js';
 import { reachOf } from './coverage.js';
 import { bareByRegion, fillReach, heldRegions } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces, SWAY } from '../sway.js';
+import { insidePart } from '../inside.js';
 
 export const TRACED = {
   spacing: 9,        // mm between parallel fins at the default Coverage
@@ -163,10 +164,10 @@ function layout(topo, result, rot, opts, spacing) {
           // red lying flush on an up-facing face is inside the solid, not over air (a deck
           // modelled across the tops of its legs as overlapping boxes): no surface to hold
           const flush = hits(ci * TRACED.cell, cj * TRACED.cell).some((h) => h.nz > 0.5 && Math.abs(h.z - z) < 0.05);
-          lv.push((m = { z, zs: 0, ws: 0, n: [0, 0, 0], a: 0, i: ci, j: cj, flush }));
+          lv.push((m = { z, zs: 0, ws: 0, xs: 0, ys: 0, n: [0, 0, 0], a: 0, i: ci, j: cj, flush }));
         }
         if (m.flush) continue;
-        m.zs += z * w; m.ws += w; m.z = m.zs / m.ws;
+        m.zs += z * w; m.ws += w; m.z = m.zs / m.ws; m.xs += x * w; m.ys += y * w;
         m.n[0] += nn[0] / L * w; m.n[1] += nn[1] / L * w; m.n[2] += nn[2] / L * w; m.a += w;
       }
     }
@@ -254,7 +255,22 @@ function layout(topo, result, rot, opts, spacing) {
     // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
     // minSpan, no taller than maxShortAspect x its length -- not a toothpick
     if (lenMm < PROP.minSpan && Math.max(A[2], B[2], M[2]) - PROP.gap > PROP.maxShortAspect * lenMm) { refuse('toothpick'); return; }
-    const r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
+    let r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
+    // a wall standing on the part keeps the Side clearance from the part beside it at every
+    // station, as Auto's do (prop/attached.js clearBetween); Draw's builder checks only its
+    // ends, a hand-drawn line being kept as drawn
+    // ...and never stands inside it: a line shifted onto a face between two overlapping
+    // boxes (a ceiling block's underside over a side block) finds a surface there
+    if (r.ok && r.top.some((q, i) => {
+      const lo = r.floors?.[i] ?? 0, hi = q[2] - PROP.gap;
+      return hi - lo > 1 && insidePart(topo, rot, result.offset, q[0], q[1], (lo + hi) / 2);
+    })) r = { ok: false, reason: 'inside the part' };
+    if (r.ok && r.partAttached && r.floors) {
+      const floor = r.top.map((q, i) => [q[0], q[1], r.floors[i]]);
+      if (r.top.some((_, k) => !clearBetween(r.top, floor, k, topo, rot, result.offset))) {
+        r = { ok: false, reason: 'too close to the part beside it' };
+      }
+    }
     if (r.ok) {
       const lo = triangles.length;
       for (const t of r.tris) triangles.push(t);
@@ -362,7 +378,7 @@ function layout(topo, result, rot, opts, spacing) {
     const h = shared?.h ?? heading(list), [ux, uy] = h.u, vx = -uy, vy = ux;
     TARGET = sheetZ(S);
     const A = list.map((m) => (m.i * ux + m.j * uy) * c), C = list.map((m) => (m.i * vx + m.j * vy) * c);
-    const c0 = mn(C), c1 = mx(C);
+    let c0 = mn(C), c1 = mx(C);
     let k, first;
     if (shared) {
       const n0 = Math.ceil((c0 - shared.origin) / spacing - 0.5), n1 = Math.floor((c1 - shared.origin) / spacing + 0.5);
@@ -375,7 +391,12 @@ function layout(topo, result, rot, opts, spacing) {
       const e = Math.min(spacing / 2, TRACED.edgeInset), w = c1 - c0 - 2 * e;
       // (a surface no wider than the spacing: one fin in its middle holds it -- a bore's
       // ceiling gets one wall down its axis, not two against its sides)
-      if (w <= spacing) { k = 0; first = (c0 + c1) / 2; } else { k = Math.ceil(w / spacing); step = w / k; first = c0 + e; }
+      // (centred on where the red really is, not on the cell centres, up to half a cell off:
+      // a pocket or a bore has a side either way)
+      if (w <= spacing) {
+        const R = list.map((m) => (m.xs * vx + m.ys * vy) / m.ws);
+        k = 0; first = (mn(R) + mx(R)) / 2; c0 = Math.min(c0, first); c1 = Math.max(c1, first);
+      } else { k = Math.ceil(w / spacing); step = w / k; first = c0 + e; }
     }
     const before = props.length;
     for (let i = 0; i <= k; i++) {
@@ -499,7 +520,7 @@ function layout(topo, result, rot, opts, spacing) {
     const bins = new Map();
     for (const [k, v] of d1) {
       const b = Math.floor(v * c / 2), m = S.own.get(k), s = bins.get(b) ?? [0, 0, 0, 0];
-      s[0] += m.i * c; s[1] += m.j * c; s[2]++; s[3] += -m.n[2] / (Math.hypot(...m.n) || 1); bins.set(b, s);
+      s[0] += m.xs / m.ws; s[1] += m.ys / m.ws; s[2]++; s[3] += -m.n[2] / (Math.hypot(...m.n) || 1); bins.set(b, s);
     }
     const sorted = [...bins.entries()].sort((p, q) => p[0] - q[0]);
     let pts = sorted.map(([, s]) => [s[0] / s[2], s[1] / s[2]]), steep = sorted.map(([, s]) => s[3] / s[2]);
@@ -509,8 +530,13 @@ function layout(topo, result, rot, opts, spacing) {
     // cells in a corner aside) is one straight line, not the cell centroids' zigzag: a
     // wall on the part needs a straight top for its foot to seat and its line anchors to fit
     {
-      let mx0 = 0, my0 = 0; for (const q of pts) { mx0 += q[0]; my0 += q[1]; } mx0 /= pts.length; my0 /= pts.length;
-      let xx = 0, xy = 0, yy = 0; for (const q of pts) { const dx = q[0] - mx0, dy = q[1] - my0; xx += dx * dx; xy += dx * dy; yy += dy * dy; }
+      // (fitted through every cell's red, area-weighted: the end bins lean toward the
+      // corner the trace starts from, which tilted a pocket's wall toward one side)
+      let mx0 = 0, my0 = 0, wa = 0;
+      for (const m of list) { mx0 += m.xs / m.ws * m.a; my0 += m.ys / m.ws * m.a; wa += m.a; }
+      mx0 /= wa; my0 /= wa;
+      let xx = 0, xy = 0, yy = 0;
+      for (const m of list) { const dx = m.xs / m.ws - mx0, dy = m.ys / m.ws - my0; xx += dx * dx * m.a; xy += dx * dy * m.a; yy += dy * dy * m.a; }
       const th = 0.5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(th), uy = Math.sin(th);
       const tOf = (q) => (q[0] - mx0) * ux + (q[1] - my0) * uy, off = (q) => Math.abs(-(q[0] - mx0) * uy + (q[1] - my0) * ux);
       const a = [mx0 + ux * tOf(pts[0]), my0 + uy * tOf(pts[0])], b = [mx0 + ux * tOf(pts.at(-1)), my0 + uy * tOf(pts.at(-1))];
