@@ -16,7 +16,7 @@ const mul = (a, b) => {           // 3x3 col-major, as prototype/stress/run.js
 };
 function build(topo, rot, coverage = 0.5, extra = {}) {
   globalThis.__TINECAP = [];
-  const b = fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', bedPad: true, tines: true, coverage, ...extra });
+  const b = fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage, ...extra });
   const caps = globalThis.__TINECAP;
   globalThis.__TINECAP = undefined;
   return { b, lowTine: caps.length ? Math.min(...caps.map((t) => t.z)) : Infinity };
@@ -41,7 +41,7 @@ Deno.test('tines: one evenly spaced comb from the bottom, none jammed at the top
   // PROP.tineTopClear bare.
   globalThis.__TINECAP = [];
   const topo = tiltedBlockTopo(-20, 20, -20, 20, -20, 20, 35);
-  const b = fins.buildFins(topo, analyze(topo, 45, IDENTITY), IDENTITY, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 });
+  const b = fins.buildFins(topo, analyze(topo, 45, IDENTITY), IDENTITY, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5 });
   const caps = globalThis.__TINECAP;
   globalThis.__TINECAP = undefined;
   const walls = b.props.filter((p) => !p.squat && p.line.length > 1);

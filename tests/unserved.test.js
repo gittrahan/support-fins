@@ -15,7 +15,7 @@ const mul = (a, b) => {           // 3x3 col-major, as prototype/stress/run.js
 };
 const build = (name, rot, coverage, mode = 'auto') => {
   const topo = loadModel(name);
-  return fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode, bedPad: true, tines: true, coverage });
+  return fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode, bedPad: true, tines: true, coverage, traced: false });
 };
 
 Deno.test('unserved: regions no support reaches are reported (lowledge X30Y60, dense)', () => {

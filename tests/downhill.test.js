@@ -35,7 +35,7 @@ function heldFrac(topo, rot, b) {
 
 const build = (topo, extra = {}) => {
   globalThis.__TINECAP = [];
-  const b = fins.buildFins(topo, analyze(topo, 45, IDENTITY), IDENTITY, { mode: 'auto', bedPad: true, tines: true, ...extra });
+  const b = fins.buildFins(topo, analyze(topo, 45, IDENTITY), IDENTITY, { mode: 'auto', traced: false, bedPad: true, tines: true, ...extra });
   const caps = globalThis.__TINECAP;
   globalThis.__TINECAP = undefined;
   let low = Infinity;

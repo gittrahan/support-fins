@@ -13,7 +13,7 @@ const example = (name) => {
   return buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
 };
 const build = (topo, rot, raster) =>
-  fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', bedPad: true, tines: true, raster, lastResort: false });
+  fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', traced: false, bedPad: true, tines: true, raster, lastResort: false });
 
 // Overhang area within reach of a wall top: prototype/examples/probe.js's rule.
 function heldFrac(topo, rot, b) {

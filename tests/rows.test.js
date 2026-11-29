@@ -50,7 +50,7 @@ Deno.test('rows: no row is inside the part, and rows keep sideClear off every ot
   // tines off: a tine's end kisses the surface, so its vertices sit ON it
   const rot = rotX(40);
   const { topo, res, b } = build('sphere', rot, { tines: false });
-  const a = fins.buildFins(topo, res, rot, { ...OPTS, tines: false, mode: 'auto' });
+  const a = fins.buildFins(topo, res, rot, { ...OPTS, tines: false, mode: 'auto', traced: false });
   assert(b.fill.rows > 0);
   const n = insideCount(topo, rot, res.offset, b.triangles.slice(a.triangles.length));
   assert(n === 0, `${n} fill vertices inside the part`);

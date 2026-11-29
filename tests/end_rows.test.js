@@ -5,7 +5,7 @@ import { analyze, fins, loadModel, rotX, assert } from './_util.js';
 
 const build = (name, deg, extra = {}) => {
   const topo = loadModel(name), rot = rotX(deg), res = analyze(topo, 45, rot);
-  return fins.buildFins(topo, res, rot, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5, ...extra });
+  return fins.buildFins(topo, res, rot, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5, ...extra });
 };
 
 Deno.test('end rows: a tilted cube wins its flush ends in the race -- 4 walls, the end ones tagged flush', () => {

@@ -20,7 +20,7 @@ function tunables(material) {
 }
 
 /** finOpts() with the form untouched, for a material and fin mode. */
-export function siteOpts({ material = 'pla', mode = 'auto', sway = false } = {}) {
+export function siteOpts({ material = 'pla', mode = 'auto', sway = false, traced } = {}) {
   const t = tunables(material);
   return {
     mode, bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2, coverage: 0.5,
@@ -28,6 +28,8 @@ export function siteOpts({ material = 'pla', mode = 'auto', sway = false } = {})
     sway: sway ? { on: true, gripFrom: 0, tineSpacing: 6, reach: 0.15, gap: t.propGap,
                    tines: true, layerHeight: 0.2 } : undefined,
     tunables: t,
+    // (`traced: false`: Auto's region-by-region walls, as a test of them asks)
+    ...(traced === false ? { traced: false } : {}),
   };
 }
 

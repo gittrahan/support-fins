@@ -12,13 +12,13 @@ const topoOf = (tris) => buildTopology({ getAttribute: (k) => (k === 'position' 
 // wall centre x's, back in the model's own frame (buildFins works seated)
 const wallXs = (tris) => {
   const topo = topoOf(tris), res = analyze(topo, 45, I);
-  const b = fins.buildFins(topo, res, I, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 });
+  const b = fins.buildFins(topo, res, I, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5 });
   return b.props.map((q) => q.line.reduce((s, p) => s + p[0], 0) / q.line.length - res.offset.x).sort((a, c) => a - c);
 };
 // each wall's plan extent, model frame: { x0, x1, y0, y1 }
 const wallBoxes = (tris) => {
   const topo = topoOf(tris), res = analyze(topo, 45, I);
-  const b = fins.buildFins(topo, res, I, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 });
+  const b = fins.buildFins(topo, res, I, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5 });
   return b.props.map((q) => {
     const xs = q.line.map((p) => p[0] - res.offset.x), ys = q.line.map((p) => p[1] - res.offset.y);
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
@@ -89,7 +89,7 @@ Deno.test('free edge: a tilted cube (X35-X44) gets its end walls flush with both
   const topo = loadModel('cube');
   for (const deg of [35, 40, 44]) {
     const rot = rotX(deg), res = analyze(topo, 45, rot);
-    const b = fins.buildFins(topo, res, rot, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 });
+    const b = fins.buildFins(topo, res, rot, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5 });
     const xs = b.props.map((q) => q.line.reduce((t, p) => t + p[0], 0) / q.line.length).sort((a, c) => a - c);
     assert(Math.abs(xs[0] + 20 - PROP.edgeInset) < 0.05 && Math.abs(xs.at(-1) - 20 + PROP.edgeInset) < 0.05,
       `X${deg}: end walls not flush with the side edges: ${xs.map((x) => x.toFixed(2))}`);

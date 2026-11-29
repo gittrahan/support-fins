@@ -58,7 +58,7 @@ Deno.test('lattice: a strut net is cut into struts; a plate and a lone bar are n
 // 4 mm width -- the headset's struts running around the dome.
 Deno.test('lattice: a tilted net gets a wall along each strut (the normal pass gives almost none)', () => {
   const topo = net(), rot = rotX(20), res = analyze(topo, 45, rot);
-  const build = (raster) => fins.buildFins(topo, res, rot, { mode: 'auto', bedPad: true, raster });
+  const build = (raster) => fins.buildFins(topo, res, rot, { mode: 'auto', traced: false, bedPad: true, raster });
   const before = build(false), after = build(true);
   // the normal pass gets at most a couple (flush rows at the struts' free edges,
   // PROP.edgeInset); the raster pass is what gives every strut its wall

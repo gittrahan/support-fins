@@ -33,7 +33,7 @@ function mustHeld(topo, res, rot, b) {
 const topo = loadModel('staircase');
 const rot = rotX(40);
 const res = analyze(topo, 45, rot);
-const auto = fins.buildFins(topo, res, rot, { ...OPTS, mode: 'auto' });
+const auto = fins.buildFins(topo, res, rot, { ...OPTS, mode: 'auto', traced: false });
 const full = fins.buildFins(topo, res, rot, { ...OPTS, mode: 'full' });
 
 Deno.test('fill: Full coverage keeps every Auto support, byte for byte, and only adds', () => {
@@ -57,7 +57,7 @@ Deno.test('fill: it holds more of the must-hold red than Auto, and reports the r
 Deno.test('fill: no added wall is inside the part', () => {
   // tines off: a tine's end kisses the surface, so its vertices sit ON it (Auto's do too)
   const o = { ...OPTS, tines: false };
-  const a = fins.buildFins(topo, res, rot, { ...o, mode: 'auto' }), f = fins.buildFins(topo, res, rot, { ...o, mode: 'full' });
+  const a = fins.buildFins(topo, res, rot, { ...o, mode: 'auto', traced: false }), f = fins.buildFins(topo, res, rot, { ...o, mode: 'full' });
   assert(f.fill.walls > 0, 'the staircase at X40 gets fill walls');
   const n = insideCount(topo, rot, res.offset, f.triangles.slice(a.triangles.length));
   assert(n === 0, `${n} fill vertices inside the part`);
@@ -102,7 +102,7 @@ Deno.test('fill: added walls keep sideClear off every other support, Auto\'s and
 // nothing, flanges included.
 for (const name of ['wedge', 'portal']) {
   const t = loadModel(name), r = rotX(40), a = analyze(t, 45, r);
-  const au = fins.buildFins(t, a, r, { ...OPTS, mode: 'auto' });
+  const au = fins.buildFins(t, a, r, { ...OPTS, mode: 'auto', traced: false });
   Deno.test(`fill: ${name} X40 -- fill walls share only a plate flange, and with Separate walls not even that`, () => {
     const fdm = fillTouches(au, fins.buildFins(t, a, r, { ...OPTS, mode: 'full' }), true);
     assert(fdm.walls > 1, `${name}: needs fill walls`);
@@ -118,7 +118,7 @@ Deno.test('fill: at every slider setting Full holds at least what Auto does, and
   // fill's count isn't monotonic -- what is: sparse still adds a wall where Auto left
   // red, and Full coverage at any setting holds at least what Auto does
   for (const coverage of [0, 0.5, 1]) {
-    const a = fins.buildFins(topo, res, rot, { ...OPTS, mode: 'auto', coverage });
+    const a = fins.buildFins(topo, res, rot, { ...OPTS, mode: 'auto', traced: false, coverage });
     const f = fins.buildFins(topo, res, rot, { ...OPTS, mode: 'full', coverage });
     const ha = mustHeld(topo, res, rot, a), hf = mustHeld(topo, res, rot, f);
     assert(hf.held >= ha.held - 1e-6, `coverage ${coverage}: Full holds less than Auto`);
@@ -185,7 +185,7 @@ Deno.test('fill: pass 2 walls a low ledge with a squat wall (stations under minH
   const tab = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
   const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const r = analyze(tab, 45, id);
-  const a = fins.buildFins(tab, r, id, { ...OPTS, mode: 'auto' });
+  const a = fins.buildFins(tab, r, id, { ...OPTS, mode: 'auto', traced: false });
   const f = fins.buildFins(tab, r, id, { ...OPTS, mode: 'full' });
   assert(a.props.length === 0, `precondition: Auto walls the tab (${a.props.length} walls)`);
   const fw = f.props.filter((q) => q.fill);
@@ -224,7 +224,7 @@ Deno.test('fill: built.bare says what Auto and Full leave bare, out of the same 
   const draw = fins.buildFins(topo, res, rot, { ...OPTS, mode: 'draw' });
   assert(draw.bare === undefined, 'Draw: none');
   const cube = loadModel('cube');   // its own: analyze reuses a topology's buffers, so `res` would change
-  const flat = fins.buildFins(cube, analyze(cube, 45, rotX(0)), rotX(0), { ...OPTS, mode: 'auto' });
+  const flat = fins.buildFins(cube, analyze(cube, 45, rotX(0)), rotX(0), { ...OPTS, mode: 'auto', traced: false });
   assert(flat.bare.total === 0 && flat.bare.area === 0, 'upright cube: no red, nothing bare');
 });
 

@@ -25,7 +25,7 @@ const PINS = [
 for (const [name, pose, rot, want] of PINS) {
   Deno.test(`layout: ${name} ${pose} gets ${want} walls`, () => {
     const topo = loadModel(name), res = analyze(topo, 45, rot);
-    const got = fins.buildFins(topo, res, rot, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 }).props.length;
+    const got = fins.buildFins(topo, res, rot, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5 }).props.length;
     assert(got === want, `${name} ${pose}: ${got} walls, pinned ${want} -- if the change is meant, update the pin`);
   });
 }
@@ -35,7 +35,7 @@ for (const [name, pose, rot, want] of PINS) {
 // thirds and both its braces; with Sway off it gets 4, flush to both side edges.
 Deno.test('layout: cube X40 with Sway on keeps 3 walls and both braces', () => {
   const topo = loadModel('cube'), rot = rotX(40), res = analyze(topo, 45, rot);
-  const b = fins.buildFins(topo, res, rot, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5, sway: { on: true } });
+  const b = fins.buildFins(topo, res, rot, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5, sway: { on: true } });
   assert(b.props.length === 3, `${b.props.length} walls with Sway on, pinned 3`);
   assert(b.sway?.count === 2, `${b.sway?.count} sway braces, pinned 2`);
 });

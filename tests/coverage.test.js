@@ -18,7 +18,7 @@ function plate() {
 
 function finCount(coverage) {
   const { topo, res } = plate();
-  const b = fins.buildFins(topo, res, IDENTITY, { mode: 'auto', bedPad: true, tines: true, coverage });
+  const b = fins.buildFins(topo, res, IDENTITY, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage });
   return b.fins.length;
 }
 
@@ -35,7 +35,7 @@ Deno.test('coverage: density is monotonic and never drops below sparse', () => {
 
 function sagRiskAt(coverage) {
   const { topo, res } = plate();
-  return fins.buildFins(topo, res, IDENTITY, { mode: 'auto', bedPad: true, tines: true, coverage }).sagRisk;
+  return fins.buildFins(topo, res, IDENTITY, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage }).sagRisk;
 }
 
 Deno.test('coverage: the neutral default never cries sag on a wide plate', () => {
@@ -60,7 +60,7 @@ Deno.test('coverage: dragging below centre DOES warn on a wide multi-row plate',
 Deno.test('coverage: walls run down the slope to the part bottom edge, not stop 3mm short', () => {
   const topo = tiltedBlockTopo(-20, 20, -20, 20, -20, 20, 35);
   const res = analyze(topo, 45, IDENTITY);
-  const b = fins.buildFins(topo, res, IDENTITY, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 });
+  const b = fins.buildFins(topo, res, IDENTITY, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5 });
   // The bottom edge is where the overhang meets z = 0: 35deg tilt about X puts it
   // at y = -20*cos35 + 20*sin35 (the cube's (-20,+20) corner in y,z), ~-4.91.
   const a = (35 * Math.PI) / 180;

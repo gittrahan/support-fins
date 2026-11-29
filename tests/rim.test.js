@@ -7,7 +7,7 @@ import { RIM } from '../web/prop/rim.js';
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const topoOf = (tris) => buildTopology({ getAttribute: (k) => (k === 'position' ? { array: tris } : null) });
 const build = (topo, rot, extra = {}) =>
-  fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5, ...extra });
+  fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5, ...extra });
 // post y -10..0, ledge 28 wide (x) x 14 deep (y), underside z 25: main's rows stop 4 mm short of y 14
 const ledge = () => topoOf(new Float32Array([...block(0, 28, -10, 0, 0, 27), ...block(0, 28, 0, 14, 25, 27)]));
 const len = (line) => line.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0);

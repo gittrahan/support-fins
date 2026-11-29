@@ -31,7 +31,7 @@ export function strut({ height = 24, width = 3, length = 24, angle = 0, mirror =
   return Float32Array.from(out.flat());
 }
 const topoOf = pos => buildTopology({getAttribute: () => ({array: pos})});
-const options = {mode: 'auto', tines: false, bedPad: false};
+const options = {mode: 'auto', traced: false, tines: false, bedPad: false};
 const build = (topo, extra = {}) => fins.buildFins(topo, analyze(topo,45,I), I, {...options, ...extra});
 
 Deno.test('lone strut: cross-sloped beam gains a closed, clear wall, including rotated and mirrored copies', () => {

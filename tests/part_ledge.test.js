@@ -73,7 +73,7 @@ test('compound slopes retain the existing foot-tilt policy and their walls and t
     ['lbracket',5,42,3148],['plus',4,30,2140],['portal',8,58,4656],
     ['staircase',6,28,2816],['tshape',4,33,2484],
   ]){
-    const topo=loadModel(name),r=buildFins(topo,analyze(topo,45,rot),rot,{mode:'auto',bedPad:true,tines:true,coverage:.5});
+    const topo=loadModel(name),r=buildFins(topo,analyze(topo,45,rot),rot,{mode:'auto',traced:false,bedPad:true,tines:true,coverage:.5});
     assert(r.fins.length===walls&&r.tines===tines&&r.triangles.length/3===triangles,
       `${name}: existing sloped feet changed (${r.fins.length}, ${r.tines}, ${r.triangles.length/3})`);
   }
