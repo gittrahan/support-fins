@@ -337,7 +337,7 @@ function buildFinsCore(topo, result, rot, opts = {}) {
   // rather than a plain breakaway prop); 'prop' proper leaves them off. The old
   // leaning-fin machinery (rankSites / chooseSpan / buildFin) was deleted once
   // nothing reached it; git history has it.
-  // Traced fins (fins/traced.js, behind the flag): the seating and pad as Draw builds them,
+  // Traced fins (fins/traced.js, Auto's default; `traced: false` opts out): the seating and pad as Draw builds them,
   // then its own walls, with Auto's wedges and the fill pass as fallbacks
   if (mode === 'auto' && opts.traced !== false) {
     const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));

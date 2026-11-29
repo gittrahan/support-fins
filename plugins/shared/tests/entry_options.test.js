@@ -206,6 +206,8 @@ Deno.test('sway braces come back as their own block: fins | braces | pad', () =>
   // only ever take fins away, never add any or count braces as fins
   const nOff = off.stats.finTriangles, nOn = s.finTriangles;
   assert(nOn <= nOff, `Sway added fin triangles (${nOff} -> ${nOn}), or braces are counted as fins`);
+  // ...and the fins it takes away never leave an overhang bare that was held without it
+  assert((s.unserved ?? 0) <= (off.stats.unserved ?? 0), `Sway left more overhangs bare: ${off.stats.unserved} -> ${s.unserved}`);
   const padOn = cut(on, nOn + s.swayTriangles, nOn + s.swayTriangles + s.padTriangles);
   assert(same(padOn, cut(off, nOff, nOff + off.stats.padTriangles)), 'the pad block moved: braces filed as pad');
   assert((nOn + s.swayTriangles + s.padTriangles) * 9 === on.triangles.length, 'counts don\'t cover the soup');
