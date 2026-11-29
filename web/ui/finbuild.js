@@ -127,7 +127,8 @@ export function finOpts(isl = islands) {
            bedPad: el('bed-pad').value !== 'off',
            plateOnly: el('plate-only').checked,
            longWalls: el('long-walls').checked,   // Full coverage only (fins/rows.js)
-           separateWalls: el('separate-walls').checked,   // Full coverage only (#309)
+           // Full coverage's (#309); in Auto only resin's (Vertical tines tick it), the box hidden there
+           separateWalls: el('separate-walls').checked && (finMode === 'full' || el('tine-dir').value === 'vertical'),
            tallRibs: el('tall-ribs').checked,     // face ribs on tall walls (fins/tall.js)
            // Curved walls (prop/curved.js): Full coverage only (Auto's traced fins follow curves)
            curvedWalls: finMode === 'full' && el('curved-walls').checked ? true : undefined,

@@ -45,7 +45,7 @@ import { seatedPartTris } from './seating.js';
 import { heldDrawnWall, restoreTines } from './heldtines.js';
 import { clearBetween, inBoreWall } from '../prop/attached.js';
 import { reachOf } from './coverage.js';
-import { bareByRegion, fillReach, heldRegions } from './fill.js';
+import { bareByRegion, fillReach, heldRegions, nearKeepOut } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces, SWAY } from '../sway.js';
 import { insidePart } from '../inside.js';
@@ -261,12 +261,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   // With Sway on, the brace feet (found before the fins, tracedBuild) are kept clear: a
   // fin stops short of one rather than take the column a brace stands in
   const keepOut = opts.swayKeepOut ?? [];
-  const segD = (p, a, b) => {
-    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
-    const t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
-    return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
-  };
-  const inKeepOut = (q) => keepOut.some((k) => segD(q, k.foot[0], k.foot[1]) < k.need);
+  const inKeepOut = (q) => nearKeepOut(q, keepOut);
   const refuse = (why) => {
     stats.refused[why] = (stats.refused[why] ?? 0) + 1;
     // (Plate only: a wall dropped because part sits under it, counted as Auto counts it)
@@ -336,9 +331,11 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     // an end station against the part (a line run up to a raised body): the same piece a
     // little shorter at both ends first -- halving keeps that end, and its half fails again
     if (!extra.endTrim && lenMm > TRACED.minPiece + 3 && /nothing to hold/.test(r.reason ?? '')) {
-      const n0 = props.length, e = 1.5 / len;
+      const n0 = props.length, e = 1.5 / len, was = JSON.stringify(stats.refused), wasOn = onPart;
       piece(kind, at, len, t0 + e, t1 - e, { ...extra, endTrim: true }, depth + 1);
       if (props.length > n0) return;
+      // (the retry's own refusals aren't counted: this piece goes on and is counted once)
+      stats.refused = JSON.parse(was); onPart = wasOn;
     }
     if (depth < 6 && lenMm > 2 * TRACED.minPiece && /curve|tight|side wall|nothing to hold|another part/.test(r.reason ?? '')) {
       const m = (t0 + t1) / 2, g = 1 / len;
@@ -514,10 +511,10 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   // ---- 5. bands: the centreline (geodesic distance bins from one end), arcs along it, a loop broken
   // a build state to return to: the walls laid since `mark()` are taken back (tines out
   // of the capture too) and can be put back as they were
-  const mark = () => ({ p: props.length, t: triangles.length, tines, cap: globalThis.__TINECAP?.length, stats: JSON.stringify(stats) });
+  const mark = () => ({ p: props.length, t: triangles.length, tines, onPart, cap: globalThis.__TINECAP?.length, stats: JSON.stringify(stats) });
   const takeBack = (m) => {
     const kept = { props: props.slice(m.p), tris: triangles.slice(m.t), cap: globalThis.__TINECAP ? globalThis.__TINECAP.slice(m.cap) : null };
-    props.length = m.p; triangles.length = m.t; tines = m.tines;
+    props.length = m.p; triangles.length = m.t; tines = m.tines; onPart = m.onPart;
     if (globalThis.__TINECAP) globalThis.__TINECAP.length = m.cap;
     Object.assign(stats, JSON.parse(m.stats));
     return kept;
@@ -526,7 +523,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     for (const q of kept.props) props.push(q);
     for (const t of kept.tris) triangles.push(t);
     if (globalThis.__TINECAP && kept.cap) globalThis.__TINECAP.push(...kept.cap);
-    tines = after.tines; Object.assign(stats, JSON.parse(after.stats));
+    tines = after.tines; onPart = after.onPart; Object.assign(stats, JSON.parse(after.stats));
   };
   const layBand = (S, kind = 'arc', minLen = 0) => {
     const list = [...S.own.values()];
@@ -587,8 +584,8 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       }
     }
     let cum = along(pts);
-    // a CLOSED ring (its two ends meet) gets arcs round at most maxRing of it (Matthew
-    // 2026-11-28: a full circle of fins is a bit much). The quarter left out is the one
+    // a CLOSED ring (its two ends meet) gets arcs round at most maxRing of it (a full
+    // circle of fins is more than a ring needs). The quarter left out is the one
     // closest to the angle, the least overhanging; it shows red, it isn't hidden.
     const loop = cum.at(-1) + Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]);
     if (kind === 'arc' && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) <= 6 && loop > 30) {
@@ -615,8 +612,9 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
     };
     TARGET = sheetZ(S);
+    const n0 = props.length;
     run(kind, at, len, { braceTall: opts.tallRibs !== false }, TRACED.maxArc);
-    return true;
+    return props.length > n0;
   };
 
   // ---- lay every sheet, biggest first; areas overlapping in plan share a heading and grid
@@ -714,13 +712,6 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   return { triangles, props, tines, stats, ringLeft, onPart };
 }
 
-/** Auto with `opts.traced` (fins.js): `base` the seating and bed pad as Draw builds them, the traced walls, the fill pass under the regions they
- *  left mostly bare (a lattice's struts, a surface no line fitted), then Auto's angled
- *  wedges on the broad leaning faces no wall serves -- the two fallbacks at the normal
- *  wall width. Parallel and cross fins carry no face ribs (the cross fins tie them); arcs
- *  rib themselves (drawnWall braceTall) and fill walls get tall.js's ribs as in Full.
- *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
- *  fill pass merged onto `built`. */
 /** |signed volume| of a vertex-list soup ([x, y, z] per vertex, three per triangle), mm3. */
 function meshVolume(tris) {
   let v = 0;
@@ -731,6 +722,13 @@ function meshVolume(tris) {
   return Math.abs(v) / 6;
 }
 
+/** Auto with `opts.traced` (fins.js): `base` the seating and bed pad as Draw builds them, the traced walls, the fill pass under the regions they
+ *  left mostly bare (a lattice's struts, a surface no line fitted), then Auto's angled
+ *  wedges on the broad leaning faces no wall serves -- the two fallbacks at the normal
+ *  wall width. Parallel and cross fins carry no face ribs (the cross fins tie them); arcs
+ *  rib themselves (drawnWall braceTall) and fill walls get tall.js's ribs as in Full.
+ *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
+ *  fill pass merged onto `built`. */
 export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) {
   const withTines = opts.tines ?? true;
   const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));

@@ -90,7 +90,6 @@ export const FILL = {
   maxChecks: 2000,   // line checks (underStretch, then settledStretch; both gridded), built or not
 };
 
-/** The reach the slider asks for: R(0.5) = 6 mm (the held rule), R(1) = denseReach. */
 // `opts.stocky` (Auto's traced fallback, fins/traced.js): a wall under minSpan stays no
 // taller than maxShortAspect x its length, Auto's last-resort rule -- not a toothpick.
 // Full builds without it, as it always has.
@@ -98,12 +97,17 @@ export const FILL = {
 // wall, [{ foot: [a, b], need }] -- a fill wall within `need` of one is refused, as the
 // traced fins stop short of them
 function inKeepOut(r, keepOut) {
-  const segD = (p, a, b) => {
+  return (r.top ?? []).some((p) => nearKeepOut(p, keepOut));
+}
+
+/** True when plan point p is within `need` of a brace foot in keepOut ([{ foot: [a, b], need }]). */
+export function nearKeepOut(p, keepOut) {
+  for (const { foot: [a, b], need } of keepOut) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
     const t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
-    return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
-  };
-  return (r.top ?? []).some((p) => keepOut.some((k) => segD(p, k.foot[0], k.foot[1]) < k.need));
+    if (Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t) < need) return true;
+  }
+  return false;
 }
 
 function toothpick(r) {
@@ -117,6 +121,7 @@ function toothpick(r) {
   return len < PROP.minSpan && hi > PROP.maxShortAspect * len;
 }
 
+/** The reach the slider asks for: R(0.5) = 6 mm (the held rule), R(1) = denseReach. */
 export function fillReach(coverage) {
   const r0 = PROP.maxUnsupportedSpan / 2;
   if (coverage <= 0.5) return r0;
