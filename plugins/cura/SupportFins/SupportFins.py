@@ -50,6 +50,7 @@ from . import supportfins_host as host
 HERE = os.path.dirname(os.path.abspath(__file__))
 TITLE = "Support Fins"
 FINS_NAME = "Support Fins"
+HOST = "cura"   # this plugin's name in options.json's hosts lists
 
 
 
@@ -75,21 +76,30 @@ def engine():
     return _ctx
 
 
+def _options(ctx, values, levels):
+    """The engine options for one part: the dialog's, checked, and Cura's layers."""
+    options = host.host_options(ctx, values, HOST)
+    if levels is not None:
+        options["levels"] = levels
+    return options
+
+
 class FinsJob(Job):
     """Runs the engine off the UI thread: ~1-3 s for a small part on macOS (--jitless)."""
 
-    def __init__(self, soups, values):
+    def __init__(self, soups, values, levels=None):
         super().__init__()
         self._soups = soups
         self._values = values   # per part: {options.json key: value}, checked by host_options
+        self._levels = levels or [None] * len(soups)   # per part: Cura's layers (frames.layer_levels)
 
     def run(self):
         global _ctx
         with LOCK:
             try:
                 ctx = engine()
-                self.setResult([host.host_compute(ctx, soup, host.host_options(ctx, values))
-                                for soup, values in zip(self._soups, self._values)])
+                self.setResult([host.host_compute(ctx, soup, _options(ctx, values, levels))
+                                for soup, values, levels in zip(self._soups, self._values, self._levels)])
             except Exception:
                 _ctx = None      # a failed V8 (out of memory, say) must not break every later run
                 raise
@@ -152,18 +162,26 @@ class SupportFins(QObject, Extension):
         app = CuraApplication.getInstance()
         layer = app.getGlobalContainerStack().getProperty("layer_height", "value")
         saved = settings.load(self.schema(), app.getPreferences().getValue(settings.PREF))
-        soups, poses, values = [], [], []
+        stack = app.getGlobalContainerStack()
+        first = stack.getProperty("layer_height_0", "value")
+        adaptive = bool(stack.getProperty("adaptive_layer_height_enabled", "value"))
+        raft = stack.getProperty("adhesion_type", "value") == "raft"
+        soups, poses, values, levels = [], [], [], []
         for part in parts:
             md = part.getMeshData().getTransformed(part.getWorldTransformation())
-            soups.append(frames.part_soup(md.getVertices(),
-                                          md.getIndices() if md.hasIndices() else None))
+            soup = frames.part_soup(md.getVertices(), md.getIndices() if md.hasIndices() else None)
+            soups.append(soup)
             poses.append(part.getWorldTransformation().getData().copy())
             values.append(settings.engine_values(saved, layer, self._nozzle(part)))
+            # Cura's layers, from the plate: a part on it starts at 0, as the engine's do
+            on_plate = abs(float(soup[:, :, 2].min())) < 1e-3
+            top = float(soup[:, :, 2].max() - soup[:, :, 2].min())
+            levels.append(frames.layer_levels(first, layer, top, adaptive, raft) if on_plate else None)
         self._progress = Message("Computing fins…", lifetime=0, dismissable=False,
                                  progress=-1, title=TITLE)
         self._progress.show()
         self._pending = (parts, poses, list(skipped))
-        self._job = FinsJob(soups, values)
+        self._job = FinsJob(soups, values, levels)
         # A bound method, not a lambda: Uranium's Signal holds plain functions weakly.
         self._job.finished.connect(self._onJobFinished)
         self._job.start()
