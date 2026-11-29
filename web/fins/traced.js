@@ -269,13 +269,25 @@ function layout(topo, result, rot, opts, spacing) {
       tines += r.tines ?? 0; stats.walls++; stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[kind] ?? 'cross']++;
       return;
     }
+    // an end run down too near the plate for a full wall (the overrun past a sheet that
+    // reaches the plate): the builder refuses the whole line, so that end is trimmed
+    // back to where a wall fits and the rest is tried again. Not left to which way a
+    // cell at the edge happened to fall (tests/stability.test.js, a ledge at X40).
+    const floorZ = PROP.minHeight + PROP.gap + 0.1;
+    if (!r.cutAt && !extra.trimmed && (A[2] < floorZ || B[2] < floorZ)) {
+      const zAt = (t) => P(t)[2], fine = 0.25 / len;
+      let u0 = t0, u1 = t1;
+      while (u0 < u1 && !(zAt(u0) >= floorZ)) u0 += fine;
+      while (u1 > u0 && !(zAt(u1) >= floorZ)) u1 -= fine;
+      if (u0 > t0 || u1 < t1) { piece(kind, at, len, u0, u1, { ...extra, trimmed: true }, depth + 1); return; }
+    }
     if (r.cutAt && depth < 10) {
       let bt = t0, bd = Infinity;
       for (let t = t0; t <= t1; t += 0.5 / len) { const q = at(t), d = Math.hypot(q[0] - r.cutAt[0], q[1] - r.cutAt[1]); if (d < bd) { bd = d; bt = t; } }
       const g = 2 / len;
       piece(kind, at, len, t0, bt - g, extra, depth + 1); piece(kind, at, len, bt + g, t1, extra, depth + 1); return;
     }
-    if (depth < 6 && lenMm > 2 * TRACED.minPiece && /curve|tight|side wall|nothing to hold/.test(r.reason ?? '')) {
+    if (depth < 6 && lenMm > 2 * TRACED.minPiece && /curve|tight|side wall|nothing to hold|another part/.test(r.reason ?? '')) {
       const m = (t0 + t1) / 2, g = 1 / len;
       piece(kind, at, len, t0, m - g, extra, depth + 1); piece(kind, at, len, m + g, t1, extra, depth + 1); return;
     }
