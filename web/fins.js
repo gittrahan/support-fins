@@ -339,7 +339,7 @@ function buildFinsCore(topo, result, rot, opts = {}) {
   // nothing reached it; git history has it.
   // Traced fins (fins/traced.js, behind the flag): the seating and pad as Draw builds them,
   // then its own walls, with Auto's wedges and the fill pass as fallbacks
-  if (mode === 'auto' && opts.traced === true) {
+  if (mode === 'auto' && opts.traced !== false) {
     const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
     return tracedBuild(topo, result, rot, opts, {
       base: buildFinsCore(topo, result, rot, { ...opts, mode: 'draw' }),
