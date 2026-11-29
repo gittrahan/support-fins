@@ -52,12 +52,14 @@ class SUPPORTFINS_OT_clear(bpy.types.Operator):
         part = active_part(context)
         # also with every fin deleted by hand: the result line and pose stamp remain
         return context.mode == "OBJECT" and part is not None and (
-            bool(engine.children(part, {"fin", "drawn", "overhangs"})) or "sf_report" in part or "sf_matrix" in part)
+            bool(engine.children(part, {"fin", "drawn", "overhangs", "steps"})) or "sf_report" in part
+            or "sf_matrix" in part or engine.steps_modifier(part) is not None)
 
     def execute(self, context):
         part = active_part(context)
         for o in engine.children(part, {"fin", "drawn", "overhangs"}):
             engine.remove(o)
+        engine.clear_steps(part)
         ui.built(part)
         for k in ("sf_report", "sf_matrix", "sf_settings", "sf_mesh", "sf_drawn"):
             if k in part:
@@ -201,11 +203,12 @@ def lay_face_flat(part, world_normal, context):
     part.matrix_world.translation.z += (low - part_lowest(part, context)) / k
     for o in engine.children(part, {"fin", "overhangs"}):
         engine.remove(o)
+    engine.clear_steps(part)        # for the old pose too: the counterbore was a ceiling then
     context.view_layer.update()
 
 
 def part_lowest(part, context):
-    return float(engine.part_soup(part, context)[..., 2].min())
+    return float(engine.part_soup(part, context, modelled=True)[..., 2].min())
 
 
 class SUPPORTFINS_OT_millimetres(bpy.types.Operator):
