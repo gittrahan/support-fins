@@ -50,12 +50,21 @@ from . import supportfins_host as host
 HERE = os.path.dirname(os.path.abspath(__file__))
 TITLE = "Support Fins"
 FINS_NAME = "Support Fins"
+STEPS_NAME = "Counterbore steps"
+# Bridge counterbores: the steps go in as a cutting mesh that prints nothing, so the
+# part's slices lose them on their two layers and the slot and rectangle print as
+# bridges (checked with CuraEngine 5.13: the layer over the ceiling keeps only the ring
+# beside the slot, the next bridges across it, the rectangle's corners stay open)
+STEPS_SETTINGS = {"cutting_mesh": True, "wall_line_count": 0, "top_layers": 0, "bottom_layers": 0,
+                  "top_bottom_thickness": 0, "infill_sparse_density": 0, "infill_line_distance": 0,
+                  "roofing_layer_count": 0, "flooring_layer_count": 0}   # union_all: _fins_node
 HOST = "cura"   # this plugin's name in options.json's hosts lists
 
 
 
 def is_fins(node):
-    return isinstance(node, CuraSceneNode) and node.getName() == FINS_NAME
+    """One of ours under a part: its fins, or its counterbore steps."""
+    return isinstance(node, CuraSceneNode) and node.getName() in (FINS_NAME, STEPS_NAME)
 
 
 # One V8 context per Cura process, shared by the Job (worker thread) and the dialog
@@ -81,6 +90,9 @@ def _options(ctx, values, levels):
     options = host.host_options(ctx, values, HOST)
     if levels is not None:
         options["levels"] = levels
+    # CuraEngine prints a layer whose middle is exactly on a counterbore's ceiling, so
+    # that is the first layer over it (fins_entry.js ceilingOnMiddle)
+    options["ceilingOnMiddle"] = "solid"
     return options
 
 
@@ -98,7 +110,7 @@ class FinsJob(Job):
         with LOCK:
             try:
                 ctx = engine()
-                self.setResult([host.host_compute(ctx, soup, _options(ctx, values, levels))
+                self.setResult([host.host_compute_steps(ctx, soup, _options(ctx, values, levels))
                                 for soup, values, levels in zip(self._soups, self._values, self._levels)])
             except Exception:
                 _ctx = None      # a failed V8 (out of memory, say) must not break every later run
@@ -177,6 +189,10 @@ class SupportFins(QObject, Extension):
             on_plate = abs(float(soup[:, :, 2].min())) < 1e-3
             top = float(soup[:, :, 2].max() - soup[:, :, 2].min())
             levels.append(frames.layer_levels(first, layer, top, adaptive, raft) if on_plate else None)
+            # the steps must land on the layers Cura prints: with adaptive layers, a raft
+            # or a part off the plate they can't be known here, so it stays as modelled
+            if adaptive or raft or not on_plate:
+                values[-1]["bridgeCounterbores"] = False
         self._progress = Message("Computing fins…", lifetime=0, dismissable=False,
                                  progress=-1, title=TITLE)
         self._progress.show()
@@ -205,7 +221,7 @@ class SupportFins(QObject, Extension):
             return
         lines = []
         op = GroupedOperation()
-        for part, pose, (fins, stats) in zip(parts, poses, job.getResult()):
+        for part, pose, (fins, stats, steps) in zip(parts, poses, job.getResult()):
             name = part.getName()
             if part.getParent() is None:
                 continue                                  # deleted while computing
@@ -216,8 +232,12 @@ class SupportFins(QObject, Extension):
                 if is_fins(old):
                     op.addOperation(RemoveSceneNodeOperation(old))
             self._clear_stale(part)
+            nodes = []
             if len(fins):
-                node = self._fins_node(fins, part)
+                nodes.append(self._fins_node(fins, part))
+            if steps:
+                nodes.append(self._steps_node(steps, part))
+            for node in nodes:
                 node.support_fins_pose = settings.pose(pose)
                 self._watch(part)
                 # Add at the root in world space, then parent: SetParentOperation keeps
@@ -233,10 +253,27 @@ class SupportFins(QObject, Extension):
         self.last_report = lines
         Message("\n".join(lines), title=TITLE).show()
 
-    def _fins_node(self, fins, part):
+    def _steps_node(self, steps, part):
+        """The counterbore steps as a cutting mesh under the part (STEPS_SETTINGS)."""
+        import numpy as np
+        node = self._fins_node(np.concatenate([c["triangles"] for c in steps]), part, STEPS_NAME)
+        stack = node.callDecoration("getStack")
+        top = stack.getTop()
+        for key, value in STEPS_SETTINGS.items():
+            definition = stack.getSettingDefinition(key)
+            if definition is None:      # a Cura without the setting: the rest still apply
+                Logger.log("w", "Support Fins: Cura has no setting %s", key)
+                continue
+            inst = SettingInstance(definition, top)
+            inst.setProperty("value", value)
+            inst.resetState()
+            top.addInstance(inst)
+        return node
+
+    def _fins_node(self, fins, part, name=FINS_NAME):
         verts, idx, centre = frames.fins_mesh(fins)
         node = CuraSceneNode()
-        node.setName(FINS_NAME)
+        node.setName(name)
         node.setSelectable(True)
         normals = calculateNormalsFromIndexedVertices(verts, idx, len(idx))
         node.setMeshData(MeshData(vertices=verts, indices=idx, normals=normals))

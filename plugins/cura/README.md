@@ -64,7 +64,7 @@ ln -s "$PWD/plugins/cura/build/SupportFins" ~/Library/Application\ Support/cura/
 - **Ctrl+Z** takes the fins off again. *Remove Support Fins* removes them from the selected
   parts, or from every part when nothing is selected.
 - Several parts (selected, or the whole plate): each gets its own fins. Groups: ungroup first.
-- Layer height comes from the active profile, so the tines land on real layers, and the nozzle size from the part's extruder, so walls and tines are sized in its lines.
+- Layer height comes from the active profile (and Initial Layer Height, when it differs), so the tines land on real layers, and the nozzle size from the part's extruder, so walls and tines are sized in its lines.
 
 **Settings: Extensions › Support Fins › Support Fins Settings…** The website's settings
 (overhang angle, tines and grip, support gap, bed pad, sway braces, cutouts, coverage), with its
@@ -76,6 +76,16 @@ harder than PLA.
 **Tines touch the part rather than bite into it.** Cura's *Remove Mesh Intersection* (a global
 setting, on by default) trims the overlap between the part and the fins object, so each tine
 ends at the part's outer wall. That's deliberate: the tines snap off clean.
+
+**Bridge counterbores** (Settings, on by default; GitHub #504). A downward counterbore (a
+round recess under a through hole, the part flat on the plate) gets no fins: a
+*Counterbore steps* cutting mesh goes under the part, and the two layers over the ceiling print
+as the stepped bridging trick. The first is a slot as wide as the hole, across the recess, and
+the second a rectangle round the hole. Both print as bridges, flat, with nothing to clean up.
+The cutting mesh prints nothing itself and goes with the fins (Ctrl+Z, Remove Support Fins,
+Update). With adaptive layers, a raft, or a part off the plate, Cura's layers can't be known
+before slicing, so the counterbore is left as modelled. Untick the box to keep it as modelled
+anyway.
 
 ## Developing
 
