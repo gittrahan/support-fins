@@ -491,6 +491,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     TARGET = sheetZ(S);
     const R = list.map((m) => Math.hypot(m.i * c - ctr.cx, m.j * c - ctr.cy)), r0 = mn(R), r1 = mx(R) + O;
     const N = Math.max(4, Math.round(2 * Math.PI * mx(R) / spacing));
+    if (N > 720) return;   // (a centre fitted far off: no fan to lay, and never a hang)
     const tz = (k) => { let t = 0; while (k && !(k & 1) && t < 6) { k >>= 1; t++; } return k === 0 ? 6 : t; };
     const rFull = 0.6 * spacing * N / (2 * Math.PI);   // where all N spokes are 0.6 x spacing apart
     for (let k = 0; k < N; k++) {
@@ -635,8 +636,12 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     // (a wide ring that fans out from one centre, a dome's ceiling round its top, is the
     // surface spokes are for)
     if (S.ring) {
-      const rad = radial([...S.own.values()]);
-      if (rad && rad.score > TRACED.radial) { stats.sheets.band--; stats.sheets.area++; laySpokes(S, [...S.own.values()], rad); continue; }
+      const L = [...S.own.values()], rad = radial(L);
+      // (its centre in the hole: a surface sloping all one way -- a tilted tube's
+      // underside -- fits a centre kilometres off, every heading "radial")
+      const inside = rad && rad.cx > mn(L.map((m) => m.i)) * c && rad.cx < mx(L.map((m) => m.i)) * c
+        && rad.cy > mn(L.map((m) => m.j)) * c && rad.cy < mx(L.map((m) => m.j)) * c;
+      if (inside && rad.score > TRACED.radial) { stats.sheets.band--; stats.sheets.area++; laySpokes(S, [...S.own.values()], rad); continue; }
     }
     if (S.kind === 'band') {
       // a band its arcs went along keeps its gaps (a capped ring's quarter, a stretch the
