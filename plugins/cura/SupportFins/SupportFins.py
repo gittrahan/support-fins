@@ -178,6 +178,8 @@ class SupportFins(QObject, Extension):
         first = stack.getProperty("layer_height_0", "value")
         adaptive = bool(stack.getProperty("adaptive_layer_height_enabled", "value"))
         raft = stack.getProperty("adhesion_type", "value") == "raft"
+        # Cura cuts each layer at its middle unless Slicing Tolerance says otherwise
+        tolerance = stack.getProperty("slicing_tolerance", "value") or "middle"
         soups, poses, values, levels = [], [], [], []
         for part in parts:
             md = part.getMeshData().getTransformed(part.getWorldTransformation())
@@ -191,7 +193,7 @@ class SupportFins(QObject, Extension):
             levels.append(frames.layer_levels(first, layer, top, adaptive, raft) if on_plate else None)
             # the steps must land on the layers Cura prints: with adaptive layers, a raft
             # or a part off the plate they can't be known here, so it stays as modelled
-            if adaptive or raft or not on_plate:
+            if adaptive or raft or not on_plate or tolerance != "middle":
                 values[-1]["bridgeCounterbores"] = False
         self._progress = Message("Computing fins…", lifetime=0, dismissable=False,
                                  progress=-1, title=TITLE)
@@ -235,8 +237,13 @@ class SupportFins(QObject, Extension):
             nodes = []
             if len(fins):
                 nodes.append(self._fins_node(fins, part))
+            note = ""
             if steps:
-                nodes.append(self._steps_node(steps, part))
+                node = self._steps_node(steps, part)
+                if node is None:
+                    note = "; this Cura has no cutting meshes, so the counterbore steps weren't added"
+                else:
+                    nodes.append(node)
             for node in nodes:
                 node.support_fins_pose = settings.pose(pose)
                 self._watch(part)
@@ -244,7 +251,7 @@ class SupportFins(QObject, Extension):
                 # the world position, and Cura's drop-to-plate leaves children alone.
                 op.addOperation(AddSceneNodeOperation(node, part.getParent()))
                 op.addOperation(SetParentOperation(node, part))
-            lines.append((f"{name}: " if len(parts) > 1 else "") + host.host_report(stats))
+            lines.append((f"{name}: " if len(parts) > 1 else "") + host.host_report(stats) + note)
         op.push()
         lines += skipped
         stack = CuraApplication.getInstance().getGlobalContainerStack()
@@ -259,6 +266,8 @@ class SupportFins(QObject, Extension):
         node = self._fins_node(np.concatenate([c["triangles"] for c in steps]), part, STEPS_NAME)
         stack = node.callDecoration("getStack")
         top = stack.getTop()
+        if stack.getSettingDefinition("cutting_mesh") is None:
+            return None     # it would print as a solid: _finished says so
         for key, value in STEPS_SETTINGS.items():
             definition = stack.getSettingDefinition(key)
             if definition is None:      # a Cura without the setting: the rest still apply
