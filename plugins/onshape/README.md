@@ -106,6 +106,9 @@ Geometry and constants follow the web engine and `FIN-SPEC.md`. Where this port 
 - Side fins need a flat face at least 4 × 4 mm, leaning no more than the Max face lean
   (default 45°) from vertical, with open space beside it.
 - Very complex parts with large curved overhangs can take a few seconds to regenerate.
+- **No Bridge counterbores** (the site's stepped bridging over a downward counterbore,
+  GitHub #504). The feature is a port of the engine, not the engine, and doesn't cut the
+  steps; a counterbore prints as modelled. Model the steps in, or use printfins.com.
 
 ## Status
 
