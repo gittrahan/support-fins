@@ -84,7 +84,7 @@ def host_compute(ctx, soup, options):
     return fins, stats
 
 
-def host_compute_pieces(ctx, soup, options):
+def host_compute_pieces(ctx, soup, options, with_steps=False):
     """host_compute, plus what each fin is, for hosts that show one object per fin.
 
     Returns (fins, stats, pieces, over_faces, small_faces):
@@ -97,12 +97,14 @@ def host_compute_pieces(ctx, soup, options):
       small_faces past the threshold in area-based slivers or small-hole ceilings
                   left for bridging (the site's amber after generation): show them
                   too -- an overhang nothing holds isn't hidden
+    with_steps: also the counterbore steps (host_compute_steps), as a sixth item.
     """
     import numpy as np  # here, not at the top: Orca reports a failed numpy install itself
     raw = ctx.call("SupportFinsEngine.computeFinsB64", _soup_b64(soup), json.dumps(options))
     out = json.loads(raw)
-    return (_unseat(out), out["stats"], out["pieces"],
-            np.array(out["overFaces"], dtype=np.int64), np.array(out["smallFaces"], dtype=np.int64))
+    got = (_unseat(out), out["stats"], out["pieces"],
+           np.array(out["overFaces"], dtype=np.int64), np.array(out["smallFaces"], dtype=np.int64))
+    return got + (_steps(out),) if with_steps else got
 
 
 def host_compute_steps(ctx, soup, options):
@@ -116,15 +118,19 @@ def host_compute_steps(ctx, soup, options):
     A slicer host removes each outline from the part's slices between z0 and z1; a
     mesh host subtracts each solid. stats["counterbores"] counts the counterbores.
     """
-    import numpy as np
     raw = ctx.call("SupportFinsEngine.computeFinsB64", _soup_b64(soup), json.dumps(options))
     out = json.loads(raw)
+    return _unseat(out), out["stats"], _steps(out)
+
+
+def _steps(out):
+    """A computeFinsB64 result's counterbore steps, in the caller's frame."""
+    import numpy as np
     off = np.array([out["offset"]["x"], out["offset"]["y"], out["offset"]["z"]], dtype=np.float64)
-    steps = [{"z0": c["z0"] - off[2], "z1": c["z1"] - off[2],
-              "outline": np.array(c["outline"], dtype=np.float64).reshape(-1, 2) - off[:2],
-              "triangles": np.array(c["triangles"], dtype=np.float64).reshape(-1, 3, 3) - off}
-             for c in out.get("counterbores", [])]
-    return _unseat(out), out["stats"], steps
+    return [{"z0": c["z0"] - off[2], "z1": c["z1"] - off[2],
+             "outline": np.array(c["outline"], dtype=np.float64).reshape(-1, 2) - off[:2],
+             "triangles": np.array(c["triangles"], dtype=np.float64).reshape(-1, 3, 3) - off}
+            for c in out.get("counterbores", [])]
 
 
 def host_tilt(ctx, soup, options, unserved, floating=0):

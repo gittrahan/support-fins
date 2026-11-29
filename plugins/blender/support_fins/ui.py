@@ -135,8 +135,22 @@ class SUPPORTFINS_PT_main(bpy.types.Panel):
         row.operator("support_fins.clear", text="", icon="TRASH")
 
 
+# Parts with counterbore steps whose geometry was re-evaluated: their Boolean runs
+# again whenever the part or its cutter moves, which is no edit. Resolved on the next
+# look by the mesh fingerprint (local coordinates: the cutter moves with the part).
+MAYBE = set()
+
+
 def out_of_date(part, scene):
-    if part.as_pointer() in EDITED:
+    key = part.as_pointer()
+    if key in MAYBE:
+        MAYBE.discard(key)
+        try:
+            if engine.mesh_key(part, bpy.context) != part.get("sf_mesh"):
+                EDITED.add(key)
+        except Exception:  # noqa: BLE001 -- not in this scene's depsgraph: say so to be safe
+            EDITED.add(key)
+    if key in EDITED:
         return "the part was edited"
     return engine.out_of_date(part, scene)
 
@@ -148,7 +162,7 @@ def _depsgraph_changed(scene, depsgraph):
         if u.is_updated_geometry and isinstance(u.id, bpy.types.Object):
             obj = u.id.original
             if "sf_matrix" in obj:
-                EDITED.add(obj.as_pointer())
+                (MAYBE if engine.steps_modifier(obj) is not None else EDITED).add(obj.as_pointer())
 
 
 @bpy.app.handlers.persistent
@@ -156,6 +170,7 @@ def _file_loaded(*_):
     # EDITED is per session: an edit saved since the fins were built shows up as a
     # changed mesh fingerprint instead (once per file load; not per redraw).
     EDITED.clear()
+    MAYBE.clear()
     context = bpy.context
     for obj in bpy.data.objects:
         if obj.get("sf_mesh") and obj.type == "MESH":
@@ -169,6 +184,7 @@ def _file_loaded(*_):
 def built(part):
     """Generate just ran: the fins match the mesh again."""
     EDITED.discard(part.as_pointer())
+    MAYBE.discard(part.as_pointer())
 
 
 CLASSES = [SupportFinsSettings, SUPPORTFINS_PT_main]

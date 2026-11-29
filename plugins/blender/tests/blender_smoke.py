@@ -286,4 +286,66 @@ del block["sf_report"]
 assert bpy.ops.support_fins.clear.poll()
 bpy.ops.support_fins.clear()
 assert "sf_matrix" not in block and "sf_drawn" not in block and not engine.children(block, {"overhangs"})
+
+# ---- Bridge counterbores (#504): the steps come off by a Boolean on the part -----
+def volume(soup):
+    return float(np.einsum("ij,ij->i", soup[:, 0], np.cross(soup[:, 1], soup[:, 2])).sum() / 6)
+
+
+def solid_at(soup, x, y, z):
+    """Inside the closed soup? A ray straight up, counting crossings."""
+    x, y, n = x + 1.234e-4, y + 2.345e-4, 0
+    for a, b, d in soup:
+        det = (b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1])
+        if abs(det) < 1e-12:
+            continue
+        u = ((b[0] - x) * (d[1] - y) - (d[0] - x) * (b[1] - y)) / det
+        v = ((d[0] - x) * (a[1] - y) - (a[0] - x) * (d[1] - y)) / det
+        if u < 0 or v < 0 or u + v > 1:
+            continue
+        n += (u * a[2] + v * b[2] + (1 - u - v) * d[2]) > z
+    return n % 2 == 1
+
+
+BORE = pathlib.Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "counterbore_down.stl"
+bpy.ops.wm.stl_import(filepath=str(BORE))
+bore = c.active_object
+bore.location = (80, 0, 0)
+c.view_layer.update()
+modelled = engine.part_soup(bore, c)
+assert scene.support_fins.bridgeCounterbores, "on by default"
+generate()
+assert "1 counterbore bridged in steps" in bore["sf_report"], bore["sf_report"]
+mod = engine.steps_modifier(bore)
+cutters = engine.children(bore, {"steps"})
+assert mod is not None and mod.operation == "DIFFERENCE" and len(cutters) == 1 and mod.object == cutters[0]
+assert bore.modifiers[-1] == mod and not cutters[0].visible_get(), "last on the stack, cutter hidden"
+cut = engine.part_soup(bore, c)
+assert np.allclose(engine.part_soup(bore, c, modelled=True), modelled), "the engine still sees it as modelled"
+removed = volume(modelled) - volume(cut)
+assert 1 < removed < 25, removed
+# the trick, world mm: the bore sits at x = 80; layer 1 a slot along x, layer 2 the rectangle
+assert not solid_at(cut, 85, 0, 5.1) and solid_at(cut, 80, 4, 5.1), "layer 1: slot open, ring beside it solid"
+assert not solid_at(cut, 82.6, 2.6, 5.3) and solid_at(cut, 84, 0, 5.3), "layer 2: rectangle corner open, past it solid"
+assert solid_at(cut, 82.6, 2.6, 5.5) and solid_at(modelled, 85, 0, 5.1), "layer 3 and the uncut part as modelled"
+assert not [o for o in fins_of(bore) if " wall " in o.name], "no walls under the ring"
+ex = engine.export_meshes(bore, c)
+assert len(ex) == 1 + len(fins_of(bore)) and not any("steps" in name for name, _, _ in ex), [n for n, _, _ in ex]
+assert ui.out_of_date(bore, scene) is None, ui.out_of_date(bore, scene)
+bore.location.x += 5                           # the Boolean re-runs, but it's a move, not an edit
+c.view_layer.update()
+assert ui.out_of_date(bore, scene) == "the part moved", ui.out_of_date(bore, scene)
+generate()                                     # again: one modifier, one cutter
+assert len([m for m in bore.modifiers if m.name == engine.STEPS_MOD]) == 1 and len(engine.children(bore, {"steps"})) == 1
+assert ui.out_of_date(bore, scene) is None
+scene.support_fins.bridgeCounterbores = False
+generate()
+assert engine.steps_modifier(bore) is None and not engine.children(bore, {"steps"}), "unticked: as modelled"
+assert "bridged" not in bore["sf_report"]
+scene.support_fins.bridgeCounterbores = True
+generate()
+select(bore)
+bpy.ops.support_fins.clear()
+assert engine.steps_modifier(bore) is None and not engine.children(bore, {"steps"}), "Clear puts it back"
+print("COUNTERBORES", flush=True)
 print("SMOKE_PASS", flush=True)
