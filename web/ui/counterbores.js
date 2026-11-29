@@ -14,7 +14,8 @@
  * posed, has one; unticked, the part is built and exported as modelled.
  */
 import * as THREE from 'three';
-import { findCounterbores, stepCounterbores } from '../counterbore.js';
+import { findCounterbores } from '../counterbore.js';
+import { stepCounterbores } from '../counterbore-cut.js';
 import { analyze } from '../overhangs.js';
 import { el } from './dom.js';
 import { t, tn } from './i18n.js';
