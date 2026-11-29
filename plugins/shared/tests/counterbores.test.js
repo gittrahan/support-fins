@@ -10,9 +10,9 @@ const has = (schema) => schema.options.some((o) => o.key === 'bridgeCounterbores
 
 Deno.test('counterbores: only the hosts that take the steps off show the box', () => {
   assert(!has(OPTIONS_SCHEMA), 'every host\'s schema leaves it out');
-  assert(has(schemaFor('cli')) && has(schemaFor('mcp')) && has(schemaFor('orca')) && has(schemaFor('cura')) && has(schemaFor('blender')),
-    'the CLI, MCP, Orca, Cura and Blender show it');
-  for (const h of ['fusion', 'freecad', 'rhino', 'solidworks']) {
+  assert(has(schemaFor('cli')) && has(schemaFor('mcp')) && has(schemaFor('orca')) && has(schemaFor('cura')) && has(schemaFor('blender')) && has(schemaFor('freecad')),
+    'the CLI, MCP, Orca, Cura, Blender and FreeCAD show it');
+  for (const h of ['fusion', 'rhino', 'solidworks']) {
     assert(!has(schemaFor(h)), `${h} doesn't take the steps off yet`);
   }
   assert(has(schemaFor('*')), 'the settings reference lists it');
