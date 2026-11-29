@@ -1,9 +1,9 @@
-// Traced fins (web/fins/traced.js): Auto with `traced: true` lays long parallel
-// fins downhill across each surface, radial spokes under a dome, arcs (never a closed
-// loop) along a ring, and straight cross fins in place of face ribs. Off, Auto is
-// untouched (the sweep pins every mesh byte-identical; one case here too).
+// Traced fins (web/fins/traced.js), Auto's layout: long parallel fins downhill across
+// each surface, radial spokes under a dome, arcs (never a closed loop) along a ring,
+// and straight cross fins in place of face ribs. `traced: false` builds the
+// region-by-region walls before it.
 import { fileURLToPath } from 'node:url';
-import { analyze, assert, buildTopology, fins, prop, readSTL, tiltedBlockTopo } from './_util.js';
+import { analyze, assert, block, buildTopology, fins, holedPlateTopo, prop, readSTL, rotY, tiltedBlockTopo } from './_util.js';
 import { TRACED } from '../web/fins/traced.js';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -67,10 +67,28 @@ Deno.test('traced: tall fins are tied by cross fins and get no face ribs', () =>
   } finally { fins.applyTunables({ tallRibsHeight: tallH }); }
 });
 
-Deno.test('traced: off, Auto builds exactly what it did', () => {
+Deno.test('traced: Auto lays traced fins by default; traced: false builds the region-by-region walls', () => {
   const a = build(cube()), b = build(cube(), { traced: false });
-  assert(a.triangles.length === b.triangles.length
-    && a.triangles.every((t, i) => t.every((v, k) => v[0] === b.triangles[i][k][0] && v[2] === b.triangles[i][k][2])),
-  'traced: false changed the Auto build');
-  assert(!a.fins.some((f) => f.traced), 'a traced fin without the flag');
+  assert(a.fins.some((f) => f.traced), 'Auto laid no traced fin');
+  assert(!b.fins.some((f) => f.traced), 'a traced fin with traced: false');
+});
+
+Deno.test('traced: a short wall stays stocky -- a 6 mm strut 80 mm up gets no toothpick', () => {
+  const strut = (z) => {
+    const parts = [block(-4, 4, -4, 4, 0, z + 4), block(4, 10, -2, 2, z, z + 3)];
+    const pos = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0;
+    for (const p of parts) { pos.set(p, o); o += p.length; }
+    return buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
+  };
+  const b = build(strut(80));
+  assert(!b.props.some((p) => p.line.some((q) => q[0] > 4.5)), 'a toothpick under the strut');
+});
+
+Deno.test('traced: a bore\'s ceiling gets one wall down its axis, on the bore floor, flagged inBore', () => {
+  const topo = holedPlateTopo(20, 20, 30, 5, 5), rot = rotY(90);
+  const b = fins.buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', bedPad: true });
+  const inBore = b.props.filter((q) => q.inBore);
+  assert(inBore.length === 1 && inBore[0].partAttached, `${inBore.length} bore walls`);
+  const [p, q] = [inBore[0].line[0], inBore[0].line.at(-1)];
+  assert(Math.abs(q[0] - p[0]) > 3 * Math.abs(q[1] - p[1]), 'the bore wall runs across the bore');
 });
