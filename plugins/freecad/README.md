@@ -24,6 +24,15 @@ No fin geometry lives in the add-on.
 - **Auto update** (on) recomputes with the part. Turn it off on a big part to keep editing
   snappy: the fins keep their last result, the Report says they're out of date, and
   **Update Support Fins** recomputes them (the selected ones, or all).
+- **Bridge counterbores** (on by default; GitHub #504): a downward counterbore (a round
+  recess under a through hole, flat on the bed) gets no fins. Add Support Fins puts a
+  **Part Cut**, *<part> stepped*, beside the part: the part minus its *counterbore steps*
+  (a slot as wide as the hole over the recess ceiling, then a rectangle round the hole,
+  one layer each). They print as bridges, flat, with nothing to clean up. The Cut is the
+  one to print and export; the part stays as modelled under it and is hidden. The steps
+  follow the part with Auto update; a counterbore that appears later says *run Update
+  Support Fins* to add the Cut. Unticked, the Cut is the part as modelled. A mesh part
+  can't be cut this way, so its counterbores are left as modelled.
 - Export the part and its fins together (select both, File ▸ Export, .stl or .3mf).
   The fins are a mesh, and FreeCAD's STEP and IGES export leave meshes out without a
   warning, so a STEP gets the part alone. The fins' **Export** property and a Report-view

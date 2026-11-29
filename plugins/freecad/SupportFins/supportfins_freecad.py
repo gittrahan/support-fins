@@ -11,6 +11,11 @@ it sits in the model, z up. Rotate the part (its Placement) to change the pose.
 
 Auto update (on by default) recomputes with the part. Off, the fins keep their last
 result and the report says they're out of date until Update Support Fins runs.
+
+Bridge counterbores (#504): the engine's counterbore steps go in the fins' hidden
+StepsData, a CounterboreSteps solid builds them (exact prisms from the outlines), and
+a Part Cut "<part> stepped" takes them off the part. The Cut is what prints; the part
+stays as modelled under it. sync_steps adds the two when a part first has steps.
 """
 import json
 import os
@@ -31,7 +36,10 @@ FIN_COLOR = (0.15, 0.45, 0.95)
 OUT_OF_DATE = "Out of date (Auto update is off): run Update Support Fins. Last result: "
 # the fins are a mesh, and FreeCAD's STEP/IGES export drops meshes without a word (#269)
 EXPORT_HINT = ("A mesh: select the part and these fins, then File > Export as .stl or .3mf. "
-               "STEP and IGES leave meshes out.")
+               "STEP and IGES leave meshes out. A part with bridged counterbores prints as its "
+               "'stepped' Cut: export that one with the fins")
+HOST = "freecad"   # this add-on's name in options.json's hosts lists
+STEPS_HINT = "; run Update Support Fins to cut the counterbore steps"
 
 _ctx = None
 
@@ -154,6 +162,9 @@ class SupportFins:
         obj.setEditorMode("Export", 1)            # read-only
         add("App::PropertyLinkListHidden", "Containers", props.GROUP,
             "The groups the part sits in: moving one moves the part, so the fins follow")
+        add("App::PropertyString", "StepsData", props.GROUP,
+            "Bridge counterbores: the steps to take off the part (JSON, document mm)", "[]")
+        obj.setEditorMode("StepsData", 2)         # hidden
         self._adding = True
         try:
             for s in SPECS:
@@ -198,8 +209,10 @@ class SupportFins:
             self.follow_containers(obj)
             h, ctx = host()
             values = props.dialog_values(SCHEMA, lambda name: getattr(obj, name))
-            options = h.host_options(ctx, values)
-            fins, stats = h.host_compute(ctx, part_soup(obj.Source), options)
+            options = h.host_options(ctx, values, HOST)
+            if obj.Source.isDerivedFrom("Mesh::Feature"):
+                options["bridgeCounterbores"] = False     # a Part Cut can't take a mesh
+            fins, stats, steps = h.host_compute_steps(ctx, part_soup(obj.Source), options)
         except Exception as e:
             # the old mesh stays on screen: say it's not this result
             obj.Report = f"Error: {e}"
@@ -215,7 +228,10 @@ class SupportFins:
             mesh.transform(parent_placement(obj).inverse().toMatrix())
         obj.Mesh = mesh
         self._placed = where(obj)
-        obj.Report = h.host_report(stats)
+        data = json.dumps([{"z0": c["z0"], "z1": c["z1"], "outline": c["outline"].tolist()} for c in steps])
+        if obj.StepsData != data:
+            obj.StepsData = data
+        obj.Report = h.host_report(stats) + (STEPS_HINT if steps and steps_of(obj) is None else "")
         App.Console.PrintMessage(f"Support Fins {VERSION} ({obj.Source.Label}): {obj.Report}\n")
         self.show_relevant(obj, values)
 
@@ -232,6 +248,70 @@ class SupportFins:
 
     def loads(self, state):
         return None
+
+
+def steps_of(fins):
+    """The CounterboreSteps object cutting for these fins, or None."""
+    return next((o for o in fins.InList if getattr(getattr(o, "Proxy", None), "Type", None) == "CounterboreSteps"
+                 and o.Fins == fins), None)
+
+
+class CounterboreSteps:
+    """The fins' counterbore steps as one solid (the tool of the part's stepped Cut).
+    Empty when there are none: the Cut is then the part as modelled."""
+    Type = "CounterboreSteps"
+
+    def __init__(self, obj):
+        obj.Proxy = self
+        obj.addProperty("App::PropertyLink", "Fins", props.GROUP, "The fins whose steps these are")
+
+    def execute(self, obj):
+        import Part
+        data = json.loads(obj.Fins.StepsData or "[]") if obj.Fins is not None else []
+        solids = []
+        for c in data:
+            pts = [App.Vector(x, y, c["z0"]) for x, y in c["outline"]]
+            face = Part.Face(Part.makePolygon(pts + pts[:1]))
+            solids.append(face.extrude(App.Vector(0, 0, c["z1"] - c["z0"])))
+        # fused: a compound of overlapping solids (a counterbore's two steps overlap)
+        # makes Part Cut take the overlap twice
+        shape = solids[0].multiFuse(solids[1:]).removeSplitter() if len(solids) > 1 else (
+            solids[0] if solids else Part.Compound([]))
+        # the steps are in document coordinates; this object may sit in a placed group
+        shape.transformShape(parent_placement(obj).inverse().toMatrix())
+        obj.Shape = shape
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
+def sync_steps(fins):
+    """Give fins whose part has counterbore steps the CounterboreSteps solid and the
+    part's stepped Cut, once. Returns the Cut, or None (no steps, or already there)."""
+    if fins.Source is None or not json.loads(fins.StepsData or "[]") or steps_of(fins) is not None:
+        return None
+    doc, src = fins.Document, fins.Source
+    tool = doc.addObject("Part::FeaturePython", "CounterboreSteps")
+    CounterboreSteps(tool)
+    tool.Fins = fins
+    tool.Label = f"{src.Label} counterbore steps"
+    cut = doc.addObject("Part::Cut", "Stepped")
+    cut.Base, cut.Tool = src, tool
+    cut.Label = f"{src.Label} stepped"
+    # beside the part, in its group: the Cut reads its shapes in that group's frame
+    parent = src.getParentGeoFeatureGroup() if hasattr(src, "getParentGeoFeatureGroup") else None
+    if parent is not None and not parent.isDerivedFrom("PartDesign::Body"):
+        parent.addObject(tool)
+        parent.addObject(cut)
+    if App.GuiUp:
+        src.ViewObject.Visibility = False
+        tool.ViewObject.Visibility = False
+    doc.recompute()
+    fins.Report = fins.Report.replace(STEPS_HINT, "")   # (no recompute: Auto update may be off)
+    return cut
 
 
 class ViewProviderSupportFins:
@@ -287,6 +367,8 @@ def update(objs):
     try:
         for doc in docs:
             doc.recompute()
+        for obj in objs:
+            sync_steps(obj)
     finally:
         # if the part failed to recompute, execute never ran: don't leave the next,
         # unrelated recompute forced past Auto update
