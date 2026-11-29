@@ -80,7 +80,9 @@ Deno.test('counterbore: lookalikes are left as modelled', () => {
 Deno.test('counterbore: the cut part prints the trick, stays closed, and needs no fins', async () => {
   const pos = fixture('counterbore_down');
   const topo = topoOf(pos), result = analyze(topo, 45, IDENTITY3);
-  const auto = buildFins(topo, result, IDENTITY3, { mode: 'auto', bedPad: true });
+  // as modelled the ring needs support: the region-by-region walls leave it bare (Auto's
+  // traced fins stand in the recess and hold it -- the cut below makes them unneeded)
+  const auto = buildFins(topo, result, IDENTITY3, { mode: 'auto', bedPad: true, traced: false });
   assert(auto.unserved >= 1, `as modelled the ring is bare (unserved ${auto.unserved})`);
 
   const s = await stepCounterbores({ positions: pos }, topo, result, IDENTITY3, { threshold: 45, layerHeight: 0.2 });

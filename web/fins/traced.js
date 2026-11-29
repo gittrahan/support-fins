@@ -335,7 +335,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     }
     // an end station against the part (a line run up to a raised body): the same piece a
     // little shorter at both ends first -- halving keeps that end, and its half fails again
-    if (!extra.endTrim && lenMm > TRACED.minPiece + 3 && /nothing to hold|side wall|another part/.test(r.reason ?? '')) {
+    if (!extra.endTrim && lenMm > TRACED.minPiece + 3 && /nothing to hold/.test(r.reason ?? '')) {
       const n0 = props.length, e = 1.5 / len;
       piece(kind, at, len, t0 + e, t1 - e, { ...extra, endTrim: true }, depth + 1);
       if (props.length > n0) return;
