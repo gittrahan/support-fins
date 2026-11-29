@@ -166,7 +166,7 @@ def build_fins(soup, layer_height, cfg, nozzle, log, levels=None):
         # a tilt hint that failed is not kept: the next slice tries it again
         kept = "tilt_error" not in extra and _FIN_CACHE.put(
             key, {"fins": np.array(fins), "stats": copy.deepcopy(stats), "report": report, "extra": copy.deepcopy(extra),
-                  "steps": copy.deepcopy(steps)})
+                  "steps": [{k: copy.deepcopy(v) for k, v in c.items() if k != "triangles"} for c in steps]})
         log["fin_cache"] = "miss" if kept else "miss (not kept)"
         log.update(extra)
         log["fin_cache_entries"] = len(_FIN_CACHE)
@@ -177,8 +177,9 @@ def build_fins(soup, layer_height, cfg, nozzle, log, levels=None):
         log.update(hit["extra"])
     log["fin_build_seconds"] = round(time.time() - t0, 4)
     origin = np.asarray(origin, dtype=np.float64)
-    moved = [{"z0": c["z0"] + origin[2], "z1": c["z1"] + origin[2], "outline": c["outline"] + origin[:2],
-              "triangles": c["triangles"] + origin} for c in steps]
+    # the plan outlines are what a slice takes off (the solids are for mesh hosts)
+    moved = [{"z0": c["z0"] + origin[2], "z1": c["z1"] + origin[2], "outline": c["outline"] + origin[:2]}
+             for c in steps]
     return np.asarray(fins) + origin, stats, report, moved
 
 
@@ -501,30 +502,42 @@ def _set_surfaces(region, surfaces):
         region.slices.append(es, t)
 
 
-def cut_from_layer(layer, cutters):
-    """Take the cutter ExPolygons (counterbore steps) off every region's slices of the
-    layer, keeping each surface's type, then re-derive the islands. Returns the area
-    taken off, in scaled units squared."""
+def plan_layer_cut(layer, cutters):
+    """What taking the cutter ExPolygons (counterbore steps) off every region's slices
+    of the layer leaves, without changing it yet: [(region, [(surface type, ExPolygon)])]
+    for the regions that change (an empty list: the cutters take all of it), and the
+    area each cutter takes, in scaled units squared."""
     boxes = [_expoly_bbox(c) for c in cutters]
-    taken = 0.0
+    took = [0.0] * len(cutters)
+    plan = []
     for region in layer.regions():
         existing = [(s.surface_type, orca.host.ExPolygon(s.expolygon.contour, list(s.expolygon.holes)))
                     for s in region.slices.surfaces]
-        out, before, after = [], 0.0, 0.0
+        out, changed = [], False
         for t, e in existing:
             pieces, eb = [e], _expoly_bbox(e)
-            for c, cb in zip(cutters, boxes):
+            for k, (c, cb) in enumerate(zip(cutters, boxes)):
                 if _bbox_overlap(eb, cb):
+                    before = sum(p.area() for p in pieces)
                     pieces = [q for p in pieces for q in p.diff_ex(c)]
-            before += e.area()
-            after += sum(q.area() for q in pieces)
+                    lost = before - sum(q.area() for q in pieces)
+                    if lost > 0:
+                        took[k] += lost
+                        changed = True
             out.extend((t, q) for q in pieces)
-        if before - after > 0 and out:
+        if changed:
+            plan.append((region, out))
+    return plan, took
+
+
+def apply_layer_cut(layer, plan):
+    """Put plan_layer_cut's slices in, then re-derive the islands."""
+    for region, out in plan:
+        if out:
             _set_surfaces(region, out)
-            taken += before - after
-    if taken > 0:
-        layer.make_slices()
-    return taken
+        else:   # all of it inside the steps
+            region.slices.set([], orca.host.SurfaceType.stInternal)
+    layer.make_slices()
 
 
 def take_off_steps(print_object, steps, frame, unit, log, bounds=None):
@@ -533,25 +546,32 @@ def take_off_steps(print_object, steps, frame, unit, log, bounds=None):
     layers), so the slot and the rectangle print as bridges. By the layer's top, not
     its slice_z: a ceiling on a layer's middle is sliced there, and that layer is
     still under it. bounds: _orca_bounds, the layers' tops in the part's frame; without
-    them a layer's top is its slice_z plus half its height. Returns how many pieces
-    reached no layer."""
+    them a layer's top is its slice_z plus half its height.
+    Every cut is worked out before any layer changes, so a failure leaves the layers as
+    they were (raised, for the caller to report). Returns how many pieces took nothing
+    off any layer."""
     layers = list(print_object.layers())
-    tops = (bounds[1:] if bounds is not None and len(bounds) == len(layers) + 1
-            else [float(L.slice_z) + float(L.height) / 2 for L in layers])
-    reached = [0] * len(steps)
-    log["counterbore_layers"] = []
+    from_bounds = bounds is not None and len(bounds) == len(layers) + 1
+    tops = bounds[1:] if from_bounds else [float(L.slice_z) + float(L.height) / 2 for L in layers]
+    log["counterbore_steps"] = [[round(c["z0"], 4), round(c["z1"], 4)] for c in steps]
+    log["counterbore_tops"] = "layers" if from_bounds else "slice_z + height/2"
+    reached = [0.0] * len(steps)
+    plans = []
     for layer, top in zip(layers, tops):
-        z = float(layer.slice_z)
         on = [i for i, c in enumerate(steps) if abs(top - c["z1"]) < 1e-4]
         if not on:
             continue
         cutters = [orca.host.ExPolygon(frame.to_scaled(steps[i]["outline"])) for i in on]
-        area = cut_from_layer(layer, cutters)
-        if area > 0:
-            for i in on:
-                reached[i] += 1
-            log["counterbore_layers"].append([round(z, 4), round(area * unit * unit, 4)])
-    return sum(1 for n in reached if n == 0)
+        plan, took = plan_layer_cut(layer, cutters)
+        for i, a in zip(on, took):
+            reached[i] += a
+        if plan:
+            plans.append((layer, plan, round(sum(took) * unit * unit, 4)))
+    log["counterbore_layers"] = []
+    for layer, plan, area in plans:
+        apply_layer_cut(layer, plan)
+        log["counterbore_layers"].append([round(float(layer.slice_z), 4), area])
+    return sum(1 for a in reached if a <= 0)
 
 
 def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
@@ -612,14 +632,22 @@ def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
             touched += 1
             log["layers"].append([round(z, 4), round(sum(e.area() for e in expolys) * unit * unit, 4)])
     log["layers_touched"] = touched
-    missed = take_off_steps(print_object, steps, frame, unit, log, bounds) if steps else 0
+    missed = 0
+    if steps:
+        try:
+            missed = take_off_steps(print_object, steps, frame, unit, log, bounds)
+        except Exception as e:   # nothing cut (worked out first); the fins are in
+            log["counterbore_error"] = f"{type(e).__name__}: {e}"
+            missed = len(steps)
     log["attention"] = _attention(stats, touched if len(fins) else None)
     if len(fins) and touched == 0:   # placed, but no layer took them: the overhangs are still bare
         report += "; none of it reached a layer, so nothing was added (see support_fins_log.jsonl)"
     if missed:   # the ring has no fins under it: say so, never print it bare quietly
         log["attention"] = True
-        report += (f"; {missed} counterbore step{'s' if missed != 1 else ''} reached no layer, so "
-                   "the ring prints with nothing under it (turn Bridge counterbores off; see support_fins_log.jsonl)")
+        what = ("the counterbore steps could not be cut" if "counterbore_error" in log
+                else f"{missed} counterbore step{'s' if missed != 1 else ''} took nothing off any layer")
+        report += (f"; {what}, so the ring prints with nothing under it "
+                   "(turn Bridge counterbores off; see support_fins_log.jsonl)")
     return report
 
 
