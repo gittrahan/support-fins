@@ -10,8 +10,8 @@ const has = (schema) => schema.options.some((o) => o.key === 'bridgeCounterbores
 
 Deno.test('counterbores: only the hosts that take the steps off show the box', () => {
   assert(!has(OPTIONS_SCHEMA), 'every host\'s schema leaves it out');
-  assert(has(schemaFor('cli')) && has(schemaFor('mcp')) && has(schemaFor('orca')), 'the CLI, MCP and Orca show it');
-  for (const h of ['cura', 'fusion', 'freecad', 'blender', 'rhino', 'solidworks']) {
+  assert(has(schemaFor('cli')) && has(schemaFor('mcp')) && has(schemaFor('orca')) && has(schemaFor('cura')), 'the CLI, MCP, Orca and Cura show it');
+  for (const h of ['fusion', 'freecad', 'blender', 'rhino', 'solidworks']) {
     assert(!has(schemaFor(h)), `${h} doesn't take the steps off yet`);
   }
   assert(has(schemaFor('*')), 'the settings reference lists it');
@@ -71,7 +71,7 @@ Deno.test('counterbores: a saved value can\'t turn it on for a host that doesn\'
   const { optionsFromDialog } = await import('../engine/fins_entry.js');
   const { optionsFromDialogJson } = await import('../engine/bridge.js');
   assert(!('bridgeCounterbores' in optionsFromDialog({ bridgeCounterbores: true })), 'no host: dropped');
-  assert(!('bridgeCounterbores' in optionsFromDialog({ bridgeCounterbores: true }, 'cura')), 'Cura: dropped');
+  assert(!('bridgeCounterbores' in optionsFromDialog({ bridgeCounterbores: true }, 'blender')), 'Blender: dropped');
   assert(optionsFromDialog({ bridgeCounterbores: true }, 'cli').bridgeCounterbores === true, 'the CLI keeps it');
   assert(!('bridgeCounterbores' in JSON.parse(optionsFromDialogJson('{"bridgeCounterbores": true}'))), 'through the bridge, no host');
   assert(JSON.parse(optionsFromDialogJson('{"bridgeCounterbores": true}', 'cli')).bridgeCounterbores === true, 'through the bridge, the CLI');

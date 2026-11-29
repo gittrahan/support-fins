@@ -111,3 +111,40 @@ def test_curas_layers_go_to_the_engine_when_the_first_layer_differs():
     # layers Cura only knows while slicing, or under a raft: as before too
     assert frames.layer_levels(0.3, 0.2, 5.0, adaptive=True) is None
     assert frames.layer_levels(0.3, 0.2, 5.0, raft=True) is None
+
+
+def test_a_counterbore_on_curas_plate_comes_back_as_steps_to_cut(host):
+    """Bridge counterbores, on by default in Cura's settings: no fins under the ring,
+    and the steps (the cutting mesh's solids) under the part on Cura's plate."""
+    import json
+    mod, ctx = host
+    from trimesh import load as tload
+    part = np.asarray(tload(HERE.parents[2] / "tests" / "fixtures" / "counterbore_down.stl").triangles)
+    cura_part = frames.cura_from_engine(part) + [40, 0, -30]
+    soup = frames.part_soup(cura_part.reshape(-1, 3))
+    schema = json.loads((HERE.parent / "build" / "SupportFins" / "options.json").read_text(encoding="utf-8"))
+    values = {o["key"]: o["default"] for o in schema["options"]}
+    assert values["bridgeCounterbores"] is True, "Cura's dialog shows the box, ticked"
+    values["layerHeight"] = 0.2
+    options = mod.host_options(ctx, {k: v for k, v in values.items() if k != "nozzle"}, "cura")
+    fins, stats, steps = mod.host_compute_steps(ctx, soup, options)
+    assert stats["counterbores"] == 1 and len(fins) == 0 and not stats.get("unserved")
+    assert mod.host_report(stats) == "0 walls, 0 tines; 1 counterbore bridged in steps"
+    verts, _, centre = frames.fins_mesh(np.concatenate([c["triangles"] for c in steps]))
+    world = verts + centre
+    assert abs(world[:, 1].min() - 4.98) < 1e-3 and abs(world[:, 1].max() - 5.4) < 1e-3   # Cura's Y is up
+    assert abs((world[:, 0].min() + world[:, 0].max()) / 2 - 40) < 1e-3                    # under the part
+    assert abs((world[:, 2].min() + world[:, 2].max()) / 2 + 30) < 1e-3
+
+
+def test_curas_steps_land_on_the_layer_cura_prints_over_a_mid_layer_ceiling(host):
+    """A 0.3 mm first layer puts the 5.0 ceiling on the middle of 4.9-5.1, which
+    CuraEngine prints (checked with CuraEngine 5.13): the slot is that layer."""
+    mod, ctx = host
+    from trimesh import load as tload
+    part = np.asarray(tload(HERE.parents[2] / "tests" / "fixtures" / "counterbore_down.stl").triangles)
+    options = mod.host_options(ctx, {"layerHeight": 0.2, "bridgeCounterbores": True}, "cura")
+    options["levels"] = frames.layer_levels(0.3, 0.2, 15.0)
+    options["ceilingOnMiddle"] = "solid"
+    _, _, steps = mod.host_compute_steps(ctx, part, options)
+    assert [round(c["z1"], 6) for c in steps] == [5.1, 5.3]
