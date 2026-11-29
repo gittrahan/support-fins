@@ -52,7 +52,7 @@ def lbracket_35():
 def test_same_fins_as_the_site(ctx):
     # the counts the website and node give lbracket @35 X at 0.2 mm (015 spike, Node ref)
     fins, stats = host.host_compute(ctx, lbracket_35(), {"layerHeight": 0.2})
-    assert stats["braces"] == 5 and stats["tines"] == 28
+    assert stats["braces"] == 8 and stats["tines"] == 35
     assert fins.shape == (stats["finTriangles"] + stats["padTriangles"], 3, 3)
     assert fins.dtype == np.float64
 
@@ -79,7 +79,8 @@ def test_pieces_split_the_fins_one_object_each(ctx):
         for a, b in p["ranges"]:
             seen[a:b] += 1
     assert (seen == 1).all()
-    assert sum(p["kind"] == "prop" for p in pieces) == stats["braces"] + stats["props"]
+    # a wedge is a wall in the count and its own kind of piece
+    assert sum(p["kind"] in ("prop", "wedge") for p in pieces) == stats["braces"] + stats["props"]
     assert [p["kind"] for p in pieces].count("pad") == 1
     # the engine's red faces, as indices into the caller's soup
     assert over.dtype == np.int64 and len(over) > 0 and over.max() < len(soup)
@@ -141,7 +142,7 @@ def test_dialog_values_go_through_the_engine(ctx):
     assert host.host_visible(ctx, "tineDensity", {"tines": False}) is False
     fins, stats = host.host_compute(ctx, lbracket_35(), {**host.host_options(ctx, {"gap": 0.3}),
                                                           "layerHeight": 0.2})
-    assert stats["braces"] == 5
+    assert stats["braces"] == 8
 
 
 def test_vendor_dir_under_a_pyinstaller_app(bundle_path):
@@ -177,7 +178,7 @@ print(json.dumps([stats["braces"], stats["tines"]]))
 """
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
-    assert json.loads(out.stdout.strip().splitlines()[-1]) == [5, 28]
+    assert json.loads(out.stdout.strip().splitlines()[-1]) == [8, 35]
 
 
 def test_report_says_what_was_not_reached():
@@ -202,14 +203,16 @@ def _stl_soup(name):
 
 
 def test_a_tilt_is_named_only_when_it_leaves_less_bare(ctx):
-    soup = _stl_soup("torus.stl")
-    _, stats = host.host_compute(ctx, soup, {})
+    # Auto's region-by-region walls (traced: false) leave the flat torus bare; its traced
+    # fins hold every stress part lying flat, so the hint is tested on the old walls
+    soup, old = _stl_soup("torus.stl"), {"traced": False}
+    _, stats = host.host_compute(ctx, soup, old)
     assert stats["unserved"] > 0
-    hint = host.host_tilt(ctx, soup, {}, stats["unserved"])
+    hint = host.host_tilt(ctx, soup, old, stats["unserved"])
     assert hint["unserved"] < stats["unserved"] and hint["phrase"].startswith("laying it on its")
     assert len(hint["down"]) == 3 and 0 < hint["degrees"] <= 180
     assert host.tilt_words(hint).endswith("leaves none of them") or "leaves" in host.tilt_words(hint)
-    assert host.host_tilt(ctx, soup, {}, 0) is None
+    assert host.host_tilt(ctx, soup, old, 0) is None
 
 
 def test_host_options_drops_a_host_only_option_for_other_hosts(ctx):
