@@ -8,40 +8,24 @@
       0
     ]
   },
-  "walls": 12,
+  "walls": 6,
   "tines": 0,
   "unserved": 0,
-  "triangles": 3864,
+  "triangles": 4992,
   "padTriangles": 0,
   "fins": [
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 9.5,
+      "length": 41,
       "tines": 0,
       "from": [
-        -7.5,
+        -17.5,
         -19,
         0.8
       ],
       "to": [
-        2,
-        -19,
-        0.8
-      ]
-    },
-    {
-      "kind": "prop",
-      "height": 0.8,
-      "length": 21,
-      "tines": 0,
-      "from": [
-        4,
-        -19,
-        0.8
-      ],
-      "to": [
-        25,
+        23.5,
         -19,
         0.8
       ]
@@ -49,31 +33,15 @@
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 9.5,
+      "length": 41,
       "tines": 0,
       "from": [
-        -7.5,
+        -17.5,
         -11.4,
         0.8
       ],
       "to": [
-        2,
-        -11.4,
-        0.8
-      ]
-    },
-    {
-      "kind": "prop",
-      "height": 0.8,
-      "length": 21,
-      "tines": 0,
-      "from": [
-        4,
-        -11.4,
-        0.8
-      ],
-      "to": [
-        25,
+        23.5,
         -11.4,
         0.8
       ]
@@ -81,31 +49,15 @@
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 9.5,
+      "length": 41,
       "tines": 0,
       "from": [
-        -7.5,
+        -17.5,
         -3.8,
         0.8
       ],
       "to": [
-        2,
-        -3.8,
-        0.8
-      ]
-    },
-    {
-      "kind": "prop",
-      "height": 0.8,
-      "length": 21,
-      "tines": 0,
-      "from": [
-        4,
-        -3.8,
-        0.8
-      ],
-      "to": [
-        25,
+        23.5,
         -3.8,
         0.8
       ]
@@ -113,31 +65,15 @@
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 9.5,
+      "length": 41,
       "tines": 0,
       "from": [
-        -7.5,
+        -17.5,
         3.8,
         0.8
       ],
       "to": [
-        2,
-        3.8,
-        0.8
-      ]
-    },
-    {
-      "kind": "prop",
-      "height": 0.8,
-      "length": 21,
-      "tines": 0,
-      "from": [
-        4,
-        3.8,
-        0.8
-      ],
-      "to": [
-        25,
+        23.5,
         3.8,
         0.8
       ]
@@ -145,15 +81,15 @@
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 9.5,
+      "length": 41,
       "tines": 0,
       "from": [
-        -7.5,
+        -17.5,
         11.4,
         0.8
       ],
       "to": [
-        2,
+        23.5,
         11.4,
         0.8
       ]
@@ -161,51 +97,19 @@
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 21,
+      "length": 41,
       "tines": 0,
       "from": [
-        4,
-        11.4,
-        0.8
-      ],
-      "to": [
-        25,
-        11.4,
-        0.8
-      ]
-    },
-    {
-      "kind": "prop",
-      "height": 0.8,
-      "length": 9.5,
-      "tines": 0,
-      "from": [
-        -7.5,
+        -17.5,
         19,
         0.8
       ],
       "to": [
-        2,
-        19,
-        0.8
-      ]
-    },
-    {
-      "kind": "prop",
-      "height": 0.8,
-      "length": 21,
-      "tines": 0,
-      "from": [
-        4,
-        19,
-        0.8
-      ],
-      "to": [
-        25,
+        23.5,
         19,
         0.8
       ]
     }
   ],
-  "sha256": "5993e681141dc0fb0c4991fc579caea7da2f8b5cb4376d2c750d8760be487729"
+  "sha256": "b2265f9701efa6f2dfcb52db3d06493cf606dbff500b9ef919a0caeb925a6f0c"
 }
