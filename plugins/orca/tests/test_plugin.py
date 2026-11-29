@@ -873,3 +873,59 @@ def test_counterbore_steps_on_a_thicker_first_layer():
     assert _layer_area_mm2(plain, 5.2) - _layer_area_mm2(po, 5.2) == pytest.approx(57.825 - hole, abs=0.2)
     assert _layer_area_mm2(plain, 5.4) - _layer_area_mm2(po, 5.4) == pytest.approx(30.25 - hole, abs=0.2)
     assert _layer_area_mm2(po, 5.0) == pytest.approx(_layer_area_mm2(plain, 5.0))
+
+
+def test_counterbore_steps_on_a_cache_hit_follow_the_part():
+    SF._FIN_CACHE.clear()
+    plain, po, res = _counterbore(shift=(60.0, 40.0, 0.0))
+    log = {}
+    part = trimesh.load(FIXTURES / "counterbore_down.stl")
+    tr = np.eye(4)
+    tr[:3, 3] = (130.0, 95.0, 0.0)
+    moved = fake_orca.FakePrintObject(part, tr)
+    msg = SF.inject_fins(moved, dict(SF._DEFAULTS), 0.2, 1e-6, log)
+    assert log["fin_cache"] == "hit" and "1 counterbore bridged in steps" in msg, (log.get("fin_cache"), msg)
+    assert _layer_area_mm2(moved, 5.1) == pytest.approx(_layer_area_mm2(po, 5.1), abs=1e-3)
+    assert _layer_area_mm2(moved, 5.3) == pytest.approx(_layer_area_mm2(po, 5.3), abs=1e-3)
+
+
+def test_counterbore_step_that_takes_nothing_off_is_a_warning(monkeypatch):
+    part = trimesh.load(FIXTURES / "counterbore_down.stl")
+    po = fake_orca.FakePrintObject(part, np.eye(4))
+    far = [{"z0": 4.98, "z1": 5.2, "outline": np.array([[500.0, 500.0], [501.0, 500.0], [501.0, 501.0]])}]
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (np.zeros((0, 3, 3)), {"counterbores": 1}, far))
+    SF._FIN_CACHE.clear()
+    log = {}
+    msg = SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6, log)
+    assert "took nothing off any layer" in msg and log["attention"], msg
+    SF._FIN_CACHE.clear()
+
+
+def test_counterbore_cut_that_fails_leaves_the_layers_and_says_so(monkeypatch):
+    plain = fake_orca.FakePrintObject(trimesh.load(FIXTURES / "counterbore_down.stl"), np.eye(4))
+    po = fake_orca.FakePrintObject(trimesh.load(FIXTURES / "counterbore_down.stl"), np.eye(4))
+    calls = {"n": 0}
+    real = fake_orca.ExPolygon.diff_ex
+
+    def flaky(self, other):   # the second layer's cut fails
+        calls["n"] += 1
+        if calls["n"] > 1:
+            raise RuntimeError("clipper")
+        return real(self, other)
+    monkeypatch.setattr(fake_orca.ExPolygon, "diff_ex", flaky)
+    SF._FIN_CACHE.clear()
+    log = {}
+    msg = SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6, log)
+    assert "could not be cut" in msg and log["attention"], msg
+    for z in (5.1, 5.3):   # worked out first: nothing was cut
+        assert _layer_area_mm2(po, z) == pytest.approx(_layer_area_mm2(plain, z)), z
+
+
+def test_counterbore_step_that_takes_a_whole_region_clears_it():
+    layer = fake_orca.Layer(slice_z=5.1, print_z=5.2, height=0.2)
+    sq = lambda x0, y0, x1, y1: fake_orca.ExPolygon(np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=np.int64) * 1_000_000)
+    layer.regions()[0].slices.surfaces.append(fake_orca.Surface(fake_orca.SurfaceType.stInternal, sq(0, 0, 1, 1)))
+    plan, took = SF.plan_layer_cut(layer, [sq(-1, -1, 2, 2)])
+    assert took[0] == pytest.approx(1e12) and plan and plan[0][1] == []
+    SF.apply_layer_cut(layer, plan)
+    assert layer.regions()[0].slices.surfaces == []
