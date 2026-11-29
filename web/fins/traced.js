@@ -333,6 +333,13 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       const g = 2 / len;
       piece(kind, at, len, t0, bt - g, extra, depth + 1); piece(kind, at, len, bt + g, t1, extra, depth + 1); return;
     }
+    // an end station against the part (a line run up to a raised body): the same piece a
+    // little shorter at both ends first -- halving keeps that end, and its half fails again
+    if (!extra.endTrim && lenMm > TRACED.minPiece + 3 && /nothing to hold|side wall|another part/.test(r.reason ?? '')) {
+      const n0 = props.length, e = 1.5 / len;
+      piece(kind, at, len, t0 + e, t1 - e, { ...extra, endTrim: true }, depth + 1);
+      if (props.length > n0) return;
+    }
     if (depth < 6 && lenMm > 2 * TRACED.minPiece && /curve|tight|side wall|nothing to hold|another part/.test(r.reason ?? '')) {
       const m = (t0 + t1) / 2, g = 1 / len;
       piece(kind, at, len, t0, m - g, extra, depth + 1); piece(kind, at, len, m + g, t1, extra, depth + 1); return;
