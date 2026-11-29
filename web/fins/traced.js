@@ -75,6 +75,7 @@ export const TRACED = {
   fillShare: 0.5,
   fillMin: 10,
   minFinger: 15,
+  bandHeld: 0.5,     // a band whose arcs hold this share keeps its gaps red (no fill stubs along it)
   maxRing: 0.75,     // share of a closed ring its arcs go round (the least overhanging rest shows red)     // mm of strip (cells x cell): a shorter gap the fins missed stays to the fill
   // mm over the bed: with no traced wall below this, the wedges reaching down here are built anyway (grip)
   gripZ: 5,
@@ -515,9 +516,17 @@ function layout(topo, result, rot, opts, spacing) {
     if (S.kind === 'band') {
       // a band its arcs went along keeps its gaps (a capped ring's quarter, a stretch the
       // builder refused) red: the fill would only scatter stubs along a ring
+      // (only when they hold most of it: an arch whose arcs the builder mostly refused
+      // still wants the fill)
       const n0 = props.length;
       layBand(S);
-      if (props.length > n0) for (const m of S.own.values()) ringLeft.push([m.i * c, m.j * c, m.z - PROP.gap]);
+      if (props.length > n0) {
+        const by = reachOf(props.slice(n0).flatMap((q) => q.line), fillReach(Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault))));
+        const cellsOf = [...S.own.values()];
+        if (cellsOf.filter((m) => by(m.i * c, m.j * c, m.z)).length >= TRACED.bandHeld * cellsOf.length) {
+          for (const m of cellsOf) ringLeft.push([m.i * c, m.j * c, m.z - PROP.gap]);
+        }
+      }
       continue;
     }
     const list = [...S.own.values()], h = heading(list);
@@ -630,7 +639,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   // missed by a little stays a gap -- filling it scatters stubs, the look this replaces).
   // At least the default density: a sparse slider must not starve a region they skipped.
   const fillCov = Math.max(coverage, FIN.coverDefault);
-  // (a band the arcs went along counts as held here: its gaps -- a capped ring's quarter,
+  // (a band its arcs mostly hold counts as held here: its gaps -- a capped ring's quarter,
   // a stretch the builder refused -- would only get stubs back from the fill)
   const left = bareByRegion(topo, result, rot, { coverage: fillCov },
     t.ringLeft.length ? { ...built, fins: [...built.fins, { kind: 'prop', line: t.ringLeft }] } : built);
