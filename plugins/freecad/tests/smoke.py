@@ -249,6 +249,50 @@ try:
           fins.Export == sf.EXPORT_HINT and fins.getEditorMode("Export") == ["ReadOnly"],
           (fins.Export, fins.getEditorMode("Export")))
 
+    # Bridge counterbores (#504): a stepped Part Cut prints, the part stays as modelled
+    cdoc = App.newDocument("bores")
+    blk = cdoc.addObject("Part::Feature", "Block")
+    solid = Part.makeBox(30, 30, 15, App.Vector(-15, -15, 0))
+    solid = solid.cut(Part.makeCylinder(5.5, 6, App.Vector(0, 0, -1))).cut(Part.makeCylinder(2.75, 12, App.Vector(0, 0, 4.99)))
+    blk.Shape = solid
+    bf = sf.make(blk, cdoc)
+    cdoc.recompute()
+    check("counterbore: the hint until the Cut exists", sf.STEPS_HINT in bf.Report and bf.BridgeCounterbores, bf.Report)
+    cut = sf.sync_steps(bf)
+    tool = sf.steps_of(bf)
+    check("counterbore: a stepped Cut of the part", cut is not None and cut.Base == blk and cut.Tool == tool, cut)
+    check("counterbore: bridged, no walls under the ring",
+          "1 counterbore bridged in steps" in bf.Report and sf.STEPS_HINT not in bf.Report and bf.Report.startswith("0 walls"),
+          bf.Report)
+    taken = blk.Shape.Volume - cut.Shape.Volume
+    # slot 5.5 wide across the 11 recess (~0.2 tall + 0.02 under the ceiling) + the
+    # rectangle's corners, less the hole: a few mm^3; overlap counted once (fused)
+    check("counterbore: the steps' volume came off once", 5 < taken < 25 and cut.Shape.isValid(), taken)
+    inside = lambda x, y, z: cut.Shape.isInside(App.Vector(x, y, z), 1e-6, True)
+    check("counterbore: the trick, layer by layer",
+          not inside(5, 0, 5.1) and inside(0, 4, 5.1) and not inside(2.6, 2.6, 5.3) and inside(4, 0, 5.3)
+          and inside(2.6, 2.6, 5.5) and blk.Shape.isInside(App.Vector(5, 0, 5.1), 1e-6, True),
+          [inside(5, 0, 5.1), inside(0, 4, 5.1), inside(2.6, 2.6, 5.3), inside(4, 0, 5.3), inside(2.6, 2.6, 5.5)])
+    check("counterbore: one Cut, however often it updates", sf.sync_steps(bf) is None, "")
+    bf.BridgeCounterbores = False
+    cdoc.recompute()
+    check("counterbore: unticked, the Cut is the part as modelled",
+          abs(cut.Shape.Volume - blk.Shape.Volume) < 1e-6 and bf.StepsData == "[]", (cut.Shape.Volume, bf.StepsData))
+    bf.BridgeCounterbores = True
+    cdoc.recompute()
+    check("counterbore: ticked again, cut again", abs(blk.Shape.Volume - cut.Shape.Volume - taken) < 1e-6,
+          blk.Shape.Volume - cut.Shape.Volume)
+    import Mesh
+    import MeshPart
+    mesh_part = cdoc.addObject("Mesh::Feature", "BlockMesh")
+    mesh_part.Mesh = MeshPart.meshFromShape(Shape=solid, LinearDeflection=0.01, AngularDeflection=0.1, Relative=False)
+    mesh_part.Placement.Base = App.Vector(60, 0, 0)
+    mf = sf.make(mesh_part, cdoc)
+    cdoc.recompute()
+    check("counterbore: a mesh part can't be Cut, so it is left as modelled",
+          mf.StepsData == "[]" and "bridged" not in mf.Report and sf.sync_steps(mf) is None, mf.Report)
+    App.closeDocument(cdoc.Name)
+
     # save and reopen
     path = os.path.join(tempfile.mkdtemp(), "smoke.FCStd")
     name = fins.Name

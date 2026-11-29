@@ -33,6 +33,8 @@ class _AddFins:
         try:
             made = [sf.make(s, doc) for s in self._sources()]
             doc.recompute()
+            for fins in made:
+                sf.sync_steps(fins)
         finally:
             doc.commitTransaction()
         sf.warn_export()
