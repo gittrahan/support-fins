@@ -6,6 +6,10 @@ import { downOf, rotate, tiltHint, tiltPhrase } from '../engine/tilt.js';
 import { readSTL, MODELS, assert } from '../../../tests/_util.js';
 
 const torus = () => Float64Array.from(readSTL(readFileSync(`${MODELS}torus.stl`)));
+// Auto's traced fins hold the flat torus's inner ceiling (no stress model is left with
+// anything bare as modelled), so the tilt is tested on the region-by-region walls,
+// which leave it bare
+const OLD = { traced: false };
 
 Deno.test('tilt: words for each kind of pose', () => {
   const s = Math.SQRT1_2;
@@ -31,17 +35,17 @@ Deno.test('tilt: nothing bare, nothing to suggest (and no build spent)', () => {
 
 Deno.test('tilt: a torus flat on the plate leaves its inner ceiling bare; on its side it does not', () => {
   const p = torus();
-  const before = computeFins(p, {}).stats.unserved;
+  const before = computeFins(p, OLD).stats.unserved;
   assert(before > 0, 'the torus as modelled should leave something bare');
-  const hint = tiltHint(p, {}, before);
+  const hint = tiltHint(p, OLD, before);
   assert(hint && hint.unserved < before, JSON.stringify(hint));
   assert(/^laying it on its (left|right|front|back) side/.test(hint.phrase), hint.phrase);
 });
 
 Deno.test('tilt: the named side is the one that ends up on the plate, and the count is the build\'s', () => {
   const p = torus();
-  const before = computeFins(p, {}).stats.unserved;
-  const hint = tiltHint(p, {}, before);
+  const before = computeFins(p, OLD).stats.unserved;
+  const hint = tiltHint(p, OLD, before);
   const turned = rotate(p, hint.rot);
   // every vertex of the named side is at the new bottom: the side whose direction is `down`
   // has the largest projection on it, so after the turn it has the lowest z
@@ -55,12 +59,12 @@ Deno.test('tilt: the named side is the one that ends up on the plate, and the co
   const [x, y] = hint.down;
   const word = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'back' : 'front');
   assert(hint.phrase.includes(word), `${hint.phrase} for down ${hint.down}`);
-  assert(computeFins(turned, {}).stats.unserved === hint.unserved);
+  assert(computeFins(turned, OLD).stats.unserved === hint.unserved);
 });
 
 Deno.test('tilt: a pose that leaves more pieces floating is not named', () => {
   const p = torus();
-  const before = computeFins(p, {}).stats;
+  const before = computeFins(p, OLD).stats;
   // a baseline with fewer floating pieces than any pose can have: nothing qualifies
-  assert(tiltHint(p, {}, before.unserved, -1) === null);
+  assert(tiltHint(p, OLD, before.unserved, -1) === null);
 });

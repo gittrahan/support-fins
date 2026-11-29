@@ -31,5 +31,7 @@ export async function roofBody(sx = .5, sy = .8, withSeat = true, roofHeight = 4
   } finally { joined?.delete(); for (const p of parts) p.delete(); }
 }
 
-export const finOptions = { mode: 'auto', nozzle: .8, layerHeight: .4, gap: .3, bedPad: false, tines: true, coverage: .5 };
+// (traced: false: turning works on the region-by-region walls, so the plain builds it is
+// compared with are those too -- shared/engine/fins_entry.js)
+export const finOptions = { mode: 'auto', traced: false, nozzle: .8, layerHeight: .4, gap: .3, bedPad: false, tines: true, coverage: .5 };
 export const dimensions = { nozzle: .8, lineWidth: .82, layerHeight: .4, firstLayerHeight: .4, sideGap: .35, bridgeAngle: 90 };
