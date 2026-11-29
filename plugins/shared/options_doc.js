@@ -3,7 +3,12 @@
 // plugins/shared/tests/options_doc.test.js fails when it is stale.
 //
 //   deno run -A plugins/shared/options_doc.js     rewrite the block
-import { OPTIONS_SCHEMA } from './engine/fins_entry.js';
+import { schemaFor } from './engine/fins_entry.js';
+
+// every option, a host-only one with the hosts it is for
+const OPTIONS_SCHEMA = schemaFor('*');
+const HOST_NAMES = { cli: 'the CLI', mcp: 'the MCP server', orca: 'OrcaSlicer', cura: 'Cura', blender: 'Blender',
+  fusion: 'Fusion', freecad: 'FreeCAD', rhino: 'Rhino', solidworks: 'SolidWorks' };
 import { flagOf } from '../cli/cli.js';
 
 export const DOC = new URL('../../docs/PLUGIN-CONFIG.md', import.meta.url);
@@ -50,6 +55,7 @@ export function optionsBlock() {
       if (o.percent) notes.push(`A percent: the site and the CLI show ${+(o.min * 100).toFixed(6)}-${+(o.max * 100).toFixed(6)}, a JSON config holds that / 100.`);
       if (o.showIf) notes.push(`Only used when ${o.showIf.map(when).join(' and ')}.`);
       if (o.hostSupplied === 'slicer') notes.push('Slicer plugins take this from the slicer\'s own settings; leave it out of their config.');
+      if (o.hosts) notes.push(`Only in ${o.hosts.map((h) => HOST_NAMES[h] ?? h).join(', ')} so far: every other plugin builds without it.`);
       out.push(`- **${o.label}** (${code(o.key)}): ${o.tooltip}${notes.length ? ' ' + notes.join(' ') : ''}`);
     }
     out.push('');

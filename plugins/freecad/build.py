@@ -33,7 +33,7 @@ ADDON = OUT / "SupportFins"
 ROOT = HERE.parent.parent
 
 sys.path.insert(0, str(SHARED))
-from bundle import bundle_engine  # noqa: E402
+from bundle import bundle_engine, write_schema  # noqa: E402
 from version import engine_plugin_version, stamp  # noqa: E402
 from vendor import PLATFORMS, vendor_mini_racer, wheel_platform  # noqa: E402
 
@@ -44,7 +44,7 @@ def stage(dest, plat, engine_js):
         shutil.rmtree(dest)
     shutil.copytree(HERE / "SupportFins", dest, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy2(SHARED / "py" / "supportfins_host.py", dest / "supportfins_host.py")
-    shutil.copy2(SHARED / "engine" / "options.json", dest / "options.json")
+    write_schema(dest / "options.json", "freecad")   # its own options (options.json hosts)
     shutil.copy2(engine_js, dest / "fins_engine.js")
     main = dest / "supportfins_freecad.py"   # its console line names the version
     main.write_text(stamp(main.read_text(encoding="utf-8"), 'VERSION = "0.7.0"',
