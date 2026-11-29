@@ -128,6 +128,10 @@ plugin, method bodies for the module); keep it that way.
 
 ## Notes / possible polish
 
+- **No Bridge counterbores** (the site's stepped bridging over a downward counterbore,
+  GitHub #504). This plugin adds fins beside the part and never changes the part itself,
+  which the steps need; a counterbore prints as modelled. Run the part through
+  printfins.com first.
 - **Support gap.** Fixed at 0.2, the site's default (`PROP`). PETG wants a bigger gap; the site
   and the other plugins have a Support gap setting this dialog could take. (Tine reach isn't a
   gap setting: tines end at the part's surface.)
