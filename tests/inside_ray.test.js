@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { assert, insideCount, readSTL } from './_util.js';
 import { buildTopology, analyze, IDENTITY3 } from '../web/overhangs.js';
 import { buildFins } from '../web/fins.js';
-import { insidePart } from '../web/inside.js';
+import { insidePart, nearestPart } from '../web/inside.js';
+import { CUT_DEPTH } from '../web/prop/bodycut.js';
 
 // #450: insidePart's +x ray can run exactly through a shared edge or vertex, where every
 // face meeting there counted as a crossing and parity read noise. A part centred on its
@@ -96,9 +97,22 @@ Deno.test('ball in a ball: the wall does not depend on the part sitting exactly 
   assert(centred === off, `centred ${centred} walls under the ball, nudged ${off}`);
 });
 
-Deno.test('ball in a ball: the walls stay out of the part', () => {
+Deno.test('ball in a ball: the region-by-region walls stay out of the part', () => {
   // (tines off: their tips bite into the part by design)
-  const { topo, result, built } = underBall(0, 0, { tines: false });
+  const { topo, result, built } = underBall(0, 0, { tines: false, traced: false });
   const n = insideCount(topo, IDENTITY3, result.offset, built.triangles);
   assert(n === 0, `${n} support vertices inside the part`);
+});
+
+Deno.test('ball in a ball: Auto\'s traced fins go no deeper into the part than CUT_DEPTH', () => {
+  // A fin along the edge of the cavity's ceiling, where it turns steeply down, grazes
+  // it with its side (~0.1 mm): within the depth every wall is allowed
+  // (prop/bodycut.js, the slicer's line width swallows it), nowhere past it.
+  const { topo, result, built } = underBall(0, 0, { tines: false });
+  let deep = 0;
+  for (const v of built.triangles) {
+    if (insidePart(topo, IDENTITY3, result.offset, v[0], v[1], v[2])
+        && !nearestPart(topo, IDENTITY3, result.offset, v[0], v[1], v[2], CUT_DEPTH)) deep++;
+  }
+  assert(deep === 0, `${deep} support vertices deeper than ${CUT_DEPTH} mm in the part`);
 });
