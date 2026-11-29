@@ -84,8 +84,9 @@ as the stepped bridging trick. The first is a slot as wide as the hole, across t
 the second a rectangle round the hole. Both print as bridges, flat, with nothing to clean up.
 The cutting mesh prints nothing itself and goes with the fins (Ctrl+Z, Remove Support Fins,
 Update). With adaptive layers, a raft, or a part off the plate, Cura's layers can't be known
-before slicing, so the counterbore is left as modelled. Untick the box to keep it as modelled
-anyway.
+before slicing, so the counterbore is left as modelled; the same with a Slicing Tolerance other
+than Middle. The steps are cut for the layer heights in use at *Add Support Fins*: change Layer
+Height or Initial Layer Height and run it again. Untick the box to keep it as modelled anyway.
 
 ## Developing
 
