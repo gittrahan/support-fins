@@ -37,20 +37,29 @@ const DIRS = 12;          // slot directions tried (every 15 deg)
 const TIE = 0.05;         // mm; a round recess's facets don't pick the slot's direction: x wins ties
 const MIN_RING = 1.0;     // mm; a narrower lip barely sags (the Voron filter housing's 0.55 mm step): left as modelled
 
-/** Layer boundaries in the seated frame: `levels` as given, else a uniform grid. */
-function boundaryAbove(z, { levels, layerHeight = 0.2 }) {
-  // the top of the lowest layer whose middle is above z: the first layer printed
-  // over the ceiling
+/**
+ * Layer boundaries in the seated frame: `levels` as given, else a uniform grid.
+ * A ceiling exactly on a layer's middle, where a slicer cuts that layer, is where
+ * slicers differ (measured 2026-11-29 on a ceiling at 5.1 mm with 0.2 mm layers):
+ * PrusaSlicer leaves that layer empty over the recess -- the ceiling's layer is the
+ * next one -- and CuraEngine prints it solid. `ceilingOnMiddle` says which: 'empty'
+ * (the default: PrusaSlicer, and Orca and Bambu Studio with it) or 'solid' (Cura).
+ */
+function boundaryAbove(z, { levels, layerHeight = 0.2, ceilingOnMiddle = 'empty' }) {
+  // the top of the lowest layer printed over the ceiling: its middle above z, or on it
+  // for a slicer that prints that layer
+  const e = ceilingOnMiddle === 'solid' ? -1e-6 : 1e-6;
   if (levels?.length > 1) {
-    for (let i = 1; i < levels.length; i++) if ((levels[i - 1] + levels[i]) / 2 > z + 1e-6) return levels[i];
+    for (let i = 1; i < levels.length; i++) if ((levels[i - 1] + levels[i]) / 2 > z + e) return levels[i];
     const n = levels.length, h = levels[n - 1] - levels[n - 2];
     // past the list the top layer's height repeats; the same nudge as the uniform grid,
     // so a ceiling on a layer's middle snaps the same way every time
-    return levels[n - 1] + Math.max(1, Math.floor((z + 1e-6 - levels[n - 1]) / h + 0.5) + 1) * h;
+    return levels[n - 1] + Math.max(1, Math.floor((z + e - levels[n - 1]) / h + 0.5) + 1) * h;
   }
-  return (Math.floor((z + 1e-6) / layerHeight + 0.5) + 1) * layerHeight;
+  return (Math.floor((z + e) / layerHeight + 0.5) + 1) * layerHeight;
 }
-const layerAfter = (t, opts) => boundaryAbove(t + 1e-6, opts);
+// the layer after the one whose top is t: its middle is above t in either convention
+const layerAfter = (t, opts) => boundaryAbove(t + 2e-6, opts);
 
 export function shoelace(pts) {
   let a = 0;
@@ -87,7 +96,8 @@ function adjacency(topo) {
  * @param topo   buildTopology's (pos, nrm, vid, nFaces)
  * @param result analyze's for this pose (its offset seats the part)
  * @param rot    column-major 3x3, as analyze
- * @param opts   { levels } or { layerHeight }: the print's layer grid
+ * @param opts   { levels } or { layerHeight }: the print's layer grid; ceilingOnMiddle
+ *               'empty' | 'solid' (boundaryAbove)
  * @returns [{ z, t1, t2, dir: [dx, dy], outer: [[x, y]...], inner: {d0, d1, n0, n1}, faces }]
  *          in the seated frame: the ceiling's height, the tops of the slot and
  *          rectangle layers, the slot's direction, the recess outline, the hole's

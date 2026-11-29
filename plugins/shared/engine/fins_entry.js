@@ -71,6 +71,11 @@ export const ENGINE_DEFAULTS = Object.freeze({
   // ring has no fins under it then, so only a host that takes the steps off may ask
   // for it (options.json lists those hosts).
   bridgeCounterbores: false,
+  // How the host's slicer prints a layer whose middle is exactly on a counterbore's
+  // ceiling (web/counterbore.js boundaryAbove): 'empty' (PrusaSlicer, Orca, Bambu
+  // Studio: the ceiling's layer is the next one) or 'solid' (CuraEngine). Not a
+  // dialog setting: a host knows its slicer. Only the steps' layers read it.
+  ceilingOnMiddle: 'empty',
 });
 
 /**
@@ -86,7 +91,7 @@ function seatedAnalysis(positions, opts) {
   let result = analyze(topo, opts.threshold, IDENTITY3);
   const steps = [];
   if (opts.bridgeCounterbores) {
-    const grid = { levels: opts.levels, layerHeight: opts.layerHeight };
+    const grid = { levels: opts.levels, layerHeight: opts.layerHeight, ceilingOnMiddle: opts.ceilingOnMiddle };
     const bores = [];
     let modelled = 0;
     for (const b of findCounterbores(topo, result, IDENTITY3, grid)) {
