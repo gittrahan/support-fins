@@ -160,3 +160,22 @@ Deno.test('counterbore: the finding and the shapes bundle without the boolean li
   const src = Deno.readTextFileSync(new URL('../web/counterbore.js', import.meta.url));
   assert(!/from '\.\/cut\.js'|manifold/i.test(src.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), 'counterbore.js imports no Manifold (the plugins bundle it)');
 });
+
+Deno.test('counterbore: a ceiling on a layer\'s middle, as each slicer prints it', () => {
+  // the 0.3 mm first layer puts the 5.0 ceiling on the middle of 4.9-5.1: PrusaSlicer
+  // leaves that layer empty (the default), CuraEngine prints it
+  const levels = [0, 0.3];
+  while (levels.at(-1) < 20) levels.push(+(levels.at(-1) + 0.2).toFixed(6));
+  for (const [mode, t1, t2] of [['empty', 5.3, 5.5], ['solid', 5.1, 5.3]]) {
+    const [c] = found('counterbore_down', IDENTITY3, { levels, ceilingOnMiddle: mode });
+    assertClose(c.t1, t1, 1e-6, `${mode}: slot layer top`);
+    assertClose(c.t2, t2, 1e-6, `${mode}: rectangle layer top`);
+    // a uniform 0.4 mm grid puts 5.0 on the middle of 4.8-5.2 too
+    const [u] = found('counterbore_down', IDENTITY3, { layerHeight: 0.4, ceilingOnMiddle: mode });
+    assertClose(u.t1, mode === 'solid' ? 5.2 : 5.6, 1e-6, `${mode}: uniform 0.4 grid`);
+    assertClose(u.t2, mode === 'solid' ? 5.6 : 6.0, 1e-6, `${mode}: uniform 0.4 grid, rectangle`);
+  }
+  // off the middle both agree
+  const [a] = found('counterbore_down', IDENTITY3, { layerHeight: 0.2, ceilingOnMiddle: 'solid' });
+  assertClose(a.t1, 5.2, 1e-6, 'ceiling on a boundary: the same either way');
+});
