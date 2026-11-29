@@ -314,7 +314,7 @@ c.view_layer.update()
 modelled = engine.part_soup(bore, c)
 assert scene.support_fins.bridgeCounterbores, "on by default"
 generate()
-assert "1 counterbore bridged in steps" in bore["sf_report"], bore["sf_report"]
+assert "1 counterbore bridged in steps" in bore["sf_report"] and "didn't cut" not in bore["sf_report"], bore["sf_report"]
 mod = engine.steps_modifier(bore)
 cutters = engine.children(bore, {"steps"})
 assert mod is not None and mod.operation == "DIFFERENCE" and len(cutters) == 1 and mod.object == cutters[0]
