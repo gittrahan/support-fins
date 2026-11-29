@@ -78,12 +78,13 @@ part.rotation_euler.x = math.radians(35)
 c.view_layer.update()
 generate()
 report = part["sf_report"]
-walls = [o for o in fins_of(part) if " wall " in o.name]
+# Auto's traced fins: a wedge is a wall in the report and its own object
+walls = [o for o in fins_of(part) if " wall " in o.name or " wedge " in o.name]
 pads = [o for o in fins_of(part) if o.name.endswith("bed pad")]
-assert report.startswith("5 walls, "), report
+assert report.startswith("8 walls, "), report
 tines = int(report.split(", ")[1].split()[0])
-assert abs(tines - 28) <= 3, report        # 28 on the site; tines move with float noise
-assert len(walls) == 5 and len(pads) == 1, [o.name for o in fins_of(part)]
+assert abs(tines - 35) <= 3, report        # 35 on the site; tines move with float noise
+assert len(walls) == 8 and len(pads) == 1, [o.name for o in fins_of(part)]
 assert all(closed(o) for o in fins_of(part)), "a fin object isn't closed"
 low = engine.part_soup(part, c)[..., 2].min()
 for o in fins_of(part):
@@ -103,7 +104,7 @@ assert ui.out_of_date(part, scene) is None
 scene.support_fins.gap = 0.3
 assert ui.out_of_date(part, scene) == "the settings changed"
 generate()
-assert part["sf_report"].startswith("5 walls, ")
+assert part["sf_report"].startswith("8 walls, ")
 scene.support_fins.gap = 0.2
 generate()
 bm = bmesh.new()
