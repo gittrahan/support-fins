@@ -74,6 +74,9 @@ VERSION = "0.7.0"   # stamped by build.py (plugins/shared/version.py), as the he
 # coverage 0.5 always was here. They go to the engine through host_options, which
 # checks each one, so a typo or a bad value fails the slice with the engine's own
 # message rather than quietly printing default fins.
+# this plugin's name in options.json's hosts lists (an option only some hosts show)
+HOST = "orca"
+
 _DEFAULTS = {
     "enabled": True,
     "apply_to": "no-supports",   # "no-supports" | "all"
@@ -126,8 +129,15 @@ def compute_fins(soup, layer_height, cfg, nozzle=None, levels=None):
     engine's uniform grid of layer_height.
     Returns (fins (K,3,3) float64 in the SAME frame as `soup`, stats dict).
     """
+    fins, stats, _ = compute_fins_steps(soup, layer_height, cfg, nozzle, levels)
+    return fins, stats
+
+
+def compute_fins_steps(soup, layer_height, cfg, nozzle=None, levels=None):
+    """compute_fins, plus the counterbore steps inject_fins takes off the part's
+    slices (Bridge counterbores), in soup's frame: host_compute_steps."""
     ctx = _engine_ctx()
-    return host_compute(ctx, soup, engine_options(ctx, cfg, layer_height, nozzle, levels))
+    return host_compute_steps(ctx, soup, engine_options(ctx, cfg, layer_height, nozzle, levels))
 
 
 # __FINCACHE__ (build.py inlines plugins/orca/src/fincache.py here)
@@ -139,7 +149,8 @@ def build_fins(soup, layer_height, cfg, nozzle, log, levels=None):
     """compute_fins + the report line, from the cache when this part (anywhere on the
     plate, same way up) was built with these exact options (layers included) before.
 
-    soup: the part, bottom at z = 0. Returns (fins in soup's frame, stats, report).
+    soup: the part, bottom at z = 0. Returns (fins in soup's frame, stats, report,
+    the counterbore steps in soup's frame).
     The engine always runs on the part moved to its footprint corner, hit or miss, so a
     hit is byte-identical to a miss for a part left in place. log gets fin_cache = hit / miss."""
     ctx = _engine_ctx()
@@ -149,22 +160,26 @@ def build_fins(soup, layer_height, cfg, nozzle, log, levels=None):
     t0 = time.time()
     hit = _FIN_CACHE.get(key)
     if hit is None:
-        fins, stats = compute_fins(norm, layer_height, cfg, nozzle, levels)
+        fins, stats, steps = compute_fins_steps(norm, layer_height, cfg, nozzle, levels)
         extra = {}
         report = host_report(stats) + tilt_hint(norm, layer_height, cfg, nozzle, stats, extra, levels)
         # a tilt hint that failed is not kept: the next slice tries it again
         kept = "tilt_error" not in extra and _FIN_CACHE.put(
-            key, {"fins": np.array(fins), "stats": copy.deepcopy(stats), "report": report, "extra": copy.deepcopy(extra)})
+            key, {"fins": np.array(fins), "stats": copy.deepcopy(stats), "report": report, "extra": copy.deepcopy(extra),
+                  "steps": copy.deepcopy(steps)})
         log["fin_cache"] = "miss" if kept else "miss (not kept)"
         log.update(extra)
         log["fin_cache_entries"] = len(_FIN_CACHE)
     else:
-        fins, stats, report = hit["fins"], hit["stats"], hit["report"]
+        fins, stats, report, steps = hit["fins"], hit["stats"], hit["report"], hit["steps"]
         log["fin_cache"] = "hit"
         log["fin_cache_entries"] = len(_FIN_CACHE)
         log.update(hit["extra"])
     log["fin_build_seconds"] = round(time.time() - t0, 4)
-    return np.asarray(fins) + origin, stats, report
+    origin = np.asarray(origin, dtype=np.float64)
+    moved = [{"z0": c["z0"] + origin[2], "z1": c["z1"] + origin[2], "outline": c["outline"] + origin[:2],
+              "triangles": c["triangles"] + origin} for c in steps]
+    return np.asarray(fins) + origin, stats, report, moved
 
 
 def tilt_hint(soup, layer_height, cfg, nozzle, stats, log, levels=None):
@@ -198,8 +213,15 @@ def engine_options(ctx, cfg, layer_height, nozzle=None, levels=None):
     boundaries (layer_levels), go to the engine as they are: they are no dialog
     setting, so the config can't set them (host_options refuses the key)."""
     values = {k: v for k, v in cfg.items() if k not in _DEFAULTS}
+    schema = host_schema(ctx, HOST)
+    # an option only some hosts show (options.json hosts) is off in the engine for every
+    # other host, so this one sends its default when the config doesn't say: Bridge
+    # counterbores is on, as on the site, and inject_fins takes the steps off
+    for o in schema["options"]:
+        if "hosts" in o:
+            values.setdefault(o["key"], o["default"])
     # hand-written JSON says 1 / 0 (or "1" / "0") for on / off
-    for o in host_schema(ctx)["options"]:
+    for o in schema["options"]:
         v = values.get(o["key"])
         if o["type"] == "bool" and not isinstance(v, bool) and str(v).strip() in ("0", "1"):
             values[o["key"]] = str(v).strip() == "1"
@@ -217,7 +239,7 @@ def engine_options(ctx, cfg, layer_height, nozzle=None, levels=None):
         raise ValueError("nozzle is Orca's own nozzle diameter: remove it from the plugin config")
     if nozzle:
         values["nozzle"] = float(nozzle)
-    options = host_options(ctx, values)
+    options = host_options(ctx, values, HOST)
     if levels is not None:
         options["levels"] = [float(z) for z in levels]
     return options
@@ -468,6 +490,70 @@ def add_fins_to_layer(layer, fin_expolys):
     return added
 
 
+def _set_surfaces(region, surfaces):
+    """Put (surface type, ExPolygon) pairs back as the region's slices."""
+    by_type = {}
+    for t, e in surfaces:
+        by_type.setdefault(t, []).append(e)
+    items = list(by_type.items())
+    region.slices.set(items[0][1], items[0][0])
+    for t, es in items[1:]:
+        region.slices.append(es, t)
+
+
+def cut_from_layer(layer, cutters):
+    """Take the cutter ExPolygons (counterbore steps) off every region's slices of the
+    layer, keeping each surface's type, then re-derive the islands. Returns the area
+    taken off, in scaled units squared."""
+    boxes = [_expoly_bbox(c) for c in cutters]
+    taken = 0.0
+    for region in layer.regions():
+        existing = [(s.surface_type, orca.host.ExPolygon(s.expolygon.contour, list(s.expolygon.holes)))
+                    for s in region.slices.surfaces]
+        out, before, after = [], 0.0, 0.0
+        for t, e in existing:
+            pieces, eb = [e], _expoly_bbox(e)
+            for c, cb in zip(cutters, boxes):
+                if _bbox_overlap(eb, cb):
+                    pieces = [q for p in pieces for q in p.diff_ex(c)]
+            before += e.area()
+            after += sum(q.area() for q in pieces)
+            out.extend((t, q) for q in pieces)
+        if before - after > 0 and out:
+            _set_surfaces(region, out)
+            taken += before - after
+    if taken > 0:
+        layer.make_slices()
+    return taken
+
+
+def take_off_steps(print_object, steps, frame, unit, log, bounds=None):
+    """Bridge counterbores: each step's outline comes off the part's slices on its one
+    layer, the layer whose top is the step's z1 (the engine was given Orca's own
+    layers), so the slot and the rectangle print as bridges. By the layer's top, not
+    its slice_z: a ceiling on a layer's middle is sliced there, and that layer is
+    still under it. bounds: _orca_bounds, the layers' tops in the part's frame; without
+    them a layer's top is its slice_z plus half its height. Returns how many pieces
+    reached no layer."""
+    layers = list(print_object.layers())
+    tops = (bounds[1:] if bounds is not None and len(bounds) == len(layers) + 1
+            else [float(L.slice_z) + float(L.height) / 2 for L in layers])
+    reached = [0] * len(steps)
+    log["counterbore_layers"] = []
+    for layer, top in zip(layers, tops):
+        z = float(layer.slice_z)
+        on = [i for i, c in enumerate(steps) if abs(top - c["z1"]) < 1e-4]
+        if not on:
+            continue
+        cutters = [orca.host.ExPolygon(frame.to_scaled(steps[i]["outline"])) for i in on]
+        area = cut_from_layer(layer, cutters)
+        if area > 0:
+            for i in on:
+                reached[i] += 1
+            log["counterbore_layers"].append([round(z, 4), round(area * unit * unit, 4)])
+    return sum(1 for n in reached if n == 0)
+
+
 def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
     """Compute fins for one PrintObject and add them to its layers. Returns a
     short human-readable result string. If `log` is a dict it is filled with
@@ -485,8 +571,8 @@ def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
     levels = None if bounds is None or _uniform(bounds, layer_height) else bounds
     # "unread": the layers didn't read as a stack, so the fins fell back to the grid
     log["levels"] = "unread" if bounds is None else _levels_note(levels)
-    fins, stats, report = build_fins(soup, layer_height, cfg, nozzle, log, levels)
-    if len(fins) == 0:
+    fins, stats, report, steps = build_fins(soup, layer_height, cfg, nozzle, log, levels)
+    if len(fins) == 0 and not steps:
         # Quality first: no fins can still mean overhangs left bare, so say so.
         bare = (stats.get("unserved") or stats.get("floating") or stats.get("smallHoleRegions")
                 or stats.get("fullBare") or stats.get("fullCapped"))
@@ -526,9 +612,14 @@ def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
             touched += 1
             log["layers"].append([round(z, 4), round(sum(e.area() for e in expolys) * unit * unit, 4)])
     log["layers_touched"] = touched
-    log["attention"] = _attention(stats, touched)
-    if touched == 0:   # placed, but no layer took them: the overhangs are still bare
+    missed = take_off_steps(print_object, steps, frame, unit, log, bounds) if steps else 0
+    log["attention"] = _attention(stats, touched if len(fins) else None)
+    if len(fins) and touched == 0:   # placed, but no layer took them: the overhangs are still bare
         report += "; none of it reached a layer, so nothing was added (see support_fins_log.jsonl)"
+    if missed:   # the ring has no fins under it: say so, never print it bare quietly
+        log["attention"] = True
+        report += (f"; {missed} counterbore step{'s' if missed != 1 else ''} reached no layer, so "
+                   "the ring prints with nothing under it (turn Bridge counterbores off; see support_fins_log.jsonl)")
     return report
 
 
@@ -548,7 +639,7 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
         so a setting added to the site shows up here too. An empty answer makes Orca fall
         back to its JSON editor, so a page that can't be built never locks the config."""
         try:
-            return config_page_html(host_schema(_engine_ctx()))
+            return config_page_html(host_schema(_engine_ctx(), HOST))
         except Exception:
             return ""
 

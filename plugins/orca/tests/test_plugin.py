@@ -130,13 +130,13 @@ def test_no_fins_still_reports_overhangs_left_bare(monkeypatch):
     # The torus case: nothing placed, but 2 overhangs too shallow -- never "no fins needed".
     part = trimesh.load(MODELS / "cube.stl")
     po = fake_orca.FakePrintObject(part, rot_x(45, (50, 50, 0)))
-    monkeypatch.setattr(SF, "compute_fins", lambda *a: (np.zeros((0, 3, 3)), {"unserved": 2}))
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (np.zeros((0, 3, 3)), {"unserved": 2}, []))
     assert "2 overhangs are too shallow" in SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6)
     SF._FIN_CACHE.clear()   # a stub's answer is not the next stub's
-    monkeypatch.setattr(SF, "compute_fins", lambda *a: (np.zeros((0, 3, 3)), {"smallHoleRegions": 1}))
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (np.zeros((0, 3, 3)), {"smallHoleRegions": 1}, []))
     assert "1 small-hole ceiling left unsupported for bridging" in SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6)
     SF._FIN_CACHE.clear()
-    monkeypatch.setattr(SF, "compute_fins", lambda *a: (np.zeros((0, 3, 3)), {}))
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (np.zeros((0, 3, 3)), {}, []))
     assert SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6) == "no fins needed"
 
 
@@ -144,7 +144,7 @@ def test_fins_that_reach_no_layer_are_not_reported_as_added(monkeypatch):
     part = trimesh.load(MODELS / "cube.stl")
     po = fake_orca.FakePrintObject(part, rot_x(45, (50, 50, 0)))
     far = np.array([[[0, 0, 900.0], [1, 0, 900.0], [0, 1, 901.0]]])   # above every layer
-    monkeypatch.setattr(SF, "compute_fins", lambda *a: (far, {"braces": 1, "tines": 2}))
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (far, {"braces": 1, "tines": 2}, []))
     assert "nothing was added" in SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6)
 
 
@@ -193,7 +193,7 @@ def test_other_steps_and_disabled_config_do_nothing():
 def test_errors_are_reported_not_raised(monkeypatch):
     part = trimesh.load(MODELS / "cube.stl")
     po = fake_orca.FakePrintObject(part, rot_x(45))
-    monkeypatch.setattr(SF, "compute_fins", lambda *a: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (_ for _ in ()).throw(RuntimeError("boom")))
     res = SF.SupportFinsSlicing().execute(fake_orca.Ctx(po))
     assert res.status is fake_orca.PluginResult.RecoverableError and "boom" in res.message
 
@@ -369,7 +369,7 @@ def test_results_show_as_one_notification_when_slicing_completes():
 
 def test_overhangs_left_bare_raise_a_warning(monkeypatch):
     po = fake_orca.FakePrintObject(trimesh.load(MODELS / "cube.stl"), rot_x(45), name="flat")
-    monkeypatch.setattr(SF, "compute_fins", lambda *a: (np.zeros((0, 3, 3)), {"unserved": 3}))
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (np.zeros((0, 3, 3)), {"unserved": 3}, []))
     cap = SF.SupportFinsSlicing()
     _slice(cap, po)
     [(level, text)] = _complete(cap)
@@ -417,7 +417,7 @@ def test_a_new_slice_drops_what_a_cancelled_one_left():
 
 
 def test_a_part_that_needs_no_fins_is_not_announced(monkeypatch):
-    monkeypatch.setattr(SF, "compute_fins", lambda *a: (np.zeros((0, 3, 3)), {}))
+    monkeypatch.setattr(SF, "compute_fins_steps", lambda *a: (np.zeros((0, 3, 3)), {}, []))
     cap = SF.SupportFinsSlicing()
     _slice(cap, fake_orca.FakePrintObject(trimesh.load(MODELS / "cube.stl"), rot_x(45)))
     assert _complete(cap) == []
@@ -490,7 +490,7 @@ def test_orca_shows_the_settings_page_instead_of_the_json_editor():
     assert "__SF_DATA__" not in page and "__SF_CONFIG_JS__" not in page
     data = json.loads(page.split("window.SF_DATA = ", 1)[1].split(";</script>", 1)[0])
     assert data["defaults"] == SF._DEFAULTS
-    assert [o["key"] for o in data["schema"]["options"]] == [o["key"] for o in SF.host_schema(SF._engine_ctx())["options"]]
+    assert [o["key"] for o in data["schema"]["options"]] == [o["key"] for o in SF.host_schema(SF._engine_ctx(), SF.HOST)["options"]]
     assert "var SF = (function" in page and "saveConfig" in page
 
 
@@ -502,7 +502,7 @@ def test_no_text_in_the_settings_data_can_close_its_script_tag(monkeypatch):
 
 
 def test_a_settings_page_that_cannot_be_built_falls_back_to_orcas_json_editor(monkeypatch):
-    monkeypatch.setattr(SF, "host_schema", lambda ctx: (_ for _ in ()).throw(RuntimeError("no engine")))
+    monkeypatch.setattr(SF, "host_schema", lambda *a: (_ for _ in ()).throw(RuntimeError("no engine")))
     assert SF.SupportFinsSlicing().get_config_ui() == ""
 
 
@@ -751,8 +751,8 @@ def test_layers_that_do_not_read_as_a_stack_leave_the_grid():
 
 def test_orcas_layers_reach_the_engine(monkeypatch):
     seen = []
-    real = SF.host_compute
-    monkeypatch.setattr(SF, "host_compute", lambda ctx, soup, options: (seen.append(options), real(ctx, soup, options))[1])
+    real = SF.host_compute_steps
+    monkeypatch.setattr(SF, "host_compute_steps", lambda ctx, soup, options: (seen.append(options), real(ctx, soup, options))[1])
     for po in (_po(), _po(first_layer_height=0.3), _po(layer_heights=VARIABLE)):
         log = {}
         SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6, log)
@@ -805,3 +805,71 @@ def test_a_first_layer_or_layer_profile_change_misses_the_cache():
     assert run(first_layer_height=0.25) == "miss"
     assert run(layer_heights=VARIABLE) == "miss"
     assert run() == "hit"
+
+
+# --- Bridge counterbores (#504) ----------------------------------------------------
+FIXTURES = HERE.parents[2] / "tests" / "fixtures"
+
+
+def _layer_area_mm2(po, z):
+    layer = min(po.layers(), key=lambda L: abs(L.slice_z - z))
+    assert abs(layer.slice_z - z) < 1e-6, (layer.slice_z, z)
+    return sum(s.expolygon.area() for r in layer.regions() for s in r.slices.surfaces) / fake_orca.SCALE ** 2
+
+
+def _counterbore(config=None, shift=(60.0, 40.0, 0.0)):
+    part = trimesh.load(FIXTURES / "counterbore_down.stl")
+    tr = np.eye(4)
+    tr[:3, 3] = shift
+    plain, po = fake_orca.FakePrintObject(part, tr), fake_orca.FakePrintObject(part, tr)
+    cap = SF.SupportFinsSlicing()
+    cap._config = json.dumps(config or {})
+    return plain, po, cap.execute(fake_orca.Ctx(po))
+
+
+def test_counterbore_steps_come_off_the_slices():
+    """On by default: the slot comes off the first layer over the ceiling (5.0-5.2) and
+    the rectangle the next; nothing else changes, and no fins go under the ring."""
+    plain, po, res = _counterbore()
+    assert res.status == fake_orca.PluginResult.Success, res
+    assert "1 counterbore bridged in steps" in res.message, res.message
+    assert "too shallow" not in res.message, res.message
+    slot = _layer_area_mm2(plain, 5.1) - _layer_area_mm2(po, 5.1)
+    rect = _layer_area_mm2(plain, 5.3) - _layer_area_mm2(po, 5.3)
+    # the slot: the 11 mm recess within the 5.5 mm hole's width (57.8 mm2), less the
+    # hole already open there (a 64-gon of radius 2.75: 23.7 mm2)
+    hole = 0.5 * 64 * 2.75 ** 2 * np.sin(2 * np.pi / 64)
+    assert slot == pytest.approx(57.825 - hole, abs=0.2), slot
+    # the rectangle round the hole (5.5 x 5.5): its corners outside the round hole
+    assert rect == pytest.approx(30.25 - hole, abs=0.2), rect
+    for z in (0.1, 4.9, 5.5, 8.1):
+        assert _layer_area_mm2(po, z) == pytest.approx(_layer_area_mm2(plain, z)), z
+
+
+def test_counterbore_steps_off_in_the_config_keep_the_part():
+    plain, po, res = _counterbore({"bridgeCounterbores": False})
+    assert "counterbore" not in res.message, res.message
+    assert "too shallow" in res.message, f"the ring is reported bare in Auto, as before: {res.message}"
+    assert _layer_area_mm2(po, 5.1) == pytest.approx(_layer_area_mm2(plain, 5.1))
+
+
+def test_counterbore_box_is_on_orcas_settings_page():
+    keys = [o["key"] for o in SF.host_schema(SF._engine_ctx(), SF.HOST)["options"]]
+    assert "bridgeCounterbores" in keys
+    assert "bridgeCounterbores" in SF.SupportFinsSlicing().get_config_ui()
+
+
+def test_counterbore_steps_on_a_thicker_first_layer():
+    """Orca's own layers: with a 0.3 mm first layer the ceiling (5.0) is sliced in the
+    layer 4.9-5.1, so the slot is the layer over it (5.1-5.3) and the rectangle the next."""
+    part = trimesh.load(FIXTURES / "counterbore_down.stl")
+    plain = fake_orca.FakePrintObject(part, np.eye(4), first_layer_height=0.3)
+    po = fake_orca.FakePrintObject(part, np.eye(4), first_layer_height=0.3)
+    cap = SF.SupportFinsSlicing()
+    cap._config = "{}"
+    res = cap.execute(fake_orca.Ctx(po))
+    assert "1 counterbore bridged in steps" in res.message, res.message
+    hole = 0.5 * 64 * 2.75 ** 2 * np.sin(2 * np.pi / 64)
+    assert _layer_area_mm2(plain, 5.2) - _layer_area_mm2(po, 5.2) == pytest.approx(57.825 - hole, abs=0.2)
+    assert _layer_area_mm2(plain, 5.4) - _layer_area_mm2(po, 5.4) == pytest.approx(30.25 - hole, abs=0.2)
+    assert _layer_area_mm2(po, 5.0) == pytest.approx(_layer_area_mm2(plain, 5.0))

@@ -107,6 +107,11 @@ class ExPolygon:
         geoms = g.geoms if hasattr(g, "geoms") else [g]
         return [ExPolygon._from(x) for x in geoms if isinstance(x, SPoly) and x.area > 0]
 
+    def diff_ex(self, other):
+        d = self._p.difference(other._p)
+        geoms = d.geoms if hasattr(d, "geoms") else [d]
+        return [ExPolygon._from(g) for g in geoms if isinstance(g, SPoly) and g.area > 0]
+
     def union_ex(self, other):
         u = self._p.union(other._p)
         geoms = u.geoms if hasattr(u, "geoms") else [u]

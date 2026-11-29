@@ -105,6 +105,28 @@ def host_compute_pieces(ctx, soup, options):
             np.array(out["overFaces"], dtype=np.int64), np.array(out["smallFaces"], dtype=np.int64))
 
 
+def host_compute_steps(ctx, soup, options):
+    """host_compute, plus the counterbore steps to take off the part (Bridge
+    counterbores: options["bridgeCounterbores"], for a host that does take them off).
+
+    Returns (fins, stats, steps): steps is a list, two per downward counterbore, of
+      {"z0", "z1"     the heights the piece spans, soup's frame (mm)
+       "outline"      (N,2) float64, its plan outline in soup's frame, counter-clockwise
+       "triangles"}   (K,3,3) float64, the same piece as a closed solid, soup's frame
+    A slicer host removes each outline from the part's slices between z0 and z1; a
+    mesh host subtracts each solid. stats["counterbores"] counts the counterbores.
+    """
+    import numpy as np
+    raw = ctx.call("SupportFinsEngine.computeFinsB64", _soup_b64(soup), json.dumps(options))
+    out = json.loads(raw)
+    off = np.array([out["offset"]["x"], out["offset"]["y"], out["offset"]["z"]], dtype=np.float64)
+    steps = [{"z0": c["z0"] - off[2], "z1": c["z1"] - off[2],
+              "outline": np.array(c["outline"], dtype=np.float64).reshape(-1, 2) - off[:2],
+              "triangles": np.array(c["triangles"], dtype=np.float64).reshape(-1, 3, 3) - off}
+             for c in out.get("counterbores", [])]
+    return _unseat(out), out["stats"], steps
+
+
 def host_tilt(ctx, soup, options, unserved, floating=0):
     """A tilt that leaves fewer overhangs too shallow for a fin (engine/tilt.js), or None.
 
