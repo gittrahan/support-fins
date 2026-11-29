@@ -37,7 +37,7 @@ export function setFinMode(v) { finMode = v; }
 // bare, so everything Auto offers -- the coverage slider, sway braces, per-fin
 // removal, walls added by hand -- applies to it too. Every Auto-only gate asks this.
 export const autoLike = (m = finMode) => m === 'auto' || m === 'full';
-// Wide-face coverage is Auto's row density. Draw has no rows, so it is hidden there;
+// Wide-face coverage is Auto's fin spacing (fins/traced.js). Draw lays no fins, so it is hidden there;
 // Full coverage holds every overhang it can reach whatever the slider says, so there
 // it shows but is disabled (finbuild.js sends the neutral default instead).
 const COVER_TIP_FULL = 'Full coverage supports every overhang a wall can reach, so this '
@@ -51,9 +51,10 @@ export function syncCoverageUI() {
   fld.classList.toggle('disabled', full);
   fld.title = t(full ? COVER_TIP_FULL : coverTip);
   el('long-walls-fld').hidden = !full;   // Full coverage's own (fins/rows.js)
-  // only the fill pass joins walls (#309): Full's, and Auto's under Curved walls
-  el('separate-walls-fld').hidden = !(full || (autoLike() && el('curved-walls').checked));
-  el('curved-walls-fld').hidden = !autoLike();   // Draw lays its own lines
+  // only the fill pass joins walls (#309): Full's
+  el('separate-walls-fld').hidden = !full;
+  // Full coverage's only: Auto's traced fins follow curves themselves, Draw lays its own lines
+  el('curved-walls-fld').hidden = !full;
   syncMore();   // coverage counts as changed only while the build reads it
 }
 // Suggest + Draw mix: when true, the pointer places hand-drawn walls ON TOP of the

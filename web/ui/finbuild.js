@@ -129,8 +129,8 @@ export function finOpts(isl = islands) {
            longWalls: el('long-walls').checked,   // Full coverage only (fins/rows.js)
            separateWalls: el('separate-walls').checked,   // Full coverage only (#309)
            tallRibs: el('tall-ribs').checked,     // face ribs on tall walls (fins/tall.js)
-           // Curved walls (prop/curved.js): Auto and Full only, like sway
-           curvedWalls: autoLike() && el('curved-walls').checked ? true : undefined,
+           // Curved walls (prop/curved.js): Full coverage only (Auto's traced fins follow curves)
+           curvedWalls: finMode === 'full' && el('curved-walls').checked ? true : undefined,
            tines: el('tines').checked,
            tineDensity: el('tine-density').valueAsNumber / 100,
            layerHeight: el('layer-height').valueAsNumber,

@@ -91,7 +91,7 @@ A few things that look right but aren't:
 |---|---|---|---|---|
 | Placement mode | `mode` | `auto`, `full` | `auto` | `--mode` |
 
-- **Placement mode** (`mode`): Auto: a tined wall under each overhang steep and flat enough to grip, a plain breakaway wall under the shallow ones. Full coverage: Auto, then walls under every overhang Auto left bare -- more walls and plastic, every reachable overhang held. Wide roofs and flat shelves usually need Full coverage.
+- **Placement mode** (`mode`): Auto: long fins down each overhang about 9 mm apart (Wide-face coverage sets the spacing), arcs along rings and spokes under domes, with wedges and short walls where those can't reach. Full coverage: a wall under each overhang region, then walls under every overhang still bare -- more walls and plastic, every reachable overhang held.
 
 ### Setup
 
@@ -161,7 +161,7 @@ A few things that look right but aren't:
 | Bridge counterbores | `bridgeCounterbores` | `true` / `false` | `true` | `--no-bridge-counterbores` |
 
 - **Cutouts** (`cutout`): Cut holes through tall breakaway walls to save filament. The top edge that holds the part, the foot, and the wall's ends stay solid, and every hole has a pointed roof so it prints without bridging. Short walls stay solid.
-- **Wide-face coverage** (`coverage`): How densely to line a WIDE overhang face with fins. The middle is the anti-sag default; drag LEFT for fewer fins (a small part can go down to one — the readout warns if a broad face then risks sagging), RIGHT for more support. Narrow parts are unaffected. A percent: the site and the CLI show 0-100, a JSON config holds that / 100. Only used when Placement mode is Auto.
+- **Wide-face coverage** (`coverage`): How far apart Auto lays its fins: about 9 mm in the middle, 12 mm all the way LEFT (fewer fins, less plastic), 6 mm all the way RIGHT (more support). The readout says what a sparse setting leaves bare. A percent: the site and the CLI show 0-100, a JSON config holds that / 100. Only used when Placement mode is Auto.
 - **Plate only** (`plateOnly`): Stand every support on the build plate, never on the part itself. An overhang with part under it is left unsupported, and the readout says how many.
 - **Separate walls** (`separateWalls`): Keep Full coverage fill walls from crossing other walls or sharing their bases: a resin print cures joined walls into one block that won't break away. Auto turns it on for Vertical (resin) tines and off for Horizontal (FDM), as the site does. Can leave more overhang unsupported; thin ties between tall walls stay, since they snap. Only used when Placement mode is Full coverage.
 - **Long walls** (`longWalls`): Full coverage lays rows of long walls along the part's length first, the way you'd draw them by hand, then fills what they miss. Holds more of the overhang and uses more plastic. Untick for short walls under each overhang patch. Only used when Placement mode is Full coverage.

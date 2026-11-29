@@ -589,13 +589,10 @@
     </div>
     <div class="group">
       <h5 data-i18n="Where supports go">Where supports go</h5>
-      <!-- Wide-face row density: an overhang face too wide for one corner brace gets a
-           ROW of fins (a wide tilted plate would otherwise sag between two braces).
-           This sets the row pitch: Sparse = fewer fins / less plastic, Dense = more.
-           A floor keeps at least one brace so a wide face is never left bare. Only
-           bites on a broad face; narrow parts keep their 2-corner bracing. Auto only. -->
+      <!-- Fin spacing (fins/traced.js): how far apart Auto's traced fins run, 12 mm
+           sparse .. 9 mm default .. 6 mm dense. Auto only. -->
       <label data-tip-pic="coverage" data-i18n-title class="fld" id="coverage-fld"
-             title="How densely to line a WIDE overhang face with fins. The middle is the anti-sag default; drag LEFT for fewer fins (a small part can go down to one — the readout warns if a broad face then risks sagging), RIGHT for more support. Narrow parts are unaffected.">
+             title="How far apart Auto lays its fins: about 9 mm in the middle, 12 mm all the way LEFT (fewer fins, less plastic), 6 mm all the way RIGHT (more support). The readout says what a sparse setting leaves bare.">
         <span><span data-i18n="Wide-face coverage">Wide-face coverage</span> <span class="mut"><span data-i18n="sparse">sparse</span> ⟶ <span data-i18n="dense">dense</span></span></span>
         <input type="range" id="coverage" min="0" max="100" step="5" value="50">
       </label>
@@ -621,8 +618,9 @@
       </label>
       <!-- Curved walls (#25, prop/curved.js): a bending downhill wall wins its region
            when it holds as much as the straight walls, whatever it weighs. Off by
-           default; Auto and Full only (hidden in Draw, ui/settings.js). -->
-      <label data-tip-pic="curved-walls" data-i18n-title class="check" id="curved-walls-fld" title="Let the walls under a curved overhang bend with it down to the plate wherever they can, even at more plastic. Extra walls cover what the curves miss. Auto and Full coverage only.">
+           default; Full coverage only (Auto's traced fins follow curves themselves:
+           ui/settings.js hides it in Auto and Draw). -->
+      <label data-tip-pic="curved-walls" data-i18n-title class="check" id="curved-walls-fld" title="Let Full coverage's walls under a curved overhang bend with it down to the plate wherever they can, even at more plastic. Extra walls cover what the curves miss. Auto's fins already follow curves.">
         <input type="checkbox" id="curved-walls"><span data-i18n="Curved walls">Curved walls</span> <span class="mut" data-i18n="follow the curve, more plastic">follow the curve, more plastic</span>
       </label>
       <!-- Bridge counterbores (#504, counterbore.js + ui/counterbores.js): a downward
