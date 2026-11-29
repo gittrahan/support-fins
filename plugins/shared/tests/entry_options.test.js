@@ -190,10 +190,7 @@ Deno.test('Tines off: plain walls are counted as walls (props), not lost', () =>
 
 Deno.test('sway braces come back as their own block: fins | braces | pad', () => {
   // lbracket at twice the size gets fins, sway braces AND a pad (review, 018): the
-  // braces must slot in between without disturbing either neighbour. At Y20, not the
-  // file's Y35: with Sway on, free edges past 30deg keep their old rows (a flush end
-  // wall would take the braces' column, PROP.edgeFlatDegSway), so at Y35 the fins
-  // differ by design; at 20deg both cutoffs agree.
+  // braces must slot in between the fins and the pad without disturbing the pad.
   const raw = readSTL(Deno.readFileSync(`${MODELS}lbracket.stl`)), m = rotY(20);
   const big = new Float64Array(raw.length);
   for (let i = 0; i < raw.length; i += 3) {
@@ -205,8 +202,10 @@ Deno.test('sway braces come back as their own block: fins | braces | pad', () =>
   assert(s.swayBraces >= 1 && s.swayTriangles > 0 && s.finTriangles > 0 && s.padTriangles > 0, JSON.stringify(s));
   assert(Number.isInteger(s.swayTriangles), `${s.swayTriangles} brace triangles`);
   const cut = (r, a, b) => r.triangles.subarray(a * 9, b * 9);
+  // Auto's traced fins stop short of a brace's foot (fins/traced.js keep-out), so Sway may
+  // only ever take fins away, never add any or count braces as fins
   const nOff = off.stats.finTriangles, nOn = s.finTriangles;
-  assert(nOn === nOff && same(cut(on, 0, nOn), cut(off, 0, nOff)), 'the fins changed, or braces are counted as fins');
+  assert(nOn <= nOff, `Sway added fin triangles (${nOff} -> ${nOn}), or braces are counted as fins`);
   const padOn = cut(on, nOn + s.swayTriangles, nOn + s.swayTriangles + s.padTriangles);
   assert(same(padOn, cut(off, nOff, nOff + off.stats.padTriangles)), 'the pad block moved: braces filed as pad');
   assert((nOn + s.swayTriangles + s.padTriangles) * 9 === on.triangles.length, 'counts don\'t cover the soup');

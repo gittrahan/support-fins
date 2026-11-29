@@ -8,7 +8,7 @@
  *
  * Built with Draw's wall builder (draw.js drawnWall), the one Full's fill pass uses,
  * so tines, cut checks, squat walls and the bed come for free. Reached from Auto with
- * `opts.traced === true` (fins.js); off, nothing here runs.
+ * Auto's layout (fins.js) unless `opts.traced === false`, which builds the region-by-region walls before it.
  *
  *  1. Surfaces. The red faces (the analysis at the user's angle, small holes out)
  *     sampled onto a 1 mm plan grid, grown into height-field sheets from the lowest
@@ -46,6 +46,7 @@ import { heldDrawnWall, restoreTines } from './heldtines.js';
 import { reachOf } from './coverage.js';
 import { bareByRegion, fillReach, heldRegions } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
+import { buildSwayBraces, SWAY } from '../sway.js';
 
 export const TRACED = {
   spacing: 9,        // mm between parallel fins at the default Coverage
@@ -76,7 +77,7 @@ export const TRACED = {
   fillMin: 10,
   minFinger: 15,
   bandHeld: 0.5,     // a band whose arcs hold this share keeps its gaps red (no fill stubs along it)
-  maxRing: 0.75,     // share of a closed ring its arcs go round (the least overhanging rest shows red)     // mm of strip (cells x cell): a shorter gap the fins missed stays to the fill
+  maxRing: 0.75,
   // mm over the bed: with no traced wall below this, the wedges reaching down here are built anyway (grip)
   gripZ: 5,
 };
@@ -218,7 +219,7 @@ function layout(topo, result, rot, opts, spacing) {
                      plateOnly: opts.plateOnly === true, topo, rot, offset: result.offset,
                      keepClear: result.excludedSupportVolumes };
   const triangles = [], props = [];
-  const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, ringsCapped: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
+  const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, ringsCapped: 0, bandsAsArea: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
   let tines = 0, TARGET = null;
   const ringLeft = [];
   // below this the first layers self-support (draw.js squatWall: a squat wall needs minHeightSquat under the gap)
@@ -233,6 +234,15 @@ function layout(topo, result, rot, opts, spacing) {
     for (const h of hits(x, y)) if (h.nz < OVER_NZ && Math.abs(h.z - zt) < bd) { bd = Math.abs(h.z - zt); best = h.z; }
     return best;
   };
+  // With Sway on, the brace feet (found before the fins, tracedBuild) are kept clear: a
+  // fin stops short of one rather than take the column a brace stands in
+  const keepOut = opts.swayKeepOut ?? [];
+  const segD = (p, a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    const t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
+    return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+  };
+  const inKeepOut = (q) => keepOut.some((k) => segD(q, k.foot[0], k.foot[1]) < k.need);
   const refuse = (why) => { stats.refused[why] = (stats.refused[why] ?? 0) + 1; };
   const piece = (kind, at, len, t0, t1, extra, depth = 0) => {
     const lenMm = (t1 - t0) * len;
@@ -288,7 +298,7 @@ function layout(topo, result, rot, opts, spacing) {
   const run = (kind, at, len, extra = {}, maxArc = Infinity) => {
     const N = Math.ceil(len * 2), z = [];
     for (let i = 0; i <= N; i++) { const q = at(i / N); z.push(surfAt(q[0], q[1])); }
-    const ok = z.map((v) => Number.isFinite(v) && v > LOW);
+    const ok = z.map((v, i) => Number.isFinite(v) && v > LOW && !inKeepOut(at(i / N)));
     const emit = (a, b) => {
       const k = Math.max(1, Math.ceil((b - a) / N * len / maxArc));
       for (let j = 0; j < k; j++) piece(kind, at, len, (a + (b - a) * j / k) / N, (a + (b - a) * (j + 1) / k) / N, extra);
@@ -325,9 +335,9 @@ function layout(topo, result, rot, opts, spacing) {
       let cx = 0, cy = 0; for (const m of list) { cx += m.i; cy += m.j; } cx /= list.length; cy /= list.length;
       let xx = 0, xy = 0, yy = 0; for (const m of list) { const dx = m.i - cx, dy = m.j - cy; xx += dx * dx; xy += dx * dy; yy += dy * dy; }
       const t = 0.5 * Math.atan2(2 * xy, xx - yy);
-      return { u: [Math.cos(t), Math.sin(t)], coherence: sm / a < TRACED.level ? 1 : g / sm };
+      return { u: [Math.cos(t), Math.sin(t)], coherence: sm / a < TRACED.level ? 1 : g / sm, slope: sm / a };
     }
-    return { u: [sx / g, sy / g], coherence: g / sm };
+    return { u: [sx / g, sy / g], coherence: g / sm, slope: sm / a };
   };
   const c = TRACED.cell, O = TRACED.overrun;
   const layArea = (S, list, shared) => {
@@ -422,6 +432,22 @@ function layout(topo, result, rot, opts, spacing) {
     }
   };
   // ---- 5. bands: the centreline (geodesic distance bins from one end), arcs along it, a loop broken
+  // a build state to return to: the walls laid since `mark()` are taken back (tines out
+  // of the capture too) and can be put back as they were
+  const mark = () => ({ p: props.length, t: triangles.length, tines, cap: globalThis.__TINECAP?.length, stats: JSON.stringify(stats) });
+  const takeBack = (m) => {
+    const kept = { props: props.slice(m.p), tris: triangles.slice(m.t), cap: globalThis.__TINECAP ? globalThis.__TINECAP.slice(m.cap) : null };
+    props.length = m.p; triangles.length = m.t; tines = m.tines;
+    if (globalThis.__TINECAP) globalThis.__TINECAP.length = m.cap;
+    Object.assign(stats, JSON.parse(m.stats));
+    return kept;
+  };
+  const putBack = (kept, after) => {
+    for (const q of kept.props) props.push(q);
+    for (const t of kept.tris) triangles.push(t);
+    if (globalThis.__TINECAP && kept.cap) globalThis.__TINECAP.push(...kept.cap);
+    tines = after.tines; Object.assign(stats, JSON.parse(after.stats));
+  };
   const layBand = (S, kind = 'arc', minLen = 0) => {
     const list = [...S.own.values()];
     const bfs = (seeds, skip) => {
@@ -445,7 +471,11 @@ function layout(topo, result, rot, opts, spacing) {
     const rest = list.filter((m) => !gap.has(gk(m.i, m.j)));
     if (!rest.length) return;
     const near = rest.reduce((p, m) => (Math.hypot(m.i - e0.i, m.j - e0.j) < Math.hypot(p.i - e0.i, p.j - e0.j) ? m : p));
-    const d1 = bfs([far(bfs([near], gap))], gap);
+    let d1 = bfs([far(bfs([near], gap))], gap);
+    // the gap only breaks a loop: an open band (its path's far end away from e0) is
+    // traced whole, from e0, or it comes up 2 mm short at that end
+    const tail = far(d1);
+    if (Math.hypot(tail.i - e0.i, tail.j - e0.j) * c > 6) d1 = bfs([e0]);
     const bins = new Map();
     for (const [k, v] of d1) {
       const b = Math.floor(v * c / 2), m = S.own.get(k), s = bins.get(b) ?? [0, 0, 0, 0];
@@ -455,6 +485,22 @@ function layout(topo, result, rot, opts, spacing) {
     let pts = sorted.map(([, s]) => [s[0] / s[2], s[1] / s[2]]), steep = sorted.map(([, s]) => s[3] / s[2]);
     if (pts.length < 3) return;
     const along = (P) => { const a = [0]; for (let i = 1; i < P.length; i++) a.push(a[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return a; };
+    // a band that runs straight (every point within 0.6 mm of its best-fit line, the end
+    // cells in a corner aside) is one straight line, not the cell centroids' zigzag: a
+    // wall on the part needs a straight top for its foot to seat and its line anchors to fit
+    {
+      let mx0 = 0, my0 = 0; for (const q of pts) { mx0 += q[0]; my0 += q[1]; } mx0 /= pts.length; my0 /= pts.length;
+      let xx = 0, xy = 0, yy = 0; for (const q of pts) { const dx = q[0] - mx0, dy = q[1] - my0; xx += dx * dx; xy += dx * dy; yy += dy * dy; }
+      const th = 0.5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(th), uy = Math.sin(th);
+      const tOf = (q) => (q[0] - mx0) * ux + (q[1] - my0) * uy, off = (q) => Math.abs(-(q[0] - mx0) * uy + (q[1] - my0) * ux);
+      const a = [mx0 + ux * tOf(pts[0]), my0 + uy * tOf(pts[0])], b = [mx0 + ux * tOf(pts.at(-1)), my0 + uy * tOf(pts.at(-1))];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L > 6 && pts.slice(1, -1).every((q) => off(q) <= 0.6)) {
+        const n = Math.max(2, Math.ceil(L / 2) + 1);
+        pts = Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / (n - 1), a[1] + (b[1] - a[1]) * k / (n - 1)]);
+        steep = Array.from({ length: n }, (_, k) => steep[Math.round(k / (n - 1) * (steep.length - 1))]);
+      }
+    }
     let cum = along(pts);
     // a CLOSED ring (its two ends meet) gets arcs round at most maxRing of it (Matthew
     // 2026-11-28: a full circle of fins is a bit much). The quarter left out is the one
@@ -518,15 +564,26 @@ function layout(topo, result, rot, opts, spacing) {
       // builder refused) red: the fill would only scatter stubs along a ring
       // (only when they hold most of it: an arch whose arcs the builder mostly refused
       // still wants the fill)
-      const n0 = props.length;
+      const n0 = props.length, cellsOf = [...S.own.values()];
+      const heldBy = (from) => {
+        const by = reachOf(props.slice(from).flatMap((q) => q.line), fillReach(Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault))));
+        return cellsOf.filter((m) => by(m.i * c, m.j * c, m.z)).length / cellsOf.length;
+      };
+      const m0 = mark();
       layBand(S);
-      if (props.length > n0) {
-        const by = reachOf(props.slice(n0).flatMap((q) => q.line), fillReach(Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault))));
-        const cellsOf = [...S.own.values()];
-        if (cellsOf.filter((m) => by(m.i * c, m.j * c, m.z)).length >= TRACED.bandHeld * cellsOf.length) {
-          for (const m of cellsOf) ringLeft.push([m.i * c, m.j * c, m.z - PROP.gap]);
+      let share = heldBy(n0);
+      // arcs that hold little of a band on one coherent slope (a tilted frame, the arcs
+      // round its corners refused): straight fins down it instead, if they hold more
+      if (share < TRACED.bandHeld) {
+        const h = heading(cellsOf);
+        if (h.coherence >= TRACED.coherent && (h.slope ?? 0) >= TRACED.level) {
+          const arcs = mark(); const kept = takeBack(m0);
+          layArea(S, cellsOf, null);
+          const share2 = heldBy(n0);
+          if (share2 > share) { share = share2; stats.bandsAsArea++; } else { takeBack(m0); putBack(kept, arcs); }
         }
       }
+      if (props.length > n0 && share >= TRACED.bandHeld) for (const m of cellsOf) ringLeft.push([m.i * c, m.j * c, m.z - PROP.gap]);
       continue;
     }
     const list = [...S.own.values()], h = heading(list);
@@ -573,7 +630,15 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   const withTines = opts.tines ?? true;
   const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
   if (base.seating?.kind === 'point' && !base.pad) return { ...base, mode: 'auto' };
-  const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines });
+  // Sway on: where the braces will stand, before any fin takes their columns (they are
+  // built last, in fins.js, against the walls placed here)
+  let swayKeepOut;
+  if (opts.sway?.on) {
+    const pre = buildSwayBraces(topo, result, rot, { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines,
+      layerHeight: opts.layerHeight, avoid: { walls: [] } });
+    swayKeepOut = pre.ribs.map((r) => ({ foot: r.foot, need: r.halfW + SWAY.wallHalf + SWAY.clearance + PROP.th + 1 }));
+  }
+  const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut });
   const fin = (q, id, extra) => ({
     seatingSkipped: q.seatingSkipped ?? 0, anchorsSkipped: q.anchorsSkipped ?? 0, height: q.height, length: q.span,
     tines: q.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
@@ -613,9 +678,10 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   // nothing holds the part's foot against tipping, so the wedges on the leaning faces
   // that reach down there are built even where the fins hold the red
   // (a wall without tines doesn't grip: a shallow underside takes none)
-  const gripLow = built.props.every((q) => !(q.tines > 0) || (q.line ?? []).every((v) => v[2] > TRACED.gripZ));
+  // (tines off: no wall has any, so a wall's low end is what counts)
+  const gripLow = built.props.every((q) => (withTines && !(q.tines > 0)) || (q.line ?? []).every((v) => v[2] > TRACED.gripZ));
   const patchLow = (p) => { let z = Infinity; for (const f of p.faces) for (let k = 2; k < 9; k += 3) z = Math.min(z, seatedTris[f * 9 + k]); return z; };
-  const gripWalls = built.props.filter((q) => !q.squat && q.tines > 0);
+  const gripWalls = built.props.filter((q) => !q.squat && (!withTines || q.tines > 0));
   for (const p of patches) {
     // a patch with red: wedged unless held. Without (a leaning face Auto grips against
     // tipping): Auto's rule, wedged unless a wall stands under it
