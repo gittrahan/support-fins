@@ -259,6 +259,11 @@ export function computeFins(positions, options = {}) {
     // builds at its default as the site does (ui/finbuild.js finOpts)
     coverage: opts.mode === 'full' ? OPTION.coverage.default : opts.coverage,
     plateOnly: opts.plateOnly, longWalls: opts.longWalls, separateWalls: separateWalls(opts),
+    // `traced: false`: Auto's region-by-region walls in place of its traced fins (the
+    // engine's opt-out; no dialog setting -- for a host or a test that needs the old path)
+    // A build that turns walls under a roof (the CLI's turning, project-turning.js) builds
+    // the region-by-region walls too: turning recognises those, not the traced fins yet
+    ...(opts.traced === false || opts.turning ? { traced: false } : {}),
     // `sway` is forwarded whole, so a host passes the same object the website's
     // options panel builds; buildFins ignores it unless `on` is set. Like the site
     // (ui/finbuild.js swayOpts), braces take the Support gap unless the
