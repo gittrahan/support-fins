@@ -37,6 +37,14 @@ The panel is in the 3D View sidebar (**N**), tab **Support Fins**.
 - Fins are children of the part. Delete one you don't want (it comes back on the next
   Generate). Moving the part, editing its mesh or changing a setting marks the fins
   **out of date** until Generate runs again.
+- **Bridge counterbores** (on by default; GitHub #504): a downward counterbore (a round
+  recess under a through hole, flat on the bed) gets no fins. A Boolean modifier,
+  *Support Fins counterbore steps*, last on the part's stack, takes two layers off over
+  the recess ceiling: a slot as wide as the hole, then a rectangle round it. They print
+  as bridges, flat, with nothing to clean up. The part's mesh stays as modelled (the
+  cutter is a hidden child; turn the modifier off to see the part without it), and
+  the exports, Blender's STL export too, carry the cut. The steps are cut for the
+  Layer height and First layer in the panel; Clear fins or unticking the box removes them.
 - **Export part + fins (.3mf)**: one assembly in mm, the fins where they sit. Or select
   the part and fins and use Blender's own STL export with **Selection Only** ticked:
   without it, the red / amber overhang sheets go into the file too.

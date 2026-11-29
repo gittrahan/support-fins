@@ -56,7 +56,8 @@ def test_units_on_the_way_to_the_engine():
               "layerHeight": 0.16, "padStyle": "sure", "sway_on": True, "sway_gripFrom": 12.0,
               "sway_tineSpacing": 8.0, "sway_reach": 20.0, "cutout": "lattice", "coverage": 100.0,
               "plateOnly": True, "tineDir": "vertical", "pinDepth": 0.5,
-              "mode": "full", "longWalls": False, "nozzle": "0.8", "separateWalls": "on"}
+              "mode": "full", "longWalls": False, "nozzle": "0.8", "separateWalls": "on",
+              "bridgeCounterbores": False}
     values = schema.dialog_values(SCHEMA, lambda n: set_to[n])
     assert values == pytest.approx({"gap": 0.3, "threshold": 50.0, "tines": False, "tineDensity": 0.35,
                                     "sideClearance": 0.5, "bottomGap": 0.1, "bottomAnchors": True,
@@ -64,7 +65,8 @@ def test_units_on_the_way_to_the_engine():
                                     "sway.gripFrom": 12.0, "sway.tineSpacing": 8.0, "sway.reach": 0.2,
                                     "cutout": "lattice", "coverage": 1.0, "plateOnly": True,
                                     "tineDir": "vertical", "pinDepth": 0.5,
-                                    "mode": "full", "longWalls": False, "nozzle": "0.8", "separateWalls": "on"})
+                                    "mode": "full", "longWalls": False, "nozzle": "0.8", "separateWalls": "on",
+                                    "bridgeCounterbores": False})
 
 
 def test_ranges_are_the_engines():

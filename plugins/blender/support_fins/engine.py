@@ -11,7 +11,8 @@ Scale 0.001 = 1 unit is 1 mm, the usual 3D-printing setup).
 Fins are objects parented to the part, one per wall / brace / pad (the engine's
 `pieces`), so any one can be selected, hidden or deleted. Each carries:
   sf_role  'fin' (Generate's), 'drawn' (Draw wall), 'overhangs' (the site's red and
-           amber faces, so an overhang nothing holds is shown, not hidden)
+           amber faces, so an overhang nothing holds is shown, not hidden), 'steps'
+           (Bridge counterbores: the hidden cutter of the part's STEPS_MOD Boolean)
   sf_a/sf_b  a drawn wall's ends, in the part's local coordinates, so Generate can
              rebuild it for the part's current pose (the site's rebuildDrawn)
 The part carries sf_report (the result line, after Generate) and sf_matrix /
@@ -35,6 +36,12 @@ FIN_COLOR = (0.15, 0.45, 0.95, 1.0)
 DRAWN_COLOR = (0.95, 0.55, 0.1, 1.0)
 OVER_COLOR = (0.9, 0.04, 0.02, 1.0)    # the site's red: overhangs the fins hold
 SMALL_COLOR = (0.95, 0.65, 0.1, 1.0)   # the site's amber: past the angle, too small to fin
+STEPS_COLOR = (0.6, 0.6, 0.6, 1.0)
+# Bridge counterbores (#504): the engine's steps, subtracted from the part by a Boolean
+# modifier last on its stack, so the part prints the stepped bridging trick and stays
+# as modelled underneath (turn the modifier off, or Clear fins, to see it).
+STEPS_MOD = "Support Fins counterbore steps"
+HOST = "blender"   # this extension's name in options.json's hosts lists
 KIND_NAMES = {"prop": "wall", "sway": "sway brace", "pad": "bed pad", "wedge": "wedge"}
 
 _ctx = None
@@ -72,9 +79,24 @@ def part_for(obj):
     return obj if is_part(obj) else None
 
 
-def part_soup(obj, context):
+def steps_modifier(obj):
+    mod = obj.modifiers.get(STEPS_MOD)
+    return mod if mod is not None and mod.type == "BOOLEAN" else None
+
+
+def part_soup(obj, context, modelled=False):
     """The part as the engine takes it: (M,3,3) float64 triangles, world, mm, with
-    modifiers applied. Mirrored transforms keep their winding outward."""
+    modifiers applied. Mirrored transforms keep their winding outward. `modelled`:
+    without the counterbore steps (STEPS_MOD), as the engine must see the part."""
+    mod = steps_modifier(obj) if modelled else None
+    if mod is not None and mod.show_viewport:
+        mod.show_viewport = False
+        context.view_layer.update()
+        try:
+            return part_soup(obj, context)
+        finally:
+            mod.show_viewport = True
+            context.view_layer.update()
     ev = obj.evaluated_get(context.evaluated_depsgraph_get())
     me = ev.to_mesh()
     try:
@@ -113,7 +135,7 @@ def dialog_values(scene):
 
 def engine_options(scene):
     """The panel's values, checked by the engine (supportfins_host.host_options)."""
-    return host.host_options(ctx(), dialog_values(scene))
+    return host.host_options(ctx(), dialog_values(scene), HOST)
 
 
 def settings_key(scene):
@@ -217,14 +239,17 @@ def generate(part, context):
     rebuild its drawn walls the same way, refresh the red overhang faces. Returns
     the report line."""
     scene = context.scene
-    soup = part_soup(part, context)
+    soup = part_soup(part, context, modelled=True)
     options = engine_options(scene)
     # Every engine call first: if one fails, the scene is still as it was.
-    fins, stats, pieces, over, small = host.host_compute_pieces(ctx(), soup, options)
+    fins, stats, pieces, over, small, steps = host.host_compute_pieces(ctx(), soup, options, with_steps=True)
     drawn = [(wall, drawn_wall_tris(wall, part, soup, options, scene)) for wall in children(part, {"drawn"})]
 
     for o in children(part, {"fin", "overhangs"}):
         remove(o)
+    clear_steps(part)
+    if steps:
+        add_steps(part, np.concatenate([c["triangles"] for c in steps]), scene)
     for p in pieces:
         tris = np.concatenate([fins[a:b] for a, b in p["ranges"]])
         if len(tris):
@@ -250,8 +275,35 @@ def generate(part, context):
     if problems:
         report += "; drawn walls not built: " + "; ".join(problems)
     part["sf_report"] = report
+    context.view_layer.update()      # the fingerprint is of the part as it prints
     stamp(part, context)
     return report
+
+
+def add_steps(part, tris_mm, scene):
+    """The steps as the hidden cutter of a Boolean on the part, last on its stack."""
+    cutter = mesh_object(f"{part.name} counterbore steps", tris_mm, part, scene, "steps", STEPS_COLOR)
+    cutter.display_type = "WIRE"
+    cutter.hide_render = True
+    cutter.hide_select = True
+    set_hidden(cutter, True)
+    mod = part.modifiers.new(STEPS_MOD, "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.solver = "EXACT"
+    # the two steps of a counterbore overlap (the rectangle starts under the slot's
+    # top) and are one mesh: Exact ignores a self-intersecting cutter without this
+    mod.use_self = True
+    mod.object = cutter
+    return cutter
+
+
+def clear_steps(part):
+    """Take the counterbore steps off: the part is as modelled again."""
+    mod = steps_modifier(part)
+    if mod is not None:
+        part.modifiers.remove(mod)
+    for o in children(part, {"steps"}):
+        remove(o)
 
 
 # ---- Draw mode -------------------------------------------------------------
@@ -261,7 +313,7 @@ def draw_wall(part, a_world, b_world, context):
     part). Returns (the wall object, None), or (None, the engine's reason)."""
     scene = context.scene
     k = mm_per_unit(scene)
-    soup = part_soup(part, context)
+    soup = part_soup(part, context, modelled=True)
     tris, info = host.host_draw_wall(ctx(), soup, [v * k for v in a_world], [v * k for v in b_world],
                                      engine_options(scene))
     if tris is None:
