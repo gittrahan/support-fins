@@ -282,6 +282,27 @@ try:
     cdoc.recompute()
     check("counterbore: ticked again, cut again", abs(blk.Shape.Volume - cut.Shape.Volume - taken) < 1e-6,
           blk.Shape.Volume - cut.Shape.Volume)
+    # deleted fins: Add again takes over their steps and Cut, no second stepped copy
+    cdoc.removeObject(bf.Name)
+    cdoc.recompute()
+    bf2 = sf.make(blk, cdoc)
+    cdoc.recompute()
+    sf.sync_steps(bf2)
+    cuts = [o for o in cdoc.Objects if o.isDerivedFrom("Part::Cut")]
+    check("counterbore: Add after deleting the fins reuses the Cut",
+          len(cuts) == 1 and sf.steps_of(bf2) == tool and abs(blk.Shape.Volume - cut.Shape.Volume - taken) < 1e-6,
+          (len(cuts), blk.Shape.Volume - cut.Shape.Volume))
+    # in a placed, turned App::Part: the steps land on the part, not where the group was
+    grp = cdoc.addObject("App::Part", "Grp")
+    grp.Placement = App.Placement(App.Vector(100, 50, 0), App.Rotation(App.Vector(0, 0, 1), 30))
+    gblk = cdoc.addObject("Part::Feature", "GBlock")
+    gblk.Shape = solid
+    grp.addObject(gblk)
+    gf = sf.make(gblk, cdoc)
+    cdoc.recompute()
+    gcut = sf.sync_steps(gf)
+    gtaken = gblk.Shape.Volume - gcut.Shape.Volume
+    check("counterbore: in a placed group the Cut takes the same steps", abs(gtaken - taken) < 0.01 * taken, (gtaken, taken))   # tessellated turned: a hair apart
     import Mesh
     import MeshPart
     mesh_part = cdoc.addObject("Mesh::Feature", "BlockMesh")

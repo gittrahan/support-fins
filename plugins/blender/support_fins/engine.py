@@ -274,10 +274,19 @@ def generate(part, context):
     report = host.host_report(stats)
     if problems:
         report += "; drawn walls not built: " + "; ".join(problems)
-    part["sf_report"] = report
     context.view_layer.update()      # the fingerprint is of the part as it prints
+    if steps and volume_mm3(soup) - volume_mm3(part_soup(part, context)) < 1e-3:
+        # an Exact Boolean that fails (a mesh that isn't closed, say) leaves the part whole
+        report += ("; the counterbore steps didn't cut (Blender's Boolean gave the part back whole), "
+                   "so the ring prints with nothing under it: untick Bridge counterbores, or close the mesh")
+    part["sf_report"] = report
     stamp(part, context)
     return report
+
+
+def volume_mm3(soup):
+    """A closed soup's volume (mm^3, signed by winding)."""
+    return float(np.einsum("ij,ij->i", soup[:, 0], np.cross(soup[:, 1], soup[:, 2])).sum() / 6)
 
 
 def add_steps(part, tris_mm, scene):
