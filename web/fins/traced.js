@@ -102,10 +102,13 @@ export function tracedWalls(topo, result, rot, opts = {}) {
   const th0 = PROP.th, tip0 = PROP.tip;
   PROP.th = th0 * TRACED.thFrac;
   PROP.tip = Math.min(tip0, PROP.th);
-  try { return layout(topo, result, rot, opts, spacing); } finally { PROP.th = th0; PROP.tip = tip0; }
+  // the outer fins' inset from a surface's edge grows with the nozzle: a wide nozzle's tip
+  // and tines must still land under the part, not hang past its side
+  const edge = Math.max(TRACED.edgeInset, Math.max(tip0, PROP.tineW) / 2 + 0.25);
+  try { return layout(topo, result, rot, opts, spacing, edge); } finally { PROP.th = th0; PROP.tip = tip0; }
 }
 
-function layout(topo, result, rot, opts, spacing) {
+function layout(topo, result, rot, opts, spacing, edgeInset) {
   const tris = seatedPartTris(topo, rot, result.offset);
   const nF = topo.nFaces;
   const V = (f, k) => [tris[f * 9 + k * 3], tris[f * 9 + k * 3 + 1], tris[f * 9 + k * 3 + 2]];
@@ -199,6 +202,22 @@ function layout(topo, result, rot, opts, spacing) {
   }
   // ---- 2. kind, by the widest inscribed distance (cells to the sheet's edge)
   const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // does a sheet enclose a hole (empty cells its bounding box's edge can't reach)?
+  const holed = (S) => {
+    const L = [...S.own.values()], i0 = mn(L.map((m) => m.i)) - 1, i1 = mx(L.map((m) => m.i)) + 1;
+    const j0 = mn(L.map((m) => m.j)) - 1, j1 = mx(L.map((m) => m.j)) + 1;
+    const seen = new Set([gk(i0, j0)]), q = [[i0, j0]];
+    for (let qi = 0; qi < q.length; qi++) {
+      const [i, j] = q[qi];
+      for (const [di, dj] of N4) {
+        const a = i + di, b = j + dj, k = gk(a, b);
+        if (a < i0 || a > i1 || b < j0 || b > j1 || seen.has(k) || S.own.has(k)) continue;
+        seen.add(k); q.push([a, b]);
+      }
+    }
+    // (more than a few stray cells: the hole is a real one)
+    return (i1 - i0 + 1) * (j1 - j0 + 1) - S.own.size - seen.size > 4 * TRACED.bandHalf;
+  };
   const shape = (S) => {
     S.area = [...S.own.values()].reduce((p, m) => p + m.a, 0);
     const dist = new Map(), q = [];
@@ -209,7 +228,10 @@ function layout(topo, result, rot, opts, spacing) {
     }
     S.halfWidth = mx([...dist.values()]);
     S.kind = S.area < TRACED.tinyArea ? 'tiny'
-      : S.halfWidth <= TRACED.bandHalf && S.own.size > 12 * S.halfWidth ? 'band' : 'area';
+      : S.halfWidth <= TRACED.bandHalf && S.own.size > 12 * S.halfWidth ? 'band'
+      // a ring round a hole (a fillet round a part's foot) up to twice a band's width is a
+      // band too: parallel fins across it leave the ends and the fill stubs them
+      : S.halfWidth <= 2 * TRACED.bandHalf && S.own.size > 12 * S.halfWidth && holed(S) ? ((S.ring = true), 'band') : 'area';
     return S;
   };
   for (const S of sheets) {
@@ -245,7 +267,12 @@ function layout(topo, result, rot, opts, spacing) {
     return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
   };
   const inKeepOut = (q) => keepOut.some((k) => segD(q, k.foot[0], k.foot[1]) < k.need);
-  const refuse = (why) => { stats.refused[why] = (stats.refused[why] ?? 0) + 1; };
+  const refuse = (why) => {
+    stats.refused[why] = (stats.refused[why] ?? 0) + 1;
+    // (Plate only: a wall dropped because part sits under it, counted as Auto counts it)
+    if (/Plate only/.test(why)) onPart++;
+  };
+  let onPart = 0;
   const piece = (kind, at, len, t0, t1, extra, depth = 0) => {
     const lenMm = (t1 - t0) * len;
     if (lenMm < (extra.minLen ?? TRACED.minPiece)) { if (lenMm > 1) refuse('short'); return; }
@@ -388,7 +415,7 @@ function layout(topo, result, rot, opts, spacing) {
     // stands on the chamfer or the plate), the rest spread evenly, no wider than spacing
     let step = spacing;
     if (!shared) {
-      const e = Math.min(spacing / 2, TRACED.edgeInset), w = c1 - c0 - 2 * e;
+      const e = Math.min(spacing / 2, edgeInset), w = c1 - c0 - 2 * e;
       // (a surface no wider than the spacing: one fin in its middle holds it -- a bore's
       // ceiling gets one wall down its axis, not two against its sides)
       // (centred on where the red really is, not on the cell centres, up to half a cell off:
@@ -605,6 +632,12 @@ function layout(topo, result, rot, opts, spacing) {
   for (const S of sheets) {
     stats.sheets[S.kind]++;
     if (S.kind === 'tiny') continue;
+    // (a wide ring that fans out from one centre, a dome's ceiling round its top, is the
+    // surface spokes are for)
+    if (S.ring) {
+      const rad = radial([...S.own.values()]);
+      if (rad && rad.score > TRACED.radial) { stats.sheets.band--; stats.sheets.area++; laySpokes(S, [...S.own.values()], rad); continue; }
+    }
     if (S.kind === 'band') {
       // a band its arcs went along keeps its gaps (a capped ring's quarter, a stretch the
       // builder refused) red: the fill would only scatter stubs along a ring
@@ -662,7 +695,7 @@ function layout(topo, result, rot, opts, spacing) {
       if (layBand(F, 'finger', TRACED.minFinger)) stats.sheets.finger++;
     }
   }
-  return { triangles, props, tines, stats, ringLeft };
+  return { triangles, props, tines, stats, ringLeft, onPart };
 }
 
 /** Auto with `opts.traced` (fins.js): `base` the seating and bed pad as Draw builds them, the traced walls, the fill pass under the regions they
@@ -758,7 +791,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   const fillRegions = new Set(left.flatMap((r, ri) => (r.bare >= TRACED.fillShare * r.total && r.bare >= TRACED.fillMin ? [ri] : [])));
   let fillWalls = 0;
   if (fillRegions.size) {
-    const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true }, built);
+    const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true, keepOut: swayKeepOut }, built);
     fillWalls = f.fill.walls;
     built = { ...f, fill: undefined };
   }
@@ -770,5 +803,6 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
     propCount: withTines ? 0 : fins.filter((f) => f.kind !== 'wedge').length,
     unserved: bare.length - heldRegions(topo, result, rot, { coverage }, { fins: [] }, fins, bare).length,
     traced: { ...t.stats, fillWalls, wedges: fins.filter((f) => f.kind === 'wedge').length },
+    skipped: { ...(built.skipped ?? {}), ...(t.onPart ? { onPart: (built.skipped?.onPart ?? 0) + t.onPart } : {}) },
   };
 }

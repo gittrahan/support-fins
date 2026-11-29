@@ -8,6 +8,7 @@
 //   - the 3MF writes the crest as a third object, in register, and reads it back.
 
 import { WEB, assert, block, blockTopo, loadModel, analyze, fins, prop, rotX, rotY, isClosed } from './_util.js';
+import { TRACED } from '../web/fins/traced.js';
 
 const { writeThreeMF, readThreeMF } = await import(`${WEB}threemf.js`);
 const { unzip } = await import(`${WEB}zip.js`);
@@ -118,7 +119,9 @@ Deno.test('interface crest: flat contacts -- a flat ceiling gets a full-width cr
   const top = iface.filter((v) => zTop - v[2] < 1e-6 && Math.hypot(v[0] - top0[0], v[1] - top0[1]) < 3);
   const span = (k) => Math.max(...top.map((v) => v[k])) - Math.min(...top.map((v) => v[k]));
   const width = Math.min(span(0), span(1));
-  assert(Math.abs(width - PROP.th) < 1e-6, `crest top ${width.toFixed(3)} mm wide, want the wall's ${PROP.th}`);
+  // (Auto's traced fins are thinner than the region-by-region walls, fins/traced.js thFrac)
+  const th = PROP.th * TRACED.thFrac;
+  assert(Math.abs(width - th) < 1e-6, `crest top ${width.toFixed(3)} mm wide, want the wall's ${th}`);
 });
 
 // ...one layer of the print tall (PROP.ifaceLayers, the Layer height field): one

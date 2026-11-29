@@ -94,6 +94,18 @@ export const FILL = {
 // `opts.stocky` (Auto's traced fallback, fins/traced.js): a wall under minSpan stays no
 // taller than maxShortAspect x its length, Auto's last-resort rule -- not a toothpick.
 // Full builds without it, as it always has.
+// `opts.keepOut` (Auto's traced fallback with Sway on): the brace feet found before any
+// wall, [{ foot: [a, b], need }] -- a fill wall within `need` of one is refused, as the
+// traced fins stop short of them
+function inKeepOut(r, keepOut) {
+  const segD = (p, a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    const t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
+    return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+  };
+  return (r.top ?? []).some((p) => keepOut.some((k) => segD(p, k.foot[0], k.foot[1]) < k.need));
+}
+
 function toothpick(r) {
   const top = r.top ?? [];
   if (top.length < 2) return false;
@@ -865,6 +877,7 @@ function fillOnce(topo, result, rot, opts, built) {
           if (r.ok && touchesSmallHole(result, r.top)) continue;
           const why = !r.ok ? r.reason.split(' — ')[0].split(' -- ')[0]
             : opts.stocky && toothpick(r) ? 'toothpick'
+            : opts.keepOut && inKeepOut(r, opts.keepOut) ? 'a sway brace stands there'
             : others.hits(r.tris, PROP.sideClear, local && shared, joined ? isFill : null) ? 'touches a support' : null;
           if (why) {
             stats.refused[why] = (stats.refused[why] ?? 0) + 1;
