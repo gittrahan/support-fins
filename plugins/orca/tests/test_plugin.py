@@ -46,6 +46,15 @@ def _fresh_fin_cache():
     SF._FIN_CACHE.clear()
 
 
+@pytest.fixture
+def region_walls(monkeypatch):
+    """Auto's region-by-region walls (traced: false), for the tests of what the plugin
+    does with a part Auto leaves bare or partly held: Auto's traced fins leave no stress
+    part bare lying flat, so the tilt hint would never run."""
+    real = SF.engine_options
+    monkeypatch.setattr(SF, "engine_options", lambda *a, **k: {**real(*a, **k), "traced": False})
+
+
 def rot_x(deg, shift=(0, 0, 0), scale=1.0):
     m = trimesh.transformations.rotation_matrix(np.radians(deg), [1, 0, 0])
     m[:3, :3] *= scale
@@ -286,7 +295,7 @@ def test_older_config_names_still_work():
     assert SF.engine_options(ctx, {"bed_pad": True, "padStyle": "sure"}, 0.2)["padStyle"] == "sure"
 
 
-def test_full_coverage_from_the_config_adds_walls():
+def test_full_coverage_from_the_config_adds_walls(region_walls):
     # the staircase at X40: Auto leaves its treads' edges red (the lbracket's are held
     # by Auto's flush end walls since #269, so Full had nothing left to add there)
     auto, _ = _fin_area({}, model="staircase")
@@ -507,7 +516,7 @@ def test_a_settings_page_that_cannot_be_built_falls_back_to_orcas_json_editor(mo
 
 
 # ------------------------------------------------------------------ tilt hint (#477)
-def test_bare_overhangs_come_with_a_tilt_to_try():
+def test_bare_overhangs_come_with_a_tilt_to_try(region_walls):
     po = fake_orca.FakePrintObject(trimesh.load(MODELS / "torus.stl"), np.eye(4), name="torus")
     log = {}
     msg = SF.inject_fins(po, dict(SF._DEFAULTS), 0.2, 1e-6, log)
@@ -525,7 +534,7 @@ def test_no_tilt_is_tried_when_nothing_is_bare(monkeypatch):
     assert calls == []
 
 
-def test_a_tilt_that_fails_never_costs_the_fins(monkeypatch):
+def test_a_tilt_that_fails_never_costs_the_fins(monkeypatch, region_walls):
     monkeypatch.setattr(SF, "host_tilt", lambda *a: (_ for _ in ()).throw(RuntimeError("boom")))
     po = fake_orca.FakePrintObject(trimesh.load(MODELS / "torus.stl"), np.eye(4))
     log = {}
@@ -635,7 +644,7 @@ def test_the_elephant_foot_is_applied_after_the_cache(monkeypatch):
     assert po2.layers()[0].islands().area < po1.layers()[0].islands().area   # shrunk after the cache
 
 
-def test_a_failed_tilt_hint_is_not_cached(monkeypatch):
+def test_a_failed_tilt_hint_is_not_cached(monkeypatch, region_walls):
     monkeypatch.setattr(SF, "host_tilt", lambda *a: (_ for _ in ()).throw(RuntimeError("boom")))
     assert _run("torus", np.eye(4))[2]["fin_cache"] == "miss (not kept)"
     monkeypatch.undo()
@@ -667,7 +676,7 @@ def test_the_cache_is_safe_across_threads():
     assert len(c) <= 4
 
 
-def test_a_cached_tilt_hint_comes_back_with_the_report():
+def test_a_cached_tilt_hint_comes_back_with_the_report(region_walls):
     po1, msg1, log1 = _run("torus", np.eye(4))
     po2, msg2, log2 = _run("torus", np.eye(4))
     assert log2["fin_cache"] == "hit" and msg1 == msg2 and "Lay on face" in msg2
