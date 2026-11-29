@@ -67,6 +67,15 @@ Deno.test('traced: tall fins are tied by cross fins and get no face ribs', () =>
   } finally { fins.applyTunables({ tallRibsHeight: tallH }); }
 });
 
+Deno.test('traced: Brace tall walls unticked lays plain fins -- no cross fins', () => {
+  const tallH = prop.BRACE.tallH;
+  try {
+    const b = build(cube(), { tunables: { tallRibsHeight: 10 }, tallRibs: false });
+    assert(traced(b, 'cross').length === 0, `${traced(b, 'cross').length} cross fins with the box unticked`);
+    assert(traced(b, 'fin').length >= 3, 'the fins went too');
+  } finally { fins.applyTunables({ tallRibsHeight: tallH }); }
+});
+
 Deno.test('traced: Auto lays traced fins by default; traced: false builds the region-by-region walls', () => {
   const a = build(cube()), b = build(cube(), { traced: false });
   assert(a.fins.some((f) => f.traced), 'Auto laid no traced fin');

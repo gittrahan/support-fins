@@ -596,7 +596,7 @@ export default {
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "Reforçar paredes acima de",
   "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "Paredes mais altas que isso ganham nervuras nas duas faces. 5 cm ou mais; padrão 10 cm.",
-  "Walls taller than the selected height get triangular ribs at the plate, off both faces, so they don't sway as they print. Untick for plain walls.": "Paredes mais altas que a altura escolhida ganham nervuras triangulares na mesa, dos dois lados, para não balançarem durante a impressão. Desmarque para paredes simples.",
+  "Walls taller than the selected height are braced so they don't sway as they print: Auto ties its fins together with cross fins and ribs its arcs, and other walls get triangular ribs at the plate off both faces. Untick for plain walls.": "Paredes mais altas que a altura escolhida são reforçadas para não balançarem durante a impressão: o Auto liga as aletas com aletas transversais e coloca nervuras nos arcos, e as outras paredes recebem nervuras triangulares na mesa, dos dois lados. Desmarque para paredes simples.",
   "Stand tapered buttress ribs against the upright sides of a tall part, tied on with tines all the way up, so it doesn't drift or wobble as it grows. Hover an upright side to preview one, and click to add it.": "Coloca nervuras de contraforte afuniladas contra os lados verticais de uma peça alta, presas com dentes até o topo, para ela não sair do lugar nem balançar enquanto cresce. Passe o mouse sobre um lado vertical para ver uma prévia e clique para adicioná-la.",
   "Cross-rib height": "Altura das nervuras cruzadas",
   "% of height": "% da altura",

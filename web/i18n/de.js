@@ -626,7 +626,7 @@ export default {
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "Wände versteifen ab",
   "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "Wände über dieser Höhe bekommen Rippen an beiden Seiten. Mindestens 5 cm, Standard 10 cm.",
-  "Walls taller than the selected height get triangular ribs at the plate, off both faces, so they don't sway as they print. Untick for plain walls.": "Wände über der eingestellten Höhe bekommen am Druckbett dreieckige Rippen an beiden Seiten, damit sie beim Drucken nicht schwanken. Deaktivieren für einfache Wände.",
+  "Walls taller than the selected height are braced so they don't sway as they print: Auto ties its fins together with cross fins and ribs its arcs, and other walls get triangular ribs at the plate off both faces. Untick for plain walls.": "Wände, die höher sind als die gewählte Höhe, werden versteift, damit sie beim Drucken nicht schwanken: Auto verbindet seine Finnen mit Querfinnen und versieht seine Bögen mit Rippen, andere Wände bekommen dreieckige Rippen an der Platte auf beiden Seiten. Abwählen für schlichte Wände.",
   "Stand tapered buttress ribs against the upright sides of a tall part, tied on with tines all the way up, so it doesn't drift or wobble as it grows. Hover an upright side to preview one, and click to add it.": "Setzt konische Stützrippen an aufrechte Seiten hoher Bauteile, um Wackeln und Drift beim Drucken zu verhindern. Mit der Maus über eine aufrechte Seite fahren, um die Rippe vorab zu sehen, und klicken, um sie zu setzen.",
   "Cross-rib height": "Kreuzrippen-Höhe",
   "% of height": "% der Höhe",

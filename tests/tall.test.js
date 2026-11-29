@@ -19,7 +19,9 @@ function shelf(h) {
   const rot = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   return { topo, rot, res: analyze(topo, 45, rot) };
 }
-const build = (s, o = {}) => fins.buildFins(s.topo, s.res, s.rot, { mode: 'auto', bedPad: true, ...o });
+// (face ribs are the region-by-region walls'; Auto's traced fins are tied by cross fins,
+// tests/traced.test.js)
+const build = (s, o = {}) => fins.buildFins(s.topo, s.res, s.rot, { mode: 'auto', traced: false, bedPad: true, ...o });
 const bbox = (vs) => {
   const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (const v of vs) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], v[k]); b[k + 3] = Math.max(b[k + 3], v[k]); }
