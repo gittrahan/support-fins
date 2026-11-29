@@ -268,17 +268,20 @@ class CounterboreSteps:
     def execute(self, obj):
         import Part
         data = json.loads(obj.Fins.StepsData or "[]") if obj.Fins is not None else []
+        # the steps are in document coordinates; this object may sit in a placed group.
+        # Its points go into the group's frame before the prisms are built: a shape's
+        # placement is dropped on assignment in a recompute, and transformGeometry
+        # loses faces of the fused solid
+        inv = parent_placement(obj).inverse()
         solids = []
         for c in data:
-            pts = [App.Vector(x, y, c["z0"]) for x, y in c["outline"]]
+            pts = [inv.multVec(App.Vector(x, y, c["z0"])) for x, y in c["outline"]]
             face = Part.Face(Part.makePolygon(pts + pts[:1]))
-            solids.append(face.extrude(App.Vector(0, 0, c["z1"] - c["z0"])))
+            solids.append(face.extrude(inv.Rotation.multVec(App.Vector(0, 0, c["z1"] - c["z0"]))))
         # fused: a compound of overlapping solids (a counterbore's two steps overlap)
         # makes Part Cut take the overlap twice
         shape = solids[0].multiFuse(solids[1:]).removeSplitter() if len(solids) > 1 else (
             solids[0] if solids else Part.Compound([]))
-        # the steps are in document coordinates; this object may sit in a placed group
-        shape.transformShape(parent_placement(obj).inverse().toMatrix())
         obj.Shape = shape
 
     def dumps(self):
@@ -294,6 +297,15 @@ def sync_steps(fins):
     if fins.Source is None or not json.loads(fins.StepsData or "[]") or steps_of(fins) is not None:
         return None
     doc, src = fins.Document, fins.Source
+    # the part's earlier fins were deleted: their steps and Cut are still there, so these
+    # fins take them over rather than making a second stepped copy of the part
+    for o in doc.Objects:
+        if (getattr(getattr(o, "Proxy", None), "Type", None) == "CounterboreSteps" and o.Fins is None
+                and any(c.isDerivedFrom("Part::Cut") and c.Base == src and c.Tool == o for c in o.InList)):
+            o.Fins = fins
+            doc.recompute()
+            fins.Report = fins.Report.replace(STEPS_HINT, "")
+            return None
     tool = doc.addObject("Part::FeaturePython", "CounterboreSteps")
     CounterboreSteps(tool)
     tool.Fins = fins
@@ -367,8 +379,14 @@ def update(objs):
     try:
         for doc in docs:
             doc.recompute()
-        for obj in objs:
-            sync_steps(obj)
+        for doc in docs:
+            doc.openTransaction("Update Support Fins")   # a Cut added here undoes
+            try:
+                for obj in objs:
+                    if obj.Document == doc:
+                        sync_steps(obj)
+            finally:
+                doc.commitTransaction()
     finally:
         # if the part failed to recompute, execute never ran: don't leave the next,
         # unrelated recompute forced past Auto update
