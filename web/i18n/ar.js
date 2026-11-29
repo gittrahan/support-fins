@@ -546,7 +546,7 @@ export default {
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "تدعيم الجدران الأعلى من",
   "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "تحصل الجدران الأعلى من هذا الارتفاع على أضلاع على الوجهين. 5 سم أو أكثر؛ الافتراضي 10 سم.",
-  "Walls taller than the selected height get triangular ribs at the plate, off both faces, so they don't sway as they print. Untick for plain walls.": "تحصل الجدران الأعلى من الارتفاع المحدد على أضلاع مثلثة عند السرير، على الوجهين، كي لا تتمايل أثناء الطباعة. ألغِ التحديد لجدران عادية.",
+  "Walls taller than the selected height are braced so they don't sway as they print: Auto ties its fins together with cross fins and ribs its arcs, and other walls get triangular ribs at the plate off both faces. Untick for plain walls.": "تُدعَّم الجدران الأعلى من الارتفاع المحدد كي لا تتمايل أثناء الطباعة: يربط الوضع التلقائي زعانفه بزعانف عرضية ويضيف أضلاعًا لأقواسه، وتحصل الجدران الأخرى على أضلاع مثلثة عند لوح الطباعة من الجهتين. ألغِ التحديد لجدران عادية.",
   "Stand tapered buttress ribs against the upright sides of a tall part, tied on with tines all the way up, so it doesn't drift or wobble as it grows. Hover an upright side to preview one, and click to add it.": "أضف دعامات تقوية مخروطية بمحاذاة الجوانب الرأسية للقطعة الطويلة، وثبّتها بأسنان على امتداد الارتفاع كله لمنع انزياح القطعة أو تمايلها كلما ارتفعت أثناء الطباعة. مرّر المؤشر فوق جانب رأسي لمعاينة دعامة، وانقر لإضافتها.",
   "Cross-rib height": "ارتفاع الأضلاع العرضية",
   "% of height": "% من الارتفاع",

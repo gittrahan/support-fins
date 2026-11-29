@@ -528,7 +528,7 @@ export default {
 	// Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
 	"Brace walls above": "Wanden verstevigen vanaf",
 	"Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "Wanden hoger dan deze hoogte krijgen ribben aan beide zijden. Minimaal 5 cm, standaard 10 cm.",
-	"Walls taller than the selected height get triangular ribs at the plate, off both faces, so they don't sway as they print. Untick for plain walls.": "Wanden hoger dan de ingestelde hoogte krijgen bij het printbed driehoekige ribben aan beide zijden, zodat ze tijdens het printen niet wiebelen. Vink uit voor gewone wanden.",
+	"Walls taller than the selected height are braced so they don't sway as they print: Auto ties its fins together with cross fins and ribs its arcs, and other walls get triangular ribs at the plate off both faces. Untick for plain walls.": "Wanden hoger dan de gekozen hoogte worden geschoord zodat ze niet wiebelen tijdens het printen: Auto verbindt zijn vinnen met dwarsvinnen en geeft zijn bogen ribben, andere wanden krijgen driehoekige ribben bij het bed aan beide kanten. Vink uit voor gewone wanden.",
 	"Stand tapered buttress ribs against the upright sides of a tall part, tied on with tines all the way up, so it doesn't drift or wobble as it grows. Hover an upright side to preview one, and click to add it.": "Plaats taps toelopende steunribben tegen de verticale zijden van een hoog onderdeel. De tanden grijpen over de hele hoogte aan en voorkomen dat het onderdeel tijdens het printen verschuift of wiebelt. Beweeg over een verticale zijde om er een vooraf te zien, en klik om hem te plaatsen.",
 	"Cross-rib height": "Hoogte kruisribben",
 	"% of height": "% van de hoogte",

@@ -322,7 +322,10 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       let u0 = t0, u1 = t1;
       while (u0 < u1 && !(zAt(u0) >= floorZ)) u0 += fine;
       while (u1 > u0 && !(zAt(u1) >= floorZ)) u1 -= fine;
-      if (u0 > t0 || u1 < t1) { piece(kind, at, len, u0, u1, { ...extra, trimmed: true }, depth + 1); return; }
+      // (a surface low all along -- a ledge 1 mm up -- trims to nothing: its refusal stands)
+      if ((u0 > t0 || u1 < t1) && (u1 - u0) * len >= (extra.minLen ?? TRACED.minPiece)) {
+        piece(kind, at, len, u0, u1, { ...extra, trimmed: true }, depth + 1); return;
+      }
     }
     if (r.cutAt && depth < 10) {
       let bt = t0, bd = Infinity;
@@ -458,7 +461,8 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
         flush(N);
       }
     }
-    if (props.slice(before).some((q) => q.height > BRACE.tallH)) {
+    // (the Brace tall walls box unticked, opts.tallRibs false: plain fins, no cross fins)
+    if (opts.tallRibs !== false && props.slice(before).some((q) => q.height > BRACE.tallH)) {
       const a0 = mn(A), a1 = mx(A), at = a1 - a0 > 40 ? [a0 + (a1 - a0) / 3, a0 + 2 * (a1 - a0) / 3] : [(a0 + a1) / 2];
       for (const s of at) {
         const e0 = c0 - O, e1 = c1 + O;
@@ -604,7 +608,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
     };
     TARGET = sheetZ(S);
-    run(kind, at, len, { braceTall: true }, TRACED.maxArc);
+    run(kind, at, len, { braceTall: opts.tallRibs !== false }, TRACED.maxArc);
     return true;
   };
 
