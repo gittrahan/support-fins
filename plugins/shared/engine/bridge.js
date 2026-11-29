@@ -9,9 +9,10 @@
 //   in : base64 float64 triangle soup (posed, mm) + JSON options
 //   out: JSON { triangles: base64 float32 soup (seated frame), iface: base64 bytes
 //               (one per triangle), offset, pieces, overFaces, smallFaces, stats,
-//               diagnostics }
+//               diagnostics, counterbores (each piece's triangles a number list: a
+//               few hundred) }
 // drawWallB64 does the same for Draw mode (draw_entry.js): one wall between two points.
-import { computeFins, ENGINE_DEFAULTS, optionsFromDialog, optionVisible, OPTIONS_SCHEMA } from './fins_entry.js';
+import { computeFins, ENGINE_DEFAULTS, optionsFromDialog, optionVisible, OPTIONS_SCHEMA, schemaFor } from './fins_entry.js';
 import { drawWall } from './draw_entry.js';
 import { reportLine } from './report.js';
 import { tiltHint } from './tilt.js';
@@ -63,7 +64,8 @@ export function computeFinsB64(soupB64, optionsJson) {
   const res = computeFins(soupOf(soupB64), options);
   return JSON.stringify({ triangles: trianglesB64(res.triangles), iface: bytesToB64(res.iface), offset: res.offset,
                           pieces: res.pieces, overFaces: Array.from(res.overFaces),
-                          smallFaces: Array.from(res.smallFaces), stats: res.stats, diagnostics: res.diagnostics });
+                          smallFaces: Array.from(res.smallFaces), stats: res.stats, diagnostics: res.diagnostics,
+                          counterbores: res.counterbores.map((c) => ({ ...c, triangles: Array.from(c.triangles) })) });
 }
 
 // a, b: JSON [x, y, z] in the soup's frame.
@@ -83,10 +85,11 @@ export function tiltHintB64(soupB64, optionsJson, unserved, floating) {
 
 // A Python host's settings dialog, as JSON strings like computeFinsB64 (supportfins_host
 // host_schema / host_options / host_visible).
-export const optionsSchemaJson = () => JSON.stringify(OPTIONS_SCHEMA);
+// host: the plugin's name, for an option some hosts only show (options.json hosts)
+export const optionsSchemaJson = (host) => JSON.stringify(host ? schemaFor(host) : OPTIONS_SCHEMA);
 export const optionsFromDialogJson = (valuesJson) => JSON.stringify(optionsFromDialog(JSON.parse(valuesJson)));
 export const optionVisibleJson = (key, valuesJson) => optionVisible(key, JSON.parse(valuesJson));
 
 // optionsFromDialog / optionVisible / OPTIONS_SCHEMA: what a host's settings dialog needs;
 // reportLine: the one-line result, for a host whose dialog is a web page (SolidWorks)
-export { computeFins, drawWall, ENGINE_DEFAULTS, optionsFromDialog, optionVisible, OPTIONS_SCHEMA, reportLine, tiltHint };
+export { computeFins, drawWall, ENGINE_DEFAULTS, optionsFromDialog, optionVisible, OPTIONS_SCHEMA, reportLine, schemaFor, tiltHint };

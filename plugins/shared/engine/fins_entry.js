@@ -24,6 +24,7 @@ import { seatSoup, clearances, flatten, interfaceMask } from './seat.js';
 import SCHEMA from './options.json' with { type: 'json' };
 import { nozzleSize } from './nozzle.js';
 import { nominalContext, printabilityStats } from '../../../web/fins/printability.js';
+import { bridgedMask, findCounterbores, prismSoup, stepPieces } from '../../../web/counterbore.js';
 
 // The dialog settings (options.json) are the one source of their defaults: every
 // plugin's dialog is built from the same file, so the entry can't disagree with it.
@@ -64,7 +65,41 @@ export const ENGINE_DEFAULTS = Object.freeze({
   // layer of each wall is its own solid, tagged in the result's `iface`, so a host
   // can print it in a second material.
   iface: false,
+  // Bridge counterbores (web/counterbore.js, the site's box): a downward counterbore's
+  // ring is left to the stepped bridges instead of fins, and the steps come back in
+  // `counterbores` for the host to take off the part. OFF here, unlike the box: the
+  // ring has no fins under it then, so only a host that takes the steps off may ask
+  // for it (options.json lists those hosts).
+  bridgeCounterbores: false,
 });
+
+/**
+ * The part seated and analysed, as both entries need it: with Bridge counterbores,
+ * each downward counterbore's ring is masked off as the site's cut part has it, so
+ * nothing is built under it and it doesn't count as bare. Its steps come back as
+ * plain shapes in the seated frame (`steps`); a recess the plain shapes can't make
+ * (web/counterbore.js stepPieces: not convex) is left as modelled, fins and all.
+ */
+function seatedAnalysis(positions, opts) {
+  const { pos, shift } = seatSoup(positions);
+  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
+  let result = analyze(topo, opts.threshold, IDENTITY3);
+  const steps = [];
+  if (opts.bridgeCounterbores) {
+    const grid = { levels: opts.levels, layerHeight: opts.layerHeight };
+    const bores = [];
+    for (const b of findCounterbores(topo, result, IDENTITY3, grid)) {
+      const pieces = stepPieces(b);
+      if (pieces) { bores.push(b); steps.push(...pieces); }
+    }
+    if (bores.length) {
+      topo.bridged = bridgedMask(topo, IDENTITY3, result.offset, bores);
+      result = analyze(topo, opts.threshold, IDENTITY3);
+    }
+    steps.count = bores.length;
+  }
+  return { topo, result, shift, steps };
+}
 
 /**
  * A plugin dialog's values -> computeFins options. Every host goes through this
@@ -151,7 +186,17 @@ function asBool(v) {
   return undefined;
 }
 
-export { SCHEMA as OPTIONS_SCHEMA };
+/**
+ * options.json as `host`'s dialog has it: an option for some hosts only (its
+ * `hosts` list) is left out unless `host` is one of them, so a host that hasn't
+ * taken one up never shows it. OPTIONS_SCHEMA is the list every host has; '*'
+ * gives all of them (the settings reference).
+ */
+export function schemaFor(host) {
+  return { ...SCHEMA, options: SCHEMA.options.filter((o) => !o.hosts || host === '*' || o.hosts.includes(host)) };
+}
+const OPTIONS_SCHEMA = schemaFor(null);
+export { OPTIONS_SCHEMA };
 
 /**
  * @param {Float64Array|Float32Array|number[]} positions  triangle soup, 9 per face, mm,
@@ -160,7 +205,9 @@ export { SCHEMA as OPTIONS_SCHEMA };
  * @param {object} [options]                 overrides for ENGINE_DEFAULTS
  * @returns {{ triangles: Float32Array, iface: Uint8Array, offset: {x:number,y:number,z:number},
  *            pieces: {id:string, kind:string, tines:number, line:number[][]|null, ranges:number[][]}[],
- *            overFaces: Int32Array, smallFaces: Int32Array, stats: object }}
+ *            overFaces: Int32Array, smallFaces: Int32Array,
+ *            counterbores: {z0:number, z1:number, outline:number[][], triangles:Float32Array}[],
+ *            stats: object }}
  *   iface      one byte per triangle of `triangles`: 1 for the interface crest (and,
  *              under iface 'all', the tines), so a host can print it in a second
  *              material. All 0 while the `iface` option is off.
@@ -177,13 +224,17 @@ export { SCHEMA as OPTIONS_SCHEMA };
  *   smallFaces faces past the threshold in area-based slivers or recognised
  *              small-hole ceilings left for bridging, painted amber on the site
  *              after generation: a host should show them too, not hide them
+ *   counterbores with bridgeCounterbores, the stepped bridges to take OFF the part
+ *              (empty otherwise): two pieces per counterbore, the slot (z0 to z1, its
+ *              plan `outline` counter-clockwise) and the rectangle on the layer above,
+ *              each also as a closed `triangles` soup. Seated, as the fins. A slicer
+ *              host can remove each outline from the part's slices between z0 and
+ *              z1; a mesh host subtracts each solid. stats.counterbores counts them.
  */
 export function computeFins(positions, options = {}) {
   const opts = { ...ENGINE_DEFAULTS, ...options };
   const { tunables } = clearances(opts);
-  const { pos, shift } = seatSoup(positions);
-  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
-  const result = analyze(topo, opts.threshold, IDENTITY3);
+  const { topo, result, shift, steps } = seatedAnalysis(positions, opts);
   const offset = { x: result.offset.x - shift.x, y: result.offset.y - shift.y, z: result.offset.z - shift.z };
   const built = buildFins(topo, result, IDENTITY3, {
     mode: opts.mode, bedPad: opts.bedPad && opts.padStyle !== 'off', tines: opts.tines,
@@ -239,6 +290,8 @@ export function computeFins(positions, options = {}) {
     overFaces: Int32Array.from(overFaces),
     smallFaces: Int32Array.from(smallFaces),
     diagnostics: built.printability ? { support: built.printability, coverage: built.coverage, offset } : null,
+    // Bridge counterbores: what to take off the part, seated (input = seated - offset)
+    counterbores: steps.map((p) => ({ z0: p.z0, z1: p.z1, outline: p.outline, triangles: prismSoup(p) })),
     stats: {
       ...(built.turning ?? {}),
       ...printabilityStats(built.printability),
@@ -277,6 +330,9 @@ export function computeFins(positions, options = {}) {
       // drop of the first: the plugins' readouts say so, as the site's does
       floating: built.floating?.length ?? 0,
       floatingDrop: built.floating?.[0]?.drop ?? 0,
+      // downward counterbores left to stepped bridges (Bridge counterbores): the host
+      // takes `counterbores` off the part, or the rings print with nothing under them
+      counterbores: steps.count ?? 0,
     },
   };
 }
@@ -331,9 +387,7 @@ export function bareOverhangs(positions, walls, options = {}) {
   applyTunables(tunables);
   // Full builds at the default coverage whatever the host sends (computeFins)
   const coverage = opts.mode === 'full' ? OPTION.coverage.default : opts.coverage;
-  const { pos, shift } = seatSoup(positions);
-  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
-  const analysed = analyze(topo, opts.threshold, IDENTITY3);
+  const { topo, result: analysed, shift } = seatedAnalysis(positions, opts);
   const off = { x: analysed.offset.x - shift.x, y: analysed.offset.y - shift.y, z: analysed.offset.z - shift.z };
   const seated = (line) => line.map((q) => [q[0] + off.x, q[1] + off.y, q[2] + off.z]);
   const holding = walls.filter((w) => w.kind !== 'sway' && w.kind !== 'pad' && w.line?.length);

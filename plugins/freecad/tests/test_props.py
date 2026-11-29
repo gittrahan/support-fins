@@ -25,7 +25,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "SupportFins"))
 import supportfins_props as props  # noqa: E402
 
-SCHEMA = json.loads((HERE.parents[1] / "shared" / "engine" / "options.json").read_text(encoding="utf-8"))
+sys.path.insert(0, str(HERE.parents[1] / "shared"))
+from bundle import schema_for  # noqa: E402
+# the add-on's own options, as build.py writes them (an option for some hosts only is left out)
+SCHEMA = schema_for(json.loads((HERE.parents[1] / "shared" / "engine" / "options.json").read_text(encoding="utf-8")), "freecad")
 SPECS = props.specs(SCHEMA)
 BY_KEY = {o["key"]: o for o in SCHEMA["options"]}
 

@@ -158,12 +158,14 @@ A few things that look right but aren't:
 | Plate only | `plateOnly` | `true` / `false` | `false` | `--plate-only` |
 | Separate walls | `separateWalls` | `auto`, `on`, `off` | `auto` | `--separate-walls` |
 | Long walls | `longWalls` | `true` / `false` | `true` | `--no-long-walls` |
+| Bridge counterbores | `bridgeCounterbores` | `true` / `false` | `true` | `--no-bridge-counterbores` |
 
 - **Cutouts** (`cutout`): Cut holes through tall breakaway walls to save filament. The top edge that holds the part, the foot, and the wall's ends stay solid, and every hole has a pointed roof so it prints without bridging. Short walls stay solid.
 - **Wide-face coverage** (`coverage`): How densely to line a WIDE overhang face with fins. The middle is the anti-sag default; drag LEFT for fewer fins (a small part can go down to one — the readout warns if a broad face then risks sagging), RIGHT for more support. Narrow parts are unaffected. A percent: the site and the CLI show 0-100, a JSON config holds that / 100. Only used when Placement mode is Auto.
 - **Plate only** (`plateOnly`): Stand every support on the build plate, never on the part itself. An overhang with part under it is left unsupported, and the readout says how many.
 - **Separate walls** (`separateWalls`): Keep Full coverage fill walls from crossing other walls or sharing their bases: a resin print cures joined walls into one block that won't break away. Auto turns it on for Vertical (resin) tines and off for Horizontal (FDM), as the site does. Can leave more overhang unsupported; thin ties between tall walls stay, since they snap. Only used when Placement mode is Full coverage.
 - **Long walls** (`longWalls`): Full coverage lays rows of long walls along the part's length first, the way you'd draw them by hand, then fills what they miss. Holds more of the overhang and uses more plastic. Untick for short walls under each overhang patch. Only used when Placement mode is Full coverage.
+- **Bridge counterbores** (`bridgeCounterbores`): A counterbore that opens downward gets two one-layer steps cut into its ceiling: a slot across the recess, then a rectangle round the hole. The slicer prints them as bridges, so the ceiling comes out flat with no supports and nothing to clean up. This changes the part by those two layers. Untick to keep the part as modelled. Only in the CLI, the MCP server so far: every other plugin builds without it.
 
 <!-- END options.json -->
 

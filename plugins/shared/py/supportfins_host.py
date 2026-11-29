@@ -163,9 +163,12 @@ def _unseat(out):
     return seated - np.array([off["x"], off["y"], off["z"]], dtype=np.float64)
 
 
-def host_schema(ctx):
-    """options.json, the settings a plugin dialog is built from (as bundled)."""
-    return json.loads(ctx.call("SupportFinsEngine.optionsSchemaJson"))
+def host_schema(ctx, host=None):
+    """options.json, the settings a plugin dialog is built from (as bundled). host:
+    the plugin's name, for an option only some hosts show (options.json hosts)."""
+    if host is None:
+        return json.loads(ctx.call("SupportFinsEngine.optionsSchemaJson"))
+    return json.loads(ctx.call("SupportFinsEngine.optionsSchemaJson", host))
 
 
 def host_options(ctx, values):
@@ -220,6 +223,9 @@ def host_report(stats):
     holes = stats.get("smallHoleRegions") or 0
     if holes:
         parts.append(f"{holes} small-hole ceiling{'s' if holes != 1 else ''} left unsupported for bridging")
+    bores = stats.get("counterbores") or 0
+    if bores:   # the host took the steps off the part (Bridge counterbores): no fins there, flat
+        parts.append(f"{bores} counterbore{'' if bores == 1 else 's'} bridged in steps")
     seating_skipped = stats.get("seatingSkipped", 0)
     if seating_skipped:
         parts.append(f"Landing unchanged on {seating_skipped} wall{'' if seating_skipped == 1 else 's'}; no verified correction, inspect support starts in the slicer")

@@ -33,7 +33,7 @@ ROOT = HERE.parent.parent
 OUT = HERE / "build"
 
 sys.path.insert(0, str(SHARED))
-from bundle import bundle_engine  # noqa: E402
+from bundle import bundle_engine, write_schema  # noqa: E402
 from version import engine_plugin_version, stamp  # noqa: E402
 from vendor import mini_racer_wheel, wheel_platform  # noqa: E402
 
@@ -87,7 +87,7 @@ def stage(dest, platform, engine_js):
     """The extension's files for `platform`, in dest/."""
     shutil.copytree(HERE / "support_fins", dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(SHARED / "py" / "supportfins_host.py", dest / "supportfins_host.py")
-    shutil.copy2(SHARED / "engine" / "options.json", dest / "options.json")
+    write_schema(dest / "options.json", "blender")   # its own options (options.json hosts)
     shutil.copy2(engine_js, dest / "fins_engine.js")
     shutil.copy2(HERE / "LICENSE", dest / "LICENSE")
     shutil.copy2(ROOT / "LICENSE", dest / "LICENSE-engine")   # web/*.js in the bundle: MIT

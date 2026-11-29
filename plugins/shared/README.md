@@ -57,7 +57,12 @@ engine/fins_entry.js    posed triangle soup in (mm, z up) -> fin + bed-pad trian
                         plus `pieces` (which triangles are which fin, for a host that
                         shows one object per fin), `overFaces` and `smallFaces` (the
                         input-face indices the site paints red and amber after generation;
-                        amber includes area-based slivers and small holes left for bridging)
+                        amber includes area-based slivers and small holes left for bridging),
+                        and with bridgeCounterbores the stepped bridges (`counterbores`) for
+                        the host to take off the part: outlines per layer and closed solids
+                        (web/counterbore.js, no boolean library). options.json's `hosts`
+                        lists who shows that box; `schemaFor(host)` / host_schema(ctx, host)
+                        give a host its dialog's options, and every other host never sees it
 engine/draw_entry.js    Draw mode: the same soup + two points -> one hand-drawn wall
                         (web/draw.js drawnWall, called the way the site calls it)
 engine/seat.js          what both entries do first: centre + snap the part, set the

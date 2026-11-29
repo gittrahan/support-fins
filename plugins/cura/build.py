@@ -36,7 +36,7 @@ PLUGIN = OUT / "SupportFins"
 ROOT = HERE.parent.parent
 
 sys.path.insert(0, str(SHARED))
-from bundle import bundle_engine  # noqa: E402
+from bundle import bundle_engine, write_schema  # noqa: E402
 from version import engine_plugin_version, stamp  # noqa: E402
 from vendor import PLATFORMS, wheel_platform, vendor_mini_racer as _vendor  # noqa: E402,F401
 
@@ -55,7 +55,7 @@ def build(plat):
     meta.write_text(stamp(meta.read_text(encoding="utf-8"), '"version": "0.7.0"',
                           f'"version": "{engine_plugin_version(HERE)}"', "plugin.json"), encoding="utf-8")
     shutil.copy2(SHARED / "py" / "supportfins_host.py", PLUGIN / "supportfins_host.py")
-    shutil.copy2(SHARED / "engine" / "options.json", PLUGIN / "options.json")   # the dialog reads it without V8
+    write_schema(PLUGIN / "options.json", "cura")   # the dialog reads it without V8
     js = bundle_engine(PLUGIN / "fins_engine.js")
     whl = vendor_mini_racer(PLUGIN / "vendor", plat)
     suffix, label, os_name, machine = PLATFORMS[plat]

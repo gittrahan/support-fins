@@ -35,7 +35,7 @@ OUT = HERE / "build"
 PROJECT = OUT / "SupportFins"
 
 sys.path.insert(0, str(SHARED))
-from bundle import bundle_engine  # noqa: E402
+from bundle import bundle_engine, write_schema  # noqa: E402
 from version import engine_plugin_version  # noqa: E402
 
 PLUGIN_ID = "6a881861-fe75-4314-ba84-6f833da35639"
@@ -112,7 +112,7 @@ def stage():
     for f in sorted((SRC / "lib").glob("*.py")):
         shutil.copy2(f, lib / f.name)
     shutil.copy2(SHARED / "py" / "supportfins_host.py", lib / "supportfins_host.py")
-    shutil.copy2(SHARED / "engine" / "options.json", lib / "options.json")
+    write_schema(lib / "options.json", "rhino")   # its own options (options.json hosts)
     js = bundle_engine(lib / "fins_engine.js")
     files = sorted(p.name for p in lib.iterdir())
     (PROJECT / "SupportFins.rhproj").write_text(

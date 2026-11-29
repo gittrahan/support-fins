@@ -66,7 +66,6 @@ const SITE_EXCLUDED = {
   'wall-lines': 'the plugins scale by nozzle diameter but retain 2-line walls (web/nozzle.js)',
   'curved-walls': 'site first, off by default: the plugins build without it until the print test (web/prop/curved.js)',
   'rounded-feet': 'browser FDM opt-in; plugin defaults keep their feet',
-  'step-bores': 'site first: the counterbore steps change the part itself, which each plugin has to write back into its host\'s object; a follow-up (web/ui/counterbores.js)',
   'anchor': 'Anchor fins are placed by hand with a click on the part, which the plugins have no viewport for (web/ui/walls.js)',
 };
 
@@ -143,6 +142,9 @@ Deno.test('the choices are exactly what the engine knows', () => {
 Deno.test('the entry\'s defaults are the schema\'s; sway\'s are sway.js\'s', () => {
   for (const o of OPTS) {
     if (o.key.startsWith('sway.')) continue;
+    // a host-only option (options.json hosts): the host that shows it sends it, and the
+    // entry leaves it off for every other one (Bridge counterbores' steps are the host's to cut)
+    if (o.hosts) { assert(ENGINE_DEFAULTS[o.key] === false, `${o.key}: a host-only option must be off in the entry`); continue; }
     assert(ENGINE_DEFAULTS[o.key] === o.default, `${o.key}: entry ${ENGINE_DEFAULTS[o.key]}, schema ${o.default}`);
   }
   // Sway is passed whole by a host (sway: {on, ...}), so its defaults are sway.js's own.
@@ -261,6 +263,7 @@ Deno.test('every option reaches the geometry (no dead dialog control)', () => {
     const plain = computeFins(lbracket, {}).triangles;
     const portal = posed('portal', 90), rowed = posed('cylinder', 40, rotX), sphere = posed('sphere', 0);
     const braced = computeFins(bar, { sway: { on: true } }).triangles;
+    const bored = Float64Array.from(readSTL(Deno.readFileSync(new URL('../../../tests/fixtures/counterbore_down.stl', import.meta.url))));
     for (const o of OPTS) {
       const [, sub] = o.key.split('.');
       const ok = o.key === 'sway.on'
@@ -278,6 +281,9 @@ Deno.test('every option reaches the geometry (no dead dialog control)', () => {
                 (v) => computeFins(sphere, { mode: 'full', separateWalls: v }))
           : ['sideClearance', 'bottomGap', 'bottomAnchors'].includes(o.key)
             ? changesFins(pocket, o, computeFins(pocket, {}).triangles, (v) => computeFins(pocket, { [o.key]: v }))
+          : o.key === 'bridgeCounterbores'   // a downward counterbore's ring: Full fins it (Auto leaves it bare)
+            ? changesFins(bored, o, computeFins(bored, { mode: 'full', bridgeCounterbores: true }).triangles,
+                (v) => computeFins(bored, { mode: 'full', bridgeCounterbores: v }))
           : o.key === 'plateOnly'
             ? changesFins(portal, o, computeFins(portal, {}).triangles, (v) => computeFins(portal, { plateOnly: v }))
           : changesFins(lbracket, o, plain, (v) => computeFins(lbracket, { [o.key]: v }));

@@ -36,6 +36,8 @@ export function reportLine(stats) {
   if (stats.smallHoleRegions) {
     parts.push(`${plural(stats.smallHoleRegions, 'small-hole ceiling', 'small-hole ceilings')} left unsupported for bridging`);
   }
+  // the host took the steps off the part (Bridge counterbores): no fins there, flat
+  if (stats.counterbores) parts.push(`${plural(stats.counterbores, 'counterbore', 'counterbores')} bridged in steps`);
   if (stats.seatingSkipped) parts.push(`Landing unchanged on ${plural(stats.seatingSkipped, 'wall', 'walls')}; no verified correction, inspect support starts in the slicer`);
   if (stats.anchorsSkipped) parts.push(`Line anchors skipped on ${plural(stats.anchorsSkipped, 'wall', 'walls')}; ordinary gap-only walls retained`);
   const unserved = stats.unserved || 0;
