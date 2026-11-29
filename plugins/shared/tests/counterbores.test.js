@@ -76,3 +76,10 @@ Deno.test('counterbores: a saved value can\'t turn it on for a host that doesn\'
   assert(!('bridgeCounterbores' in JSON.parse(optionsFromDialogJson('{"bridgeCounterbores": true}'))), 'through the bridge, no host');
   assert(JSON.parse(optionsFromDialogJson('{"bridgeCounterbores": true}', 'cli')).bridgeCounterbores === true, 'through the bridge, the CLI');
 });
+
+Deno.test('counterbores: a misspelt ceilingOnMiddle is refused, not read as the default', () => {
+  const pos = readSTL(Deno.readFileSync(new URL('../../../tests/fixtures/counterbore_down.stl', import.meta.url)));
+  let threw = null;
+  try { computeFins(pos, { bridgeCounterbores: true, ceilingOnMiddle: 'Solid' }); } catch (e) { threw = e; }
+  assert(threw && /ceilingOnMiddle/.test(threw.message), 'refused');
+});

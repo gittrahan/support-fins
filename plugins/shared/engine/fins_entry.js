@@ -91,6 +91,10 @@ function seatedAnalysis(positions, opts) {
   let result = analyze(topo, opts.threshold, IDENTITY3);
   const steps = [];
   if (opts.bridgeCounterbores) {
+    // a misspelt convention would put every step a layer off without a word
+    if (opts.ceilingOnMiddle !== 'empty' && opts.ceilingOnMiddle !== 'solid') {
+      throw new Error(`ceilingOnMiddle must be 'empty' or 'solid', not ${JSON.stringify(opts.ceilingOnMiddle)}`);
+    }
     const grid = { levels: opts.levels, layerHeight: opts.layerHeight, ceilingOnMiddle: opts.ceilingOnMiddle };
     const bores = [];
     let modelled = 0;
