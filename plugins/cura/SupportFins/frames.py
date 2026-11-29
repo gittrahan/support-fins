@@ -47,3 +47,20 @@ def fins_mesh(fins):
     verts = (pts - centre).astype(np.float32)
     idx = np.arange(len(verts), dtype=np.int32).reshape(-1, 3)
     return verts, idx, centre
+
+
+def layer_levels(first, height, top, adaptive=False, raft=False):
+    """Cura's layer boundaries for a part on the plate, from 0 up past `top` (mm):
+    the first layer `first` thick, then `height` -- what the engine lays tines and
+    counterbore steps on (fins_entry.js levels), as Orca hands it Orca's own layers.
+    None when they are the uniform grid the engine assumes anyway (first == height),
+    or when they can't be known from here: adaptive layers (Cura works them out while
+    slicing) or a raft (its layers sit under the part's). Rounded to 1e-6 mm."""
+    first, height = float(first), float(height)
+    if adaptive or raft or not (first > 0 and height > 0) or abs(first - height) < 1e-9:
+        return None
+    levels, z = [0.0, round(first, 6)], first
+    while z < top + 2 * height:
+        z += height
+        levels.append(round(z, 6))
+    return levels

@@ -100,3 +100,14 @@ def test_a_part_on_curas_plate_gets_the_sites_fins(host):
     # and under the part, not at the origin
     assert abs((world[:, 0].min() + world[:, 0].max()) / 2 - 60) < 5
     assert mod.host_report(stats) == "5 walls, 28 tines"
+
+
+def test_curas_layers_go_to_the_engine_when_the_first_layer_differs():
+    lv = frames.layer_levels(0.3, 0.2, 5.0)
+    assert lv[:4] == [0.0, 0.3, 0.5, 0.7] and lv[-1] >= 5.4
+    assert all(b > a for a, b in zip(lv, lv[1:]))
+    # the uniform grid the engine assumes anyway: nothing to send, fins as before
+    assert frames.layer_levels(0.2, 0.2, 5.0) is None
+    # layers Cura only knows while slicing, or under a raft: as before too
+    assert frames.layer_levels(0.3, 0.2, 5.0, adaptive=True) is None
+    assert frames.layer_levels(0.3, 0.2, 5.0, raft=True) is None
