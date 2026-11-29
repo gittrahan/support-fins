@@ -241,7 +241,9 @@ async function processProject(input, args, io, report) {
       const height = regularHeight(settings, o.config, args.dialog.layerHeight, variable);
       const slot = filament(settings, o.config, args.finExtruder);
       const { warning: nozzleWarning, ...nozzle } = projectNozzle(settings, args.dialog.nozzle);
-      const options = optionsFromDialog({ ...args.dialog, layerHeight: height, nozzle: nozzle.nozzle });
+      // Bridge counterbores stays off here: a kept project keeps its parts as they
+      // are, so nothing would take the steps off and the rings would be left bare
+      const options = optionsFromDialog({ ...args.dialog, layerHeight: height, nozzle: nozzle.nozzle, bridgeCounterbores: false });
       const own = metadata(o.config);
       const native = enabled(own.enable_support ?? settings.enable_support)
         || children(o.config, 'part').some((p) => enabled(metadata(p).enable_support));

@@ -408,6 +408,9 @@ Deno.test('cli: the summary line says what was left unsupported, word for word w
   samples.push({braces:2, anchorsSkipped:1, unserved:1}, {braces:3, anchorsSkipped:2});
   assert(reportLine(samples.at(-2)).includes('Line anchors skipped on 1 wall; ordinary gap-only walls retained'));
   assert(reportLine(samples.at(-1)).includes('Line anchors skipped on 2 walls; ordinary gap-only walls retained'));
+  samples.push({ braces: 0, tines: 0, counterbores: 1 }, { braces: 3, tines: 9, counterbores: 2, unserved: 1 });
+  assert(reportLine(samples.at(-2)) === '0 walls, 0 tines; 1 counterbore bridged in steps', reportLine(samples.at(-2)));
+  assert(reportLine(samples.at(-1)).startsWith('3 walls, 9 tines; 2 counterbores bridged in steps;'), reportLine(samples.at(-1)));
   assert(/1 overhang is too shallow/.test(reportLine(samples[1])), reportLine(samples[1]));
   assert(/one piece isn't joined to the rest: it starts 4\.3 mm up/.test(reportLine(samples[2])), reportLine(samples[2]));
   assert(/it starts 4\.2 mm up/.test(reportLine(samples[4])), reportLine(samples[4]));

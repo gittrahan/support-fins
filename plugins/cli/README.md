@@ -51,6 +51,15 @@ support-fins project.3mf --preserve-project --mode full --separate-walls on
 It applies to selected objects without changing the saved slicer settings. With
 `--resume`, changing this setting starts a fresh cache instead of reusing old fins.
 
+**Bridge counterbores.** As on the site, a counterbore opening downward (a recess in the
+underside narrowing into a screw hole) gets two one-layer steps cut into its ceiling: a
+slot across the recess, then a rectangle round the hole. The slicer prints them as
+bridges, so the ring comes out flat with no fins under it, and the summary says
+`1 counterbore bridged in steps`. The STL or 3MF written is the stepped part; a 3MF that
+keeps a slicer's negative parts gets the steps as one more negative part. The steps
+follow `--layer-height`. `--no-bridge-counterbores` keeps the part as modelled, and
+`--fins-only` and `--preserve-project` always do, since they don't write the part.
+
 **Rotation.** The part is finned the way it sits in the file (z up), unless `--rot`
 turns it. `--rot` takes the numbers printfins.com shows under the part ("X 35° · Y 0° ·
 Z 0°" is `--rot 35,0,0`), in the same order (three.js Euler XYZ), so a pose found on

@@ -6,7 +6,7 @@
 // plugins/shared/engine computeFins places the fins exactly as it does for Orca,
 // Cura or Fusion. Flags come from options.json, so a flag is a site setting is a
 // plugin dialog control.
-import { computeFins, optionsFromDialog, optionVisible, OPTIONS_SCHEMA } from '../shared/engine/fins_entry.js';
+import { computeFins, optionsFromDialog, optionVisible, schemaFor } from '../shared/engine/fins_entry.js';
 import { reportLine } from '../shared/engine/report.js';
 import { nozzleChoice } from '../shared/engine/nozzle.js';
 import { VERSION } from './version.js';
@@ -23,6 +23,9 @@ import { formatProjectReport } from './project-report.js';
 // sway.on -> --sway, sway.gripFrom -> --sway-grip-from, tineDensity -> --tine-density
 export const flagOf = (key) => key.replace(/\.on$/, '').replace(/\./g, '-')
   .replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+// the CLI's options: every host's, and the ones for some hosts only that list it
+// (options.json hosts); the MCP server takes these too
+export const OPTIONS_SCHEMA = schemaFor('cli');
 export const OPTION_FLAGS = new Map(OPTIONS_SCHEMA.options.map((o) => [flagOf(o.key), o]));
 
 // A percent option is typed as the site's slider shows it (0-100), not the entry's 0-1.
@@ -38,7 +41,7 @@ export function helpText() {
     '                        default: <part>-fins.3mf next to the input',
     '  --rot <x,y,z>         pose the part first, in degrees: the site\'s "X · Y · Z" readout',
     '  --fins-only           write only the fins + bed pad, lined up with the part as it is in',
-    '                        your file (so not with --rot)',
+    '                        your file (so not with --rot); counterbores stay as modelled',
     '  --object <n|name>     which object of a multi-object 3MF or OBJ to fin (1-based)',
     '  --json                one JSON line per file instead of the summary',
     '  --preserve-project    keep a Bambu Studio/MakerWorld project; add fins to all',
@@ -282,7 +285,23 @@ export async function finFile(input, args, io, engineOptions) {
   const warn = (line) => io.err(`support-fins: ${input}: warning: ${line}`);
   const read = await readPart(input, await io.read(input), args.object, warn);
   const posed = pose(read.positions, args.rot);
-  const { triangles, offset, stats, diagnostics } = computeFins(posed, { ...engineOptions, diagnostics: true });
+  // Bridge counterbores is on unless turned off, as on the site; --fins-only leaves the
+  // part to you, so its counterbores stay as modelled (and get fins)
+  const bridge = !args.finsOnly && (engineOptions.bridgeCounterbores ?? OPTION_FLAGS.get('bridge-counterbores').default);
+  const build = (bridgeCounterbores) => computeFins(posed, { ...engineOptions, bridgeCounterbores, diagnostics: true });
+  let built = build(bridge);
+  // the steps come off the part here (seated, as the fins), except in a 3MF that keeps
+  // the slicer's negative parts: they go in it as one more, for the slicer to cut, as
+  // the site writes it. A part they can't be cut from is built as modelled instead.
+  const keepsNegatives = !!read.slicer && /\.3mf$/i.test(output);
+  let steps = built.counterbores.map((c) => ({ kind: 'negative', name: 'counterbore steps', positions: c.triangles }));
+  let cut = steps.length && !keepsNegatives ? await stepped(posed, built.offset, steps) : null;
+  if (steps.length && !keepsNegatives && !cut) {
+    warn('counterbores left as modelled: the steps could not be cut from this part (is it a closed solid?)');
+    built = build(false);
+    steps = [];
+  }
+  const { triangles, offset, stats, diagnostics } = built;
   const name = (input.split(/[\\/]/).pop() || 'part').replace(/\.(stl|3mf|obj)$/i, '');
   if (args.finsOnly && triangles.length === 0) {
     return { input, output: null, stats, diagnostics, report: `${reportLine(stats)}; no fins, nothing written` };
@@ -297,9 +316,9 @@ export async function finFile(input, args, io, engineOptions) {
   if (rest && !/\.3mf$/i.test(output)) {
     warn(`left out ${rest} ${rest === 1 ? 'modifier/support blocker' : 'modifiers/support blockers'}: an STL can't carry them, write a .3mf`);
   }
-  const part = triples(posed, at);
+  const part = triples(cut ?? posed, at);
   const blob = args.finsOnly ? writeBinarySTL(fins, `${name} fins`)
-    : /\.3mf$/i.test(output) ? await threeMF(part, fins, name, read.slicer, args.rot, at)
+    : /\.3mf$/i.test(output) ? await threeMF(part, fins, name, read.slicer, args.rot, at, steps)
     : writeBinarySTL([...part, ...fins], name);
   await io.write(output, new Uint8Array(await blob.arrayBuffer()));
   return { input, output, stats, diagnostics, report: reportLine(stats) };
@@ -311,11 +330,22 @@ export async function finFile(input, args, io, engineOptions) {
  * same way, for the slicer to cut again -- in the SEPARATE form, since a negative
  * part cuts every part of its object and the walls in its hole are among them.
  */
-function threeMF(part, fins, name, slicer, rot, at) {
+function threeMF(part, fins, name, slicer, rot, at, steps = []) {
   if (!slicer) return writeThreeMF(part, fins, name);
   const placed = (flat) => triples(pose(flat, rot), at);
   return writeThreeMF(placed(slicer.positions), fins, name, { separate: true,
-    extras: slicer.extras.map((e) => ({ kind: e.kind, name: e.name, settings: e.settings, tris: placed(e.positions) })) });
+    extras: [...slicer.extras.map((e) => ({ kind: e.kind, name: e.name, settings: e.settings, tris: placed(e.positions) })),
+      ...steps.map((e) => ({ kind: e.kind, name: e.name, tris: triples(e.positions) }))] });
+}
+
+/** The posed part with the counterbore steps (seated) taken off, back in the posed
+ *  frame; null when they can't be cut. */
+async function stepped(posed, offset, steps) {
+  const at = [offset.x, offset.y, offset.z];
+  const seated = Float32Array.from(posed, (v, i) => v + at[i % 3]);
+  const c = await cutNegatives({ positions: seated, extras: steps });
+  if (c.why || c.cut !== steps.length) return null;
+  return Float32Array.from(c.positions, (v, i) => v - at[i % 3]);
 }
 
 // --- the command ------------------------------------------------------------
