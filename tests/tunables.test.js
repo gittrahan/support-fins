@@ -15,7 +15,7 @@ function topAt(tunables) {
   const topo = tiltedBlockTopo(-20, 20, -15, 15, 0, 30, 45);
   const res = analyze(topo, 45, IDENTITY);
   const built = fins.buildFins(topo, res, IDENTITY,
-    { mode: 'auto', bedPad: true, tines: true, tunables });
+    { mode: 'auto', traced: false, bedPad: true, tines: true, tunables });
   assert(built.triangles.length > 0, 'no support built to measure');
   return bbox(built.triangles).hi[2];
 }
@@ -61,7 +61,7 @@ Deno.test('tunables: a bigger gap keeps the walls under a 40 deg underside (021)
   const res = analyze(topo, 45, IDENTITY);
   const build = (propGap) => {
     const b = fins.buildFins(topo, res, IDENTITY,
-      { mode: 'auto', bedPad: true, tines: true, tunables: { propGap } });
+      { mode: 'auto', traced: false, bedPad: true, tines: true, tunables: { propGap } });
     return { walls: b.props.filter((p) => p.kind === 'prop').length, unserved: b.unserved };
   };
   const gap0 = prop.PROP.gap;
@@ -95,7 +95,7 @@ Deno.test('tunables: tinesPerWall puts exactly n tines on every tined wall', () 
   const topo = tiltedBlockTopo(-20, 20, -15, 15, 0, 30, 40);
   const res = analyze(topo, 45, IDENTITY);
   const perWall = (tunables) => fins.buildFins(topo, res, IDENTITY,
-    { mode: 'auto', bedPad: false, tines: true, tunables }).props
+    { mode: 'auto', traced: false, bedPad: false, tines: true, tunables }).props
     .filter((f) => f.tines > 0).map((f) => f.tines);
   const n0 = prop.PROP.tinesPerWall;
   let base, one, two;

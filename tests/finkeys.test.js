@@ -15,7 +15,7 @@ const { buildFins } = await import(`${WEB}fins.js`);
 const { assignKeys, matchRemoved, parseKey, finKey } = await import(`${WEB}ui/finkeys.js`);
 
 const records = (topo, res, rot, gap) => assignKeys(
-  buildFins(topo, res, rot, { mode: 'auto', bedPad: true, tunables: { propGap: gap } })
+  buildFins(topo, res, rot, { mode: 'auto', traced: false, bedPad: true, tunables: { propGap: gap } })
     .fins.map((f) => ({ ...f })).filter((f) => f.line?.length));
 
 // torus: one of its eight walls grows 0.9 mm taller at gap 0.3 (its mirror twin

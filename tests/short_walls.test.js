@@ -36,7 +36,7 @@ Deno.test('short walls: minSpanFor relaxes to minSpanShort only for a low wall',
 const strut = (z) => topoOf(block(-4, 4, -4, 4, 0, z + 4), block(4, 10, -2, 2, z, z + 3));
 const walls = (topo, lastResort = true) => {
   const res = analyze(topo, 45, I);
-  return fins.buildFins(topo, res, I, { mode: 'auto', bedPad: true, lastResort }).props
+  return fins.buildFins(topo, res, I, { mode: 'auto', traced: false, bedPad: true, lastResort }).props
     .filter((p) => p.line.some((q) => q[0] > 4.5));   // walls under the strut, not the column
 };
 
@@ -52,7 +52,7 @@ Deno.test('short walls: props ranges index the merged triangles (compare.js read
   // plus a long ledge on -X that the normal pass walls, so the short wall's
   // triangles sit AFTER other walls' in the merged array
   const topo = topoOf(block(-4, 4, -4, 4, 0, 16), block(4, 10, -2, 2, 12, 15), block(-24, -4, -6, 6, 12, 15));
-  const b = fins.buildFins(topo, analyze(topo, 45, I), I, { mode: 'auto', bedPad: true });
+  const b = fins.buildFins(topo, analyze(topo, 45, I), I, { mode: 'auto', traced: false, bedPad: true });
   const short = b.props.filter((p) => p.short);
   assert(short.length >= 1 && b.props.length > short.length, 'a normal wall and a short wall');
   for (const p of short) {

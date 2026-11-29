@@ -19,7 +19,7 @@ function build(file, mode, rot = IDENTITY3) {
   const pos = readSTL(Deno.readFileSync(FIXTURES + file));
   const topo = buildTopology({ getAttribute: () => ({ array: pos }) });
   const result = analyze(topo, 45, rot);              // the site's call
-  const built = buildFins(topo, result, rot, { mode, bedPad: true });
+  const built = buildFins(topo, result, rot, { mode, bedPad: true, traced: false });
   return { topo, result, built, off: result.offset };
 }
 

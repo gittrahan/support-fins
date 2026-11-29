@@ -21,7 +21,7 @@ const rotX = (d) => {
 const build = (topo, extra = {}, rot = IDENTITY) => {
   const res = analyze(topo, 45, rot);
   globalThis.__TINECAP = [];
-  const b = fins.buildFins(topo, res, rot, { mode: 'auto', bedPad: true, tines: true, ...extra });
+  const b = fins.buildFins(topo, res, rot, { mode: 'auto', traced: false, bedPad: true, tines: true, ...extra });
   const caps = globalThis.__TINECAP;
   globalThis.__TINECAP = undefined;
   let low = Infinity;

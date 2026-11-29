@@ -11,7 +11,7 @@ const topoOf = (tris) => buildTopology({ getAttribute: (k) => (k === 'position' 
 // edge beats crossing the bridge there (Matthew 2026-10-26), so only rows count.
 const runs = (tris) => {
   const topo = topoOf(tris), res = analyze(topo, 45, I);
-  const b = fins.buildFins(topo, res, I, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 });
+  const b = fins.buildFins(topo, res, I, { mode: 'auto', traced: false, bedPad: true, tines: true, coverage: 0.5 });
   return b.props.filter((q) => !q.rimWall).map((q) => {
     const xs = q.line.map((p) => p[0]), ys = q.line.map((p) => p[1]);
     return Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys) ? 'x' : 'y';
@@ -48,7 +48,7 @@ Deno.test('bridge direction: when the old walls win the race, their region still
   // the turned walls had served the region before the race undid them; the old
   // walls' build left it out, so a byte-identical build reported one unserved region
   const topo = loadModel('lowledge'), res = analyze(topo, 45, I);
-  const b = fins.buildFins(topo, res, I, { mode: 'auto', bedPad: true, coverage: 0 });
+  const b = fins.buildFins(topo, res, I, { mode: 'auto', traced: false, bedPad: true, coverage: 0 });
   assert(b.unserved === 0, `${b.unserved} unserved regions`);
 });
 
@@ -79,7 +79,7 @@ Deno.test('bridge direction: a race settled at a small tube leaves the build who
     const ledge = [...block(dx, 28 + dx, -10 + dy, dy, 0, 27), ...block(dx, 28 + dx, dy, 14 + dy, 25, 27)];
     const topo = topoOf(new Float32Array([...block(-15, 15, -10, 10, 0, 24), ...cylinderY(0, 14, 2.5, 9, 18), ...ledge]));
     for (const raster of [false, true]) {
-      const b = fins.buildFins(topo, analyze(topo, 45, I), I, { mode: 'auto', bedPad: true, raster });
+      const b = fins.buildFins(topo, analyze(topo, 45, I), I, { mode: 'auto', traced: false, bedPad: true, raster });
       rangesValid(b, `ledge at ${dx},${dy} raster ${raster}`);
     }
   }
@@ -87,5 +87,5 @@ Deno.test('bridge direction: a race settled at a small tube leaves the build who
 
 Deno.test('bridge direction: the old walls winning the race leaves the build whole (pillar plate)', () => {
   const topo = topoOf(new Float32Array([...block(12, 16, 5, 9, 0, 25.01), ...block(0, 28, 0, 14, 25, 27)]));
-  rangesValid(fins.buildFins(topo, analyze(topo, 45, I), I, { mode: 'auto', bedPad: true, coverage: 0.5 }), 'pillar plate');
+  rangesValid(fins.buildFins(topo, analyze(topo, 45, I), I, { mode: 'auto', traced: false, bedPad: true, coverage: 0.5 }), 'pillar plate');
 });
