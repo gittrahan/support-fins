@@ -171,15 +171,19 @@ def host_schema(ctx, host=None):
     return json.loads(ctx.call("SupportFinsEngine.optionsSchemaJson", host))
 
 
-def host_options(ctx, values):
+def host_options(ctx, values, host=None):
     """A dialog's {options.json key: value} -> engine options for host_compute.
+    host: the plugin's name; an option only some hosts take (options.json hosts) is
+    dropped for any other, whatever a saved config says.
 
     Always go through this rather than building the options by hand: it nests the
     sway keys, checks every value and refuses a bad one (a percent control sends
     value / 100; None or '' means the default). Raises on a bad value.
     """
     try:
-        return json.loads(ctx.call("SupportFinsEngine.optionsFromDialogJson", json.dumps(values)))
+        if host is None:
+            return json.loads(ctx.call("SupportFinsEngine.optionsFromDialogJson", json.dumps(values)))
+        return json.loads(ctx.call("SupportFinsEngine.optionsFromDialogJson", json.dumps(values), host))
     except Exception as e:
         raise ValueError(_js_message(e)) from None
 
@@ -226,6 +230,9 @@ def host_report(stats):
     bores = stats.get("counterbores") or 0
     if bores:   # the host took the steps off the part (Bridge counterbores): no fins there, flat
         parts.append(f"{bores} counterbore{'' if bores == 1 else 's'} bridged in steps")
+    modelled = stats.get("counterboresModelled") or 0
+    if modelled:   # a recess the plain shapes can't step: as modelled, with fins
+        parts.append(f"{modelled} counterbore{'' if modelled == 1 else 's'} left as modelled (the recess isn't convex)")
     seating_skipped = stats.get("seatingSkipped", 0)
     if seating_skipped:
         parts.append(f"Landing unchanged on {seating_skipped} wall{'' if seating_skipped == 1 else 's'}; no verified correction, inspect support starts in the slicer")

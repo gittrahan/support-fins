@@ -66,3 +66,13 @@ Deno.test('counterbores: the Python hosts get the steps through the bridge', () 
   assert(out.stats.counterbores === 1 && out.counterbores.length === 2, 'two pieces');
   assert(Array.isArray(out.counterbores[0].triangles) && out.counterbores[0].triangles.length % 9 === 0, 'a number list');
 });
+
+Deno.test('counterbores: a saved value can\'t turn it on for a host that doesn\'t cut the steps', async () => {
+  const { optionsFromDialog } = await import('../engine/fins_entry.js');
+  const { optionsFromDialogJson } = await import('../engine/bridge.js');
+  assert(!('bridgeCounterbores' in optionsFromDialog({ bridgeCounterbores: true })), 'no host: dropped');
+  assert(!('bridgeCounterbores' in optionsFromDialog({ bridgeCounterbores: true }, 'cura')), 'Cura: dropped');
+  assert(optionsFromDialog({ bridgeCounterbores: true }, 'cli').bridgeCounterbores === true, 'the CLI keeps it');
+  assert(!('bridgeCounterbores' in JSON.parse(optionsFromDialogJson('{"bridgeCounterbores": true}'))), 'through the bridge, no host');
+  assert(JSON.parse(optionsFromDialogJson('{"bridgeCounterbores": true}', 'cli')).bridgeCounterbores === true, 'through the bridge, the CLI');
+});

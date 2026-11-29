@@ -210,3 +210,13 @@ def test_a_tilt_is_named_only_when_it_leaves_less_bare(ctx):
     assert len(hint["down"]) == 3 and 0 < hint["degrees"] <= 180
     assert host.tilt_words(hint).endswith("leaves none of them") or "leaves" in host.tilt_words(hint)
     assert host.host_tilt(ctx, soup, {}, 0) is None
+
+
+def test_host_options_drops_a_host_only_option_for_other_hosts(ctx):
+    """A saved Bridge counterbores can't turn it on for a host that doesn't cut the
+    steps (the ring would print bare): options.json hosts."""
+    assert "bridgeCounterbores" not in host.host_options(ctx, {"bridgeCounterbores": True})
+    assert "bridgeCounterbores" not in host.host_options(ctx, {"bridgeCounterbores": True}, "cura")
+    assert host.host_options(ctx, {"bridgeCounterbores": True}, "cli")["bridgeCounterbores"] is True
+    assert "bridgeCounterbores" not in [o["key"] for o in host.host_schema(ctx)["options"]]
+    assert "bridgeCounterbores" in [o["key"] for o in host.host_schema(ctx, "cli")["options"]]

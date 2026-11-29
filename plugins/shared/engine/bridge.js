@@ -87,7 +87,7 @@ export function tiltHintB64(soupB64, optionsJson, unserved, floating) {
 // host_schema / host_options / host_visible).
 // host: the plugin's name, for an option some hosts only show (options.json hosts)
 export const optionsSchemaJson = (host) => JSON.stringify(host ? schemaFor(host) : OPTIONS_SCHEMA);
-export const optionsFromDialogJson = (valuesJson) => JSON.stringify(optionsFromDialog(JSON.parse(valuesJson)));
+export const optionsFromDialogJson = (valuesJson, host) => JSON.stringify(optionsFromDialog(JSON.parse(valuesJson), host ?? null));
 export const optionVisibleJson = (key, valuesJson) => optionVisible(key, JSON.parse(valuesJson));
 
 // optionsFromDialog / optionVisible / OPTIONS_SCHEMA: what a host's settings dialog needs;

@@ -338,14 +338,15 @@ function threeMF(part, fins, name, slicer, rot, at, steps = []) {
       ...steps.map((e) => ({ kind: e.kind, name: e.name, tris: triples(e.positions) }))] });
 }
 
-/** The posed part with the counterbore steps (seated) taken off, back in the posed
- *  frame; null when they can't be cut. */
+/** The posed part with the counterbore steps (seated) taken off; null when they
+ *  can't be cut. Cut in the seated frame, centred on the origin, where Manifold's
+ *  float32 vertices lose least; the shifts either side are float64. */
 async function stepped(posed, offset, steps) {
   const at = [offset.x, offset.y, offset.z];
-  const seated = Float32Array.from(posed, (v, i) => v + at[i % 3]);
+  const seated = Float64Array.from(posed, (v, i) => v + at[i % 3]);
   const c = await cutNegatives({ positions: seated, extras: steps });
   if (c.why || c.cut !== steps.length) return null;
-  return Float32Array.from(c.positions, (v, i) => v - at[i % 3]);
+  return Float64Array.from(c.positions, (v, i) => v - at[i % 3]);
 }
 
 // --- the command ------------------------------------------------------------
@@ -389,7 +390,7 @@ export async function run(argv, io) {
       throw new UsageError('--fins-only lines up with the part as it is in your file, so it can\'t take --rot: '
         + 'pose the part in your file, or write part + fins (.3mf)');
     }
-    engineOptions = optionsFromDialog(args.dialog);
+    engineOptions = optionsFromDialog(args.dialog, 'cli');
     if (engineOptions.bottomAnchors && engineOptions.bottomGap === 0) {
       io.err('support-fins: warning: --bottom-anchors does nothing with --bottom-gap 0; use a positive bottom gap');
     }

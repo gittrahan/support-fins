@@ -88,10 +88,12 @@ function seatedAnalysis(positions, opts) {
   if (opts.bridgeCounterbores) {
     const grid = { levels: opts.levels, layerHeight: opts.layerHeight };
     const bores = [];
+    let modelled = 0;
     for (const b of findCounterbores(topo, result, IDENTITY3, grid)) {
       const pieces = stepPieces(b);
-      if (pieces) { bores.push(b); steps.push(...pieces); }
+      if (pieces) { bores.push(b); steps.push(...pieces); } else modelled++;
     }
+    steps.modelled = modelled;
     if (bores.length) {
       topo.bridged = bridgedMask(topo, IDENTITY3, result.offset, bores);
       result = analyze(topo, opts.threshold, IDENTITY3);
@@ -108,16 +110,21 @@ function seatedAnalysis(positions, opts) {
  * options.json can't produce a bad value, so one means a host bug, and guessing
  * (clamping 50 to 1 when the host forgot the /100) would print the wrong fins.
  *
+ * @param {string} [host]  the host's name, for an option only some hosts take (see below)
  * @param {object} values  {options.json key: value}, in the ENTRY's units: a percent
  *        control's value / 100. A key left out, null or '' takes the engine default.
  *        Bools may be true/false or "true"/"false" (settings stores hand back strings).
  * @returns {object} options for computeFins; sway only when sway.on is set
  */
-export function optionsFromDialog(values = {}) {
+export function optionsFromDialog(values = {}, host = null) {
   const out = {};
   for (const [key, raw] of Object.entries(values)) {
     const o = option(key);
     if (raw === null || raw === undefined || raw === '') continue;
+    // an option only some hosts show (options.json hosts) is dropped for any other: a
+    // saved or hand-written value can't turn on what that host doesn't do (Bridge
+    // counterbores with no one to cut the steps would leave the ring bare)
+    if (o.hosts && !o.hosts.includes(host)) continue;
     const bad = (why) => new Error(`${key} ${why}, got ${JSON.stringify(raw)}`);
     let v = raw;
     if (key === 'nozzle') {
@@ -333,6 +340,9 @@ export function computeFins(positions, options = {}) {
       // downward counterbores left to stepped bridges (Bridge counterbores): the host
       // takes `counterbores` off the part, or the rings print with nothing under them
       counterbores: steps.count ?? 0,
+      // ones the plain shapes can't make (a recess that isn't convex): as modelled,
+      // with fins, and said so
+      counterboresModelled: steps.modelled ?? 0,
     },
   };
 }
