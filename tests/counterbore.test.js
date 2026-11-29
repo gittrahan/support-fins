@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { assert, assertClose, isClosed, readSTL, rotX } from './_util.js';
 import { analyze, buildTopology, IDENTITY3 } from '../web/overhangs.js';
 import { buildFins } from '../web/fins.js';
-import { findCounterbores, stepCounterbores } from '../web/counterbore.js';
+import { findCounterbores, prismSoup, stepPieces } from '../web/counterbore.js';
+import { cutters, stepCounterbores } from '../web/counterbore-cut.js';
+import { manifold } from '../web/cut.js';
 
 const fixture = (name) => readSTL(Deno.readFileSync(fileURLToPath(new URL(`./fixtures/${name}.stl`, import.meta.url))));
 const topoOf = (pos) => buildTopology({ getAttribute: () => ({ array: pos }) });
@@ -109,4 +111,33 @@ Deno.test('counterbore: a lookalike is not cut', async () => {
   const topo = topoOf(pos);
   assert(await stepCounterbores({ positions: pos }, topo, analyze(topo, 45, IDENTITY3), IDENTITY3, { threshold: 45 }) === null,
     'nothing to step');
+});
+
+// the signed volume of a closed triangle soup
+function volume(pos) {
+  let v = 0;
+  for (let t = 0; t < pos.length; t += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = pos.subarray(t, t + 9);
+    v += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+  }
+  return v;
+}
+
+Deno.test('counterbore: the plain step shapes (the plugins\') are the site\'s Manifold cutters', async () => {
+  const pos = fixture('counterbore_down');
+  const topo = topoOf(pos);
+  for (const rot of [IDENTITY3, rotZ(30)]) {
+    const res = analyze(topo, 45, rot);
+    const [b] = findCounterbores(topo, res, rot, { layerHeight: 0.2 });
+    const pieces = stepPieces(b);
+    assert(pieces?.length === 2, 'slot and rectangle');
+    const [slot, box] = pieces.map(prismSoup);
+    assert(isClosed(slot) && isClosed(box), 'each a closed solid');
+    assert(volume(slot) > 0 && volume(box) > 0, 'facing out');
+    const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a / 2; };
+    // the site's tool is their union: the rectangle overlaps the slot by its first 0.02 mm
+    const union = volume(slot) + volume(box) - area(pieces[1].outline) * (b.t1 - pieces[1].z0);
+    const [tool] = cutters(await manifold(), [b], rot, res.offset);
+    assertClose(Math.abs(volume(tool.positions)), union, 1e-3, `same volume as the Manifold cutter (${rot === IDENTITY3 ? 'upright' : 'turned'})`);
+  }
 });

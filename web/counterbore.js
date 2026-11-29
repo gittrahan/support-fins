@@ -18,8 +18,9 @@
  * rectangle's corners. The screw head seats on the bridges.
  *
  * Which faces are a ceiling depends on the pose, so this runs per build, in the
- * seated frame (analyze's: rot, then result.offset), and hands back the cutters
- * in the part's own frame for cut.js to subtract.
+ * seated frame (analyze's: rot, then result.offset). This module only finds them
+ * and shapes the steps, with no boolean library, so the plugins can bundle it; the
+ * site's cut, with Manifold, is web/counterbore-cut.js.
  *
  * A ring qualifies when it is one level patch facing straight down, clear of
  * the plate, with exactly two boundary loops: an outer one whose walls go DOWN
@@ -27,8 +28,7 @@
  * stepped layers, and the ring at least MIN_RING wide. A shelf's underside with a hole in it has outer walls going
  * up and is left alone; so is a ring with a second hole, or an open edge.
  */
-import { analyze, BED_EPS, buildTopology, DEFAULT_THRESHOLD } from './overhangs.js';
-import { cutNegatives, manifold } from './cut.js';
+import { BED_EPS } from './overhangs.js';
 
 const FLAT = -0.9998;     // normal z: within ~1 deg of straight down
 const LEVEL = 0.01;       // mm; one patch is one height
@@ -52,7 +52,7 @@ function boundaryAbove(z, { levels, layerHeight = 0.2 }) {
 }
 const layerAfter = (t, opts) => boundaryAbove(t + 1e-6, opts);
 
-function shoelace(pts) {
+export function shoelace(pts) {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
     const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
@@ -61,7 +61,7 @@ function shoelace(pts) {
   return a / 2;
 }
 
-function inside([x, y], poly) {
+export function inside([x, y], poly) {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i], [xj, yj] = poly[j];
@@ -224,48 +224,62 @@ export function findCounterbores(topo, result, rot, opts = {}) {
   }
 }
 
+// --- the steps as plain shapes, for a host without Manifold (the plugins) -------
+
+const BELOW = 0.02;       // mm into the recess, so a cut opens cleanly from the ceiling
+
+const ccwOf = (poly) => (shoelace(poly) > 0 ? poly : [...poly].reverse());
+
+/** Is the outline convex (a round or hex recess)? Its facets' tiny turns both ways are noise. */
+function convex(poly) {
+  const p = ccwOf(poly);
+  for (let i = 0; i < p.length; i++) {
+    const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length], [cx, cy] = p[(i + 2) % p.length];
+    if ((bx - ax) * (cy - by) - (by - ay) * (cx - bx) < -1e-6) return false;
+  }
+  return true;
+}
+
+/** The part of a convex polygon where nx*x + ny*y >= c (Sutherland-Hodgman, one edge). */
+function clip(poly, nx, ny, c) {
+  const out = [], s = (q) => nx * q[0] + ny * q[1] - c;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], sa = s(a), sb = s(b);
+    if (sa >= 0) out.push(a);
+    if ((sa >= 0) !== (sb >= 0)) { const t = sa / (sa - sb); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
+  }
+  return out;
+}
+
 /**
- * The cutters for these counterbores, as triangle soups in the part's own frame
- * (cut.js's negative parts): per counterbore the slot (the hole's width across
- * the slot direction, the recess's length along it, ceiling to t1) and the
- * rectangle round the hole (t1 to t2), both kept inside the recess outline.
- * @param w Manifold's module (cut.js manifold())
+ * A counterbore's two cut-outs as plan outlines, in the seated frame: the slot
+ * (the recess outline within the hole's width across the slot direction, the
+ * ceiling to t1) and the rectangle round the hole (the outline within the hole's
+ * extent both ways, t1 to t2) -- what cutters() subtracts, as a slicer host can
+ * take them off its own layers. Each piece starts BELOW into the space under it.
+ * A recess outline that is not convex gives null: the clip here is exact only for
+ * a convex one, so such a part is left as modelled where only these are used.
+ * @returns [{ z0, z1, outline: [[x, y]...] (counter-clockwise) }, ...] or null
  */
-export function cutters(w, bores, rot, offset) {
-  const M = w.Manifold;
-  // seated -> part frame: p = R^T (s - offset); Manifold takes a column-major 4x4
-  const R = (r, c) => rot[c * 3 + r];
-  const t = [0, 1, 2].map((r) => -(R(0, r) * offset.x + R(1, r) * offset.y + R(2, r) * offset.z));
-  const toPart = [R(0, 0), R(0, 1), R(0, 2), 0, R(1, 0), R(1, 1), R(1, 2), 0, R(2, 0), R(2, 1), R(2, 2), 0, t[0], t[1], t[2], 1];
-  const out = [];
-  for (const b of bores) {
-    const [dx, dy] = b.dir;
-    const { d0, d1, n0, n1 } = b.inner;
-    const ring = Math.abs(shoelace(b.outer)) > 0 ? b.outer : [...b.outer].reverse();
-    const ccw = shoelace(ring) > 0 ? ring : [...ring].reverse();
-    const prism = (z0, z1) => M.extrude([ccw], z1 - z0).translate([0, 0, z0]);
-    // a rectangle d in [a0, a1] along the slot, n in [b0, b1] across it
-    const rect = (a0, a1, b0, b1, z0, z1) => M.extrude([[
-      [a0 * dx - b0 * dy, a0 * dy + b0 * dx], [a1 * dx - b0 * dy, a1 * dy + b0 * dx],
-      [a1 * dx - b1 * dy, a1 * dy + b1 * dx], [a0 * dx - b1 * dy, a0 * dy + b1 * dx]]], z1 - z0).translate([0, 0, z0]);
-    const big = 1e4;
-    const owned = [];
-    const keep = (m) => { owned.push(m); return m; };
-    try {
-      const below = 0.02;   // into the recess, so the cut opens cleanly from the ceiling
-      const slot = keep(keep(prism(b.z - below, b.t1)).intersect(keep(rect(-big, big, n0, n1, b.z - below, b.t1))));
-      const box = keep(keep(prism(b.t1 - below, b.t2)).intersect(keep(rect(d0, d1, n0, n1, b.t1 - below, b.t2))));
-      const tool = keep(keep(slot.add(box)).transform(toPart));
-      const mesh = tool.getMesh();
-      const { vertProperties: vp, triVerts: tv, numProp: np } = mesh;
-      const positions = new Float32Array(tv.length * 3);
-      for (let i = 0; i < tv.length; i++) {
-        positions[i * 3] = vp[tv[i] * np]; positions[i * 3 + 1] = vp[tv[i] * np + 1]; positions[i * 3 + 2] = vp[tv[i] * np + 2];
-      }
-      out.push({ kind: 'negative', positions });
-    } finally {
-      for (const m of owned) m.delete();
-    }
+export function stepPieces(b) {
+  if (!convex(b.outer)) return null;
+  const [dx, dy] = b.dir, { d0, d1, n0, n1 } = b.inner;
+  // across the slot n = -x*dy + y*dx, along it d = x*dx + y*dy
+  const slot = clip(clip(ccwOf(b.outer), -dy, dx, n0), dy, -dx, -n1);
+  const box = clip(clip(slot, dx, dy, d0), -dx, -dy, -d1);
+  if (slot.length < 3 || box.length < 3) return null;
+  return [{ z0: b.z - BELOW, z1: b.t1, outline: slot }, { z0: b.t1 - BELOW, z1: b.t2, outline: box }];
+}
+
+/** A convex outline (counter-clockwise) from z0 to z1 as a closed triangle soup, 9 per face. */
+export function prismSoup({ z0, z1, outline: p }) {
+  const n = p.length, out = new Float32Array((4 * n - 4) * 9);
+  let k = 0;
+  const tri = (a, za, b, zb, c, zc) => { out.set([a[0], a[1], za, b[0], b[1], zb, c[0], c[1], zc], k); k += 9; };
+  for (let i = 1; i < n - 1; i++) { tri(p[0], z1, p[i], z1, p[i + 1], z1); tri(p[0], z0, p[i + 1], z0, p[i], z0); }
+  for (let i = 0; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % n];
+    tri(a, z0, b, z0, b, z1); tri(a, z0, b, z1, a, z1);
   }
   return out;
 }
@@ -277,8 +291,11 @@ export function cutters(w, bores, rot, offset) {
  * every one is a bridge the
  * trick prints -- not an overhang to fin, nor to count as bare. For the pose it was
  * cut in: a new pose is a new cut, from the uncut part.
- * @param topo the CUT part's topology; `bores` from findCounterbores on the uncut
- *             part (the cut leaves the part's bounds, so its seat, unchanged)
+ * On the uncut part the same mask covers the ring alone, so its fins are built as
+ * for the cut part: a host that takes the steps off its own way (the plugins:
+ * stepPieces) builds on that.
+ * @param topo the cut part's topology, or the uncut one; `bores` from findCounterbores
+ *             on the uncut part (the cut leaves the part's bounds, so its seat, unchanged)
  */
 export function bridgedMask(topo, rot, offset, bores) {
   const { pos, nFaces, nrm } = topo;
@@ -300,25 +317,3 @@ export function bridgedMask(topo, rot, offset, bores) {
   return mask;
 }
 
-/**
- * The whole step, for a host: find the part's downward counterbores as posed, cut
- * the steps, and hand back the cut part with its topology (bridged faces masked)
- * and analysis -- or null when there is nothing to step or the cut can't be made
- * (an open mesh: cut.js says why, and the part is built as modelled).
- * @param obj  { positions, colors? } in the part's own frame
- * @param opts { threshold, levels } or { threshold, layerHeight }
- * @returns { positions, colors, topology, result, bores, cutters } (cutters: the
- *          negative parts subtracted, in the part's frame)
- */
-export async function stepCounterbores(obj, topo, result, rot, opts = {}) {
-  const bores = findCounterbores(topo, result, rot, opts);
-  if (!bores.length) return null;
-  const w = await manifold();
-  const extras = cutters(w, bores, rot, result.offset);
-  const cut = await cutNegatives({ positions: obj.positions, colors: obj.colors ?? null, extras });
-  if (cut.why || !cut.cut) return null;
-  const topology = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: cut.positions } : null) });
-  topology.bridged = bridgedMask(topology, rot, result.offset, bores);
-  return { positions: cut.positions, colors: cut.colors, topology,
-    result: analyze(topology, opts.threshold ?? DEFAULT_THRESHOLD, rot), bores, cutters: extras };
-}
