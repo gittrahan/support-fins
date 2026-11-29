@@ -123,6 +123,15 @@ Older configs' `tine_density` and `bed_pad: false` still work.
 Every key, its values and default, with ready-to-paste configs (Full coverage, ...):
 [docs/PLUGIN-CONFIG.md](../../docs/PLUGIN-CONFIG.md).
 
+**Bridge counterbores** (on by default, as on the site): a counterbore opening
+downward gets the stepped bridges taken off the part's own slices: on the first layer
+over its ceiling a slot across the recess, on the next a rectangle round the hole, on
+Orca's own layers (a thicker first layer or a variable layer height included). The
+project's part isn't changed; the slice is. The ring gets no fins, and the result says
+`1 counterbore bridged in steps`. `"bridgeCounterbores": false` keeps the part as
+modelled. A step that reaches no layer is a warning, since the ring would then print
+with nothing under it.
+
 ### What the tests pin (offline)
 
 * `plugins/shared/tests/entry.test.js` — the plugin entry places the same fins as the
