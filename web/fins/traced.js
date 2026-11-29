@@ -714,6 +714,16 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
  *  rib themselves (drawnWall braceTall) and fill walls get tall.js's ribs as in Full.
  *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
  *  fill pass merged onto `built`. */
+/** |signed volume| of a vertex-list soup ([x, y, z] per vertex, three per triangle), mm3. */
+function meshVolume(tris) {
+  let v = 0;
+  for (let i = 0; i + 2 < tris.length; i += 3) {
+    const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+    v += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+  }
+  return Math.abs(v) / 6;
+}
+
 export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) {
   const withTines = opts.tines ?? true;
   const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
@@ -811,6 +821,9 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
     braceCount: withTines ? fins.length : fins.filter((f) => f.kind === 'wedge').length,
     propCount: withTines ? 0 : fins.filter((f) => f.kind !== 'wedge').length,
     unserved: bare.length - heldRegions(topo, result, rot, { coverage }, { fins: [] }, fins, bare).length,
+    // the supports' plastic, mm3 (the pad aside, as Auto's): Suggest orientation weighs it
+    // and its readout shows it in grams
+    volume: meshVolume(built.triangles),
     traced: { ...t.stats, fillWalls, wedges: fins.filter((f) => f.kind === 'wedge').length },
     skipped: { ...(built.skipped ?? {}), ...(t.onPart ? { onPart: (built.skipped?.onPart ?? 0) + t.onPart } : {}) },
   };
