@@ -58,7 +58,8 @@ bridges, so the ring comes out flat with no fins under it, and the summary says
 `1 counterbore bridged in steps`. The STL or 3MF written is the stepped part; a 3MF that
 keeps a slicer's negative parts gets the steps as one more negative part. The steps
 follow `--layer-height`. `--no-bridge-counterbores` keeps the part as modelled, and
-`--fins-only` and `--preserve-project` always do, since they don't write the part.
+`--fins-only` and `--preserve-project` always do, since they don't write the part. A recess that isn't convex (the plain step shapes are exact only for a round or
+straight-sided one) is left as modelled, with fins, and the summary says so.
 
 **Rotation.** The part is finned the way it sits in the file (z up), unless `--rot`
 turns it. `--rot` takes the numbers printfins.com shows under the part ("X 35° · Y 0° ·

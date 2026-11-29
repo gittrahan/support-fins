@@ -243,7 +243,7 @@ async function processProject(input, args, io, report) {
       const { warning: nozzleWarning, ...nozzle } = projectNozzle(settings, args.dialog.nozzle);
       // Bridge counterbores stays off here: a kept project keeps its parts as they
       // are, so nothing would take the steps off and the rings would be left bare
-      const options = optionsFromDialog({ ...args.dialog, layerHeight: height, nozzle: nozzle.nozzle, bridgeCounterbores: false });
+      const options = optionsFromDialog({ ...args.dialog, layerHeight: height, nozzle: nozzle.nozzle, bridgeCounterbores: false }, 'cli');
       const own = metadata(o.config);
       const native = enabled(own.enable_support ?? settings.enable_support)
         || children(o.config, 'part').some((p) => enabled(metadata(p).enable_support));

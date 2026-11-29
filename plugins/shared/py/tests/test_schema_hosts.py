@@ -27,3 +27,4 @@ def test_host_only_options_stay_out_of_other_hosts(tmp_path):
             assert (key in got) == (host in hosts), (host, key)
         assert got == keys(RAW) - {k for k, h in limited.items() if host not in h}
     assert "bridgeCounterbores" in keys(schema_for(RAW, "cli"))
+

@@ -230,12 +230,14 @@ const BELOW = 0.02;       // mm into the recess, so a cut opens cleanly from the
 
 const ccwOf = (poly) => (shoelace(poly) > 0 ? poly : [...poly].reverse());
 
-/** Is the outline convex (a round or hex recess)? Its facets' tiny turns both ways are noise. */
-function convex(poly) {
+/** Is the outline convex (a round or hex recess)? A turn the wrong way by under
+ *  1e-4 rad is float noise on a facet (a big tessellated circle), not a corner. */
+export function convex(poly) {
   const p = ccwOf(poly);
   for (let i = 0; i < p.length; i++) {
     const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length], [cx, cy] = p[(i + 2) % p.length];
-    if ((bx - ax) * (cy - by) - (by - ay) * (cx - bx) < -1e-6) return false;
+    const ux = bx - ax, uy = by - ay, vx = cx - bx, vy = cy - by;
+    if (ux * vy - uy * vx < -1e-4 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) return false;
   }
   return true;
 }
@@ -246,7 +248,8 @@ function clip(poly, nx, ny, c) {
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i], b = poly[(i + 1) % poly.length], sa = s(a), sb = s(b);
     if (sa >= 0) out.push(a);
-    if ((sa >= 0) !== (sb >= 0)) { const t = sa / (sa - sb); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
+    // a strict crossing only: a vertex on the line is pushed once, above
+    if ((sa > 0 && sb < 0) || (sa < 0 && sb > 0)) { const t = sa / (sa - sb); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
   }
   return out;
 }

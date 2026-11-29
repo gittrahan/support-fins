@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { assert, assertClose, isClosed, readSTL, rotX } from './_util.js';
 import { analyze, buildTopology, IDENTITY3 } from '../web/overhangs.js';
 import { buildFins } from '../web/fins.js';
-import { findCounterbores, prismSoup, stepPieces } from '../web/counterbore.js';
+import { convex, findCounterbores, prismSoup, stepPieces } from '../web/counterbore.js';
 import { cutters, stepCounterbores } from '../web/counterbore-cut.js';
 import { manifold } from '../web/cut.js';
 
@@ -140,4 +140,23 @@ Deno.test('counterbore: the plain step shapes (the plugins\') are the site\'s Ma
     const [tool] = cutters(await manifold(), [b], rot, res.offset);
     assertClose(Math.abs(volume(tool.positions)), union, 1e-3, `same volume as the Manifold cutter (${rot === IDENTITY3 ? 'upright' : 'turned'})`);
   }
+});
+
+Deno.test('counterbore: the plain shapes are for a convex recess only, and clip cleanly', () => {
+  const b = (outer) => ({ z: 5, t1: 5.2, t2: 5.4, dir: [1, 0], outer, inner: { d0: -1, d1: 1, n0: -1, n1: 1 } });
+  // an L-shaped recess: not convex, so no plain shapes (the plugins leave it as modelled)
+  assert(stepPieces(b([[-5, -5], [5, -5], [5, 0], [0, 0], [0, 5], [-5, 5]])) === null, 'L recess');
+  // a big tessellated circle in float32, far from the origin: still convex
+  const big = Array.from({ length: 360 }, (_, i) => [Math.fround(100 + 40 * Math.cos(i * Math.PI / 180)), Math.fround(80 + 40 * Math.sin(i * Math.PI / 180))]);
+  assert(convex(big), 'a 360-gon of radius 40 at (100, 80), float32');
+  // a recess corner exactly on the slot's edge: each point once
+  const [slot] = stepPieces(b([[-3, -1], [3, -1], [3, 3], [-3, 3]]));
+  const keys = slot.outline.map(([x, y]) => `${x.toFixed(9)},${y.toFixed(9)}`);
+  assert(new Set(keys).size === keys.length, `no repeated point: ${keys}`);
+  assert(isClosed(prismSoup(slot)), 'still a closed solid');
+});
+
+Deno.test('counterbore: the finding and the shapes bundle without the boolean library', () => {
+  const src = Deno.readTextFileSync(new URL('../web/counterbore.js', import.meta.url));
+  assert(!/from '\.\/cut\.js'|manifold/i.test(src.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), 'counterbore.js imports no Manifold (the plugins bundle it)');
 });

@@ -41,6 +41,26 @@ Deno.test('cli counterbores: --no-bridge-counterbores and --fins-only keep the p
   assert(readSTL(only.fs.get('fins.stl')).length > 0, 'Full fins the ring: the part is yours to keep as is');
 });
 
+Deno.test('cli counterbores: a part the steps can\'t be cut from is built as modelled, and said', async () => {
+  // an open mesh: one triangle of the block's top face gone, far from the bore
+  const tris = readSTL(BORE);
+  let drop = -1;
+  for (let t = 0; t < tris.length / 9 && drop < 0; t++) {
+    const z = [2, 5, 8].map((k) => tris[t * 9 + k]);
+    if (z.every((v) => Math.abs(v - 15) < 1e-4) && Math.abs(tris[t * 9]) > 10) drop = t;
+  }
+  assert(drop >= 0, 'a top-face triangle near the edge');
+  const open = new Float32Array([...tris.subarray(0, drop * 9), ...tris.subarray(drop * 9 + 9)]);
+  const { writeBinarySTL } = await import('../../../web/stl.js');
+  const fs = new Map([['open.stl', new Uint8Array(await writeBinarySTL(Array.from({ length: open.length / 3 }, (_, i) => [open[i * 3], open[i * 3 + 1], open[i * 3 + 2]]), 'open').arrayBuffer())]]);
+  const out = [], err = [];
+  const code = await run(['open.stl', '-o', 'out.stl'], { read: async (p) => fs.get(p), write: async (p, b) => { fs.set(p, b); },
+    out: (l) => out.push(l), err: (l) => err.push(l) });
+  assert(code === 0, err.join('\n'));
+  assert(err.join('\n').includes('counterbores left as modelled'), `warned: ${err}`);
+  assert(!out.join('').includes('bridged in steps') && /too shallow/.test(out.join('')), `as modelled, the ring said bare: ${out}`);
+});
+
 Deno.test('cli counterbores: --help lists the flag', async () => {
   const r = await cli(['--help']);
   assert(r.out.includes('--no-bridge-counterbores'), 'flag listed');
