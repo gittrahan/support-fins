@@ -65,6 +65,17 @@ function enclosedColumn(top, floor, k, topo, rot, offset) {
   return walled >= BORE.walledMin;
 }
 
+/** Is a part-attached wall in a bore: most of its stations walled all round
+ * (enclosedColumn)? `top` its contact line, `floorZ(i)` its floor's z at station i.
+ * Auto flags its own walls so as they are built; Auto's traced fins (fins/traced.js)
+ * ask this of each part-attached wall Draw's builder returns. */
+export function inBoreWall(top, floorZ, topo, rot, offset) {
+  const floor = top.map((p, i) => [p[0], p[1], floorZ(i)]);
+  let walled = 0;
+  for (let k = 0; k < top.length; k++) if (enclosedColumn(top, floor, k, topo, rot, offset)) walled++;
+  return walled * 2 > top.length;
+}
+
 /**
  * Can a PART-ATTACHED wall at station `k` stand between its floor and the overhang
  * without piercing a side wall? Mirror of stationIsClear, but bounded to the

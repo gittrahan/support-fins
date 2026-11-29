@@ -43,6 +43,7 @@ import { findWallPatches } from '../planes.js';
 import { FIN } from './config.js';
 import { seatedPartTris } from './seating.js';
 import { heldDrawnWall, restoreTines } from './heldtines.js';
+import { inBoreWall } from '../prop/attached.js';
 import { reachOf } from './coverage.js';
 import { bareByRegion, fillReach, heldRegions } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
@@ -250,6 +251,9 @@ function layout(topo, result, rot, opts, spacing) {
     const P = (t) => { const q = at(t); return [q[0], q[1], surfAt(q[0], q[1])]; };
     const A = P(t0), B = P(t1), M = P((t0 + t1) / 2);
     if (![A, B, M].every((p) => Number.isFinite(p[2]))) { refuse('no surface at an end'); return; }
+    // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
+    // minSpan, no taller than maxShortAspect x its length -- not a toothpick
+    if (lenMm < PROP.minSpan && Math.max(A[2], B[2], M[2]) - PROP.gap > PROP.maxShortAspect * lenMm) { refuse('toothpick'); return; }
     const r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
     if (r.ok) {
       const lo = triangles.length;
@@ -259,7 +263,9 @@ function layout(topo, result, rot, opts, spacing) {
       // the wedge veto read it that way)
       props.push({ line: r.top.map((q) => [q[0], q[1], q[2] - PROP.gap]), triRanges: [[lo, triangles.length]], height: r.height ?? 0, span: r.length ?? lenMm,
                    tines: r.tines ?? 0, seatingSkipped: r.seatingSkipped ?? 0, anchorsSkipped: r.anchorsSkipped ?? 0,
-                   partAttached: !!r.partAttached, squat: !!r.squat, traced: kind });
+                   partAttached: !!r.partAttached, squat: !!r.squat, traced: kind,
+                   // (in a bore: Suggest orientation weighs these, as it does Auto's)
+                   ...(r.partAttached && r.floors && inBoreWall(r.top, (i) => r.floors[i], topo, rot, result.offset) ? { inBore: true } : {}) });
       tines += r.tines ?? 0; stats.walls++; stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[kind] ?? 'cross']++;
       return;
     }
@@ -355,7 +361,9 @@ function layout(topo, result, rot, opts, spacing) {
     let step = spacing;
     if (!shared) {
       const e = Math.min(spacing / 2, TRACED.edgeInset), w = c1 - c0 - 2 * e;
-      if (w <= 0) { k = 0; first = (c0 + c1) / 2; } else { k = Math.ceil(w / spacing); step = w / k; first = c0 + e; }
+      // (a surface no wider than the spacing: one fin in its middle holds it -- a bore's
+      // ceiling gets one wall down its axis, not two against its sides)
+      if (w <= spacing) { k = 0; first = (c0 + c1) / 2; } else { k = Math.ceil(w / spacing); step = w / k; first = c0 + e; }
     }
     const before = props.length;
     for (let i = 0; i <= k; i++) {
@@ -712,7 +720,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   const fillRegions = new Set(left.flatMap((r, ri) => (r.bare >= TRACED.fillShare * r.total && r.bare >= TRACED.fillMin ? [ri] : [])));
   let fillWalls = 0;
   if (fillRegions.size) {
-    const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions }, built);
+    const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true }, built);
     fillWalls = f.fill.walls;
     built = { ...f, fill: undefined };
   }

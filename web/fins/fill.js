@@ -91,6 +91,20 @@ export const FILL = {
 };
 
 /** The reach the slider asks for: R(0.5) = 6 mm (the held rule), R(1) = denseReach. */
+// `opts.stocky` (Auto's traced fallback, fins/traced.js): a wall under minSpan stays no
+// taller than maxShortAspect x its length, Auto's last-resort rule -- not a toothpick.
+// Full builds without it, as it always has.
+function toothpick(r) {
+  const top = r.top ?? [];
+  if (top.length < 2) return false;
+  let len = 0, hi = -Infinity;
+  for (let i = 0; i < top.length; i++) {
+    if (i) len += Math.hypot(top[i][0] - top[i - 1][0], top[i][1] - top[i - 1][1]);
+    hi = Math.max(hi, top[i][2] - PROP.gap);
+  }
+  return len < PROP.minSpan && hi > PROP.maxShortAspect * len;
+}
+
 export function fillReach(coverage) {
   const r0 = PROP.maxUnsupportedSpan / 2;
   if (coverage <= 0.5) return r0;
@@ -850,6 +864,7 @@ function fillOnce(topo, result, rot, opts, built) {
           // An intentional exclusion is neither a failed build nor unserved red.
           if (r.ok && touchesSmallHole(result, r.top)) continue;
           const why = !r.ok ? r.reason.split(' — ')[0].split(' -- ')[0]
+            : opts.stocky && toothpick(r) ? 'toothpick'
             : others.hits(r.tris, PROP.sideClear, local && shared, joined ? isFill : null) ? 'touches a support' : null;
           if (why) {
             stats.refused[why] = (stats.refused[why] ?? 0) + 1;

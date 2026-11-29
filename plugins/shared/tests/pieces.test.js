@@ -43,7 +43,9 @@ for (const [name, pose, rot] of CASES) {
       assert(off < 0, `triangle ${off} is in ${seen[off]} pieces`);
       const count = (k) => r.pieces.filter((p) => p.kind === k).length;
       // the readout's counts, so a host listing objects says what the report says
-      assert(count('prop') === r.stats.braces + r.stats.props, `${count('prop')} wall pieces, ${r.stats.braces + r.stats.props} walls`);
+      // (a wedge is a wall in the readout's count too: braces counts every tined one)
+      assert(count('prop') + count('wedge') === r.stats.braces + r.stats.props,
+             `${count('prop')} wall + ${count('wedge')} wedge pieces, ${r.stats.braces + r.stats.props} walls`);
       assert(count('sway') === r.stats.swayBraces, `${count('sway')} sway pieces, ${r.stats.swayBraces} braces`);
       assert(count('pad') === (r.stats.padTriangles ? 1 : 0), 'pad piece and pad triangles disagree');
       const padPiece = r.pieces.find((p) => p.kind === 'pad');
