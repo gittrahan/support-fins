@@ -858,7 +858,8 @@ def test_counterbore_steps_come_off_the_slices():
 def test_counterbore_steps_off_in_the_config_keep_the_part():
     plain, po, res = _counterbore({"bridgeCounterbores": False})
     assert "counterbore" not in res.message, res.message
-    assert "too shallow" in res.message, f"the ring is reported bare in Auto, as before: {res.message}"
+    # as modelled, Auto's traced fins hold the ring: one fin under it
+    assert "1 wall" in res.message and "too shallow" not in res.message, res.message
     assert _layer_area_mm2(po, 5.1) == pytest.approx(_layer_area_mm2(plain, 5.1))
 
 
