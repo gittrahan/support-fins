@@ -60,6 +60,17 @@ function buildGrid(topo) {
   };
   grid.coarse = NY === 64 && NZ === 64
     ? grid : bucketYZ(pos, nFaces, minY, maxY, minZ, maxZ, 64, 64);
+  // each face's box, [x0, x1, y0, y1, z0, z1]: solidClearance's broad phase reads a
+  // box per candidate, millions a build, and worked each out from the vertices. In
+  // pos's own type, so every bound is the vertex coordinate it was.
+  const box = new pos.constructor(nFaces * 6);
+  for (let f = 0; f < nFaces; f++) {
+    const o = f * 9, b = f * 6;
+    box[b] = Math.min(pos[o], pos[o + 3], pos[o + 6]); box[b + 1] = Math.max(pos[o], pos[o + 3], pos[o + 6]);
+    box[b + 2] = Math.min(pos[o + 1], pos[o + 4], pos[o + 7]); box[b + 3] = Math.max(pos[o + 1], pos[o + 4], pos[o + 7]);
+    box[b + 4] = Math.min(pos[o + 2], pos[o + 5], pos[o + 8]); box[b + 5] = Math.max(pos[o + 2], pos[o + 5], pos[o + 8]);
+  }
+  grid.box = box;
   return (topo._insideGrid = grid);
 }
 
@@ -267,7 +278,7 @@ const dist2 = (p, q) => {
  */
 export function solidClearance(topo, rot, offset, verts, rMax = 0.45, tightBounds = false) {
   const { pos } = topo;
-  const grid = buildGrid(topo);
+  const grid = buildGrid(topo), box = grid.box;
   const clampA = (v) => Math.min(grid.NY - 1, Math.max(0, v));
   const clampB = (v) => Math.min(grid.NZ - 1, Math.max(0, v));
 
@@ -381,22 +392,12 @@ export function solidClearance(topo, rot, offset, verts, rMax = 0.45, tightBound
           const f = g.items[i];
           if (seen[f] === gen) continue;   // this part tri already measured vs this wall tri
           seen[f] = gen;
-          const o = f * 9;
           // reject on the axis-aligned boxes before any real geometry -- a
           // triangle appears in every cell its span touches, so most
           // candidates here are nowhere near this particular solid triangle
-          const bx0 = Math.min(pos[o], pos[o + 3], pos[o + 6]);
-          if (bx0 > xHi + rMax) continue;
-          const bx1 = Math.max(pos[o], pos[o + 3], pos[o + 6]);
-          if (bx1 < xLo - rMax) continue;
-          const by0 = Math.min(pos[o + 1], pos[o + 4], pos[o + 7]);
-          if (by0 > yHi + rMax) continue;
-          const by1 = Math.max(pos[o + 1], pos[o + 4], pos[o + 7]);
-          if (by1 < yLo - rMax) continue;
-          const bz0 = Math.min(pos[o + 2], pos[o + 5], pos[o + 8]);
-          if (bz0 > zHi + rMax) continue;
-          const bz1 = Math.max(pos[o + 2], pos[o + 5], pos[o + 8]);
-          if (bz1 < zLo - rMax) continue;
+          const bb = f * 6;
+          if (box[bb] > xHi + rMax || box[bb + 1] < xLo - rMax || box[bb + 2] > yHi + rMax
+              || box[bb + 3] < yLo - rMax || box[bb + 4] > zHi + rMax || box[bb + 5] < zLo - rMax) continue;
 
           const B = triVerts(pos, f);
           if (axes?.length) {

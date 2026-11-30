@@ -129,6 +129,21 @@ export function fillReach(coverage) {
 }
 
 /**
+ * One key per (i, j, k) cell, as the string `${i},${j},${k}` was: a number while each
+ * index is within +-2^16 (65 m at FILL.sample), which a Map hashes far faster than a
+ * string built for every red sample; past that, or not a number, the string itself.
+ * A number and a string never collide, and Map treats -0 and 0 as one key, as the
+ * string did ("0"), so the cells and their order are the same.
+ */
+const CELL_SPAN = 65536;
+function cellKey(i, j, k) {
+  if (Math.abs(i) < CELL_SPAN && Math.abs(j) < CELL_SPAN && Math.abs(k) < CELL_SPAN) {
+    return ((i + CELL_SPAN) * 2 * CELL_SPAN + (j + CELL_SPAN)) * 2 * CELL_SPAN + (k + CELL_SPAN);
+  }
+  return `${i},${j},${k}`;
+}
+
+/**
  * Leftover MUST red as points [x, y, z, area], merged into FILL.sample cells. A
  * big CAD triangle is subdivided first (a cube face is two triangles: its
  * centroid alone would call the whole face held or bare). `regions` (a Set, or
@@ -147,7 +162,7 @@ function leftoverPoints(topo, result, rot, near, cls, regions = null, sourceFace
   }
   const put = (x, y, z, a, face) => {
     if (z < PLATE_Z || near(x, y, z)) return;
-    const k = `${Math.floor(x / s)},${Math.floor(y / s)},${Math.floor(z / s)}`;
+    const k = cellKey(Math.floor(x / s), Math.floor(y / s), Math.floor(z / s));
     let c = cells.get(k);
     if (c) { c[0] += x * a; c[1] += y * a; c[2] += z * a; c[3] += a; }
     else { c = [x * a, y * a, z * a, a]; cells.set(k, c); }
