@@ -7,7 +7,9 @@ posed and seated on the plate the way the site exports it, ready for any slicer.
 Same engine as the site and every plugin: `computeFins` from `plugins/shared/engine`, with
 the website's `web/*.js` untouched, and the site's own 3MF and STL writers. For the same
 mesh, pose and settings the file is the command line's (`plugins/cli`), byte for byte:
-`tests/export.test.js` holds it to that.
+`tests/export.test.js` holds it to that. One exception: the command line bridges a
+downward counterbore in steps unless given `--no-bridge-counterbores`, and this export
+doesn't (see Limits).
 
 ## Use
 
@@ -71,7 +73,8 @@ From a checkout: `python3 plugins/solidcraft/build.py`, then install
 - **No Bridge counterbores** (the site's stepped bridging over a downward counterbore,
   GitHub #504). The export writes the part as modelled, so a downward counterbore gets
   fins under its ring, not the two steps the site and the command line cut. For the steps,
-  export the part with SolidCraft's own STL and run it through printfins.com.
+  export the part with SolidCraft's own STL and run it through printfins.com or the
+  command line.
 
 ## Why an export, not fins in the model
 
