@@ -21,7 +21,10 @@ Deno.test('counterbores: only the hosts that take the steps off show the box', (
 Deno.test('counterbores: off unless asked, the part builds as before', () => {
   const r = computeFins(part, {});
   assert(r.counterbores.length === 0 && r.stats.counterbores === 0, 'nothing stepped');
-  assert(r.stats.unserved === 1, `the ring is reported bare in Auto, as on main (${r.stats.unserved})`);
+  // Auto's traced fins hold the ring as modelled; the region-by-region walls leave it bare
+  assert(r.stats.unserved === 0 && r.stats.braces >= 1, `Auto holds the ring (${JSON.stringify(r.stats)})`);
+  const old = computeFins(part, { traced: false }).stats;
+  assert(old.unserved === 1, `the region-by-region walls report the ring bare (${old.unserved})`);
   assert(computeFins(part, { mode: 'full' }).triangles.length > 0, 'Full fins the ring');
 });
 
