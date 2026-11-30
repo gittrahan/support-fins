@@ -290,6 +290,33 @@ each? If S is as flat as P, the site uses S (nothing to clean up).
 - **2026-11-28 (Matthew):** 0 bad (sagged); S and P both good, S "flat as can be". The site
   uses S: nothing to clean up.
 
+### round/ -- what should Auto stand in a round hole? (#504)
+Since Traced fins became Auto's default (#512), a sideways bore gets a wall that bows
+into an arc seen from above (or, from 20 mm, several walls across it), not the one
+straight wall along the bore that bore/ proved; a wide round ceiling opening downward
+gets a scatter of short walls. One block, two parts side by side; each hole's size is
+raised on top (bores: size at the front, letter at the back; downward holes: letter and
+size together over the hole).
+- **B** (left): bores along y, open both ends, 10 / 20 / 30 mm, floor 3 mm up, each twice.
+  **T** Auto today (Traced on); **S** one straight wall along the bore's axis, drawn with
+  Draw's drawnWall (= Traced off at 10 and 20 mm; at 30 mm Traced off runs two walls
+  across instead). At 10 mm in this block T bows only slightly (about 1.5 mm); the bow and
+  the walls across grow from 20 mm.
+- **D** (right): round holes opening downward, 6 / 12 / 20 mm, 6 mm deep (flat ceiling
+  6 mm up), each three times. **0** no supports (the slicer bridges the ceiling); **S**
+  Auto with Traced fins off (straight walls); **T** Auto today.
+build.js runs the site's Auto build twice (Traced on, off) at the PLA defaults and keeps
+each hole's pieces from the build its letter names. Supports touch the part by 0.014 mm3
+in all (tine ends at the surface). Bambu Studio CLI, A1 0.20 Standard, PLA: slices,
+183 layers, about 1 h 43 min. Print at 0.2 mm layers, 0.2 mm first layer, slicer
+supports OFF; the 3MF has the part and supports as two objects in register.
+`panels.py` draws each hole's supports from above and the front (`print/round-holes.png`).
+For a user: pull every B wall out an open end -- one piece, clean, or stuck/broken? Does
+a drill bit or rod of the bore's size pass through, and is the crown smooth or drooped?
+From below, is each D ceiling flat or sagged/stringy? Which letter wins at each size
+decides what the engine builds in round holes.
+- **Waiting on print.**
+
 ### sampler/ -- one part with every hard shape, as the site supports it (no setting)
 Not a rung coupon: a showcase that sets nothing. A spine on the plate with, front:
 40 / 30 / 20 deg ramps rising 10 mm (angle raised on top), a 20 mm ball, a 2 mm
