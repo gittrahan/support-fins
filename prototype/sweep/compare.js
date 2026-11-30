@@ -57,7 +57,7 @@ const reruns = (list) => (list ? list.split(',').filter(Boolean).map((f) => JSON
 const [BR, HR] = ri >= 0 ? [reruns(Deno.args[ri + 1]), reruns(Deno.args[ri + 2])] : [[], []];
 const best = (D, runs, k) => Math.min(D[k].ms ?? Infinity, ...runs.map((r) => r[k]?.ms ?? Infinity));
 const runsOf = (runs, k) => 1 + runs.filter((r) => r[k]?.ms != null).length;
-const isSlow = (b, h) => h > SLOW_X * b && h > SLOW_MS;
+const isSlow = (b, h) => Number.isFinite(b) && Number.isFinite(h) && h > SLOW_X * b && h > SLOW_MS;   // a row with no ms isn't judged
 const slowKeys = Object.keys(B).filter((k) => H[k] && !B[k].error && !H[k].error && isSlow(best(B, BR, k), best(H, HR, k)));
 const slowOut = flag('--slow');
 if (slowOut) Deno.writeTextFileSync(slowOut, JSON.stringify(slowKeys));

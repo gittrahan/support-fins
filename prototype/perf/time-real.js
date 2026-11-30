@@ -101,21 +101,25 @@ if (busy.length) console.log(`also running:\n  ${busy.join('\n  ')}`);
 const tmp = Deno.makeTempDirSync({ prefix: 'sf-perf.' });
 const wt = `${tmp}/base`;
 sh('git', ['-C', ROOT, 'fetch', '-q', 'origin']);
-if (!sh('git', ['-C', ROOT, 'worktree', 'add', '-q', '--detach', wt, BASE]).ok) { console.error(`can't check out ${BASE}`); Deno.exit(2); }
 const cleanup = () => { sh('git', ['-C', ROOT, 'worktree', 'remove', '--force', wt]); try { Deno.removeSync(tmp, { recursive: true }); } catch { /* gone */ } };
-Deno.addSignalListener('SIGINT', () => { cleanup(); Deno.exit(130); });
+if (!sh('git', ['-C', ROOT, 'worktree', 'add', '-q', '--detach', wt, BASE]).ok) { console.error(`can't check out ${BASE}`); cleanup(); Deno.exit(2); }
+// Ctrl-C (or a kill) stops the run between builds; the build it interrupted is dropped
+let stopped = null;
+for (const sig of ['SIGINT', 'SIGTERM']) Deno.addSignalListener(sig, () => { stopped = sig; });
 console.log(`base ${sh('git', ['-C', wt, 'log', '--oneline', '-1']).out.slice(0, 72)}`);
 console.log(`head ${sh('git', ['-C', ROOT, 'log', '--oneline', '-1']).out.slice(0, 72)}${sh('git', ['-C', ROOT, 'diff', '--quiet', '--', 'web']).ok ? '' : ' + uncommitted web/ changes'}`);
 
-const one = (web, stl, pose, cov) => {
-  const r = sh(Deno.execPath(), ['run', '-A', '--v8-flags=--max-old-space-size=8192', SELF, '--one', web, stl, pose, JSON.stringify(cov == null ? {} : { coverage: cov })]);
-  if (!r.ok) return { error: r.err.split('\n').slice(-3).join(' | ') };
-  return JSON.parse(r.out.split('\n').pop());
+const one = async (web, stl, pose, cov) => {
+  const o = await new Deno.Command(Deno.execPath(), {
+    args: ['run', '-A', '--v8-flags=--max-old-space-size=8192', SELF, '--one', web, stl, pose, JSON.stringify(cov == null ? {} : { coverage: cov })],
+    stdout: 'piped', stderr: 'piped' }).output();
+  if (!o.success) return { error: new TextDecoder().decode(o.stderr).trim().split('\n').slice(-3).join(' | ') || `exit ${o.code}` };
+  return JSON.parse(new TextDecoder().decode(o.stdout).trim().split('\n').pop());
 };
 
 let differ = 0;
 try {
-  for (const [name, stl] of parts) {
+  cases: for (const [name, stl] of parts) {
     for (const pose of POSES) {
       for (const cov of COVS) {
         const label = `${name} ${pose}${cov == null ? '' : ` cov${cov}`}`;
@@ -123,21 +127,33 @@ try {
         for (let i = 0; i < RUNS; i++) {
           // alternate which side goes first, so neither always gets the cooler machine
           const order = i % 2 ? ['head', 'base'] : ['base', 'head'];
-          for (const side of order) runs[side].push(one(side === 'base' ? `${wt}/web` : `${ROOT}/web`, stl, pose, cov));
+          for (const side of order) {
+            const r = await one(side === 'base' ? `${wt}/web` : `${ROOT}/web`, stl, pose, cov);
+            if (stopped) break cases;
+            runs[side].push(r);
+          }
         }
         const fail = [...runs.base, ...runs.head].find((r) => r.error);
         if (fail) { console.log(`${label}: ${fail.error}`); continue; }
         const best = (side) => Math.min(...runs[side].map((r) => r.ms));
         const [b, h] = [best('base'), best('head')];
-        const [ob, oh] = [JSON.stringify(runs.base[0].out), JSON.stringify(runs.head[0].out)];
-        const same = ob === oh;
+        // every run of both sides must have built the same thing: a build that varies
+        // between its own runs is named too, so a "differs" isn't read as the change's
+        const outs = (side) => [...new Set(runs[side].map((r) => JSON.stringify(r.out)))];
+        const [ob, oh] = [outs('base'), outs('head')];
+        const same = ob.length === 1 && oh.length === 1 && ob[0] === oh[0];
         if (!same) differ++;
         const tris = `${Math.round(runs.base[0].tris / 1000)}k`;
         console.log(`${label.padEnd(44)} ${tris.padStart(5)}  base ${(b / 1000).toFixed(2)} s  head ${(h / 1000).toFixed(2)} s  ${(h / b).toFixed(2)}x  ${same ? 'output same' : 'OUTPUT DIFFERS'}`);
-        if (!same) console.log(`    base ${ob}\n    head ${oh}`);
+        if (!same) {
+          for (const [side, o] of [['base', ob], ['head', oh]]) {
+            console.log(`    ${side} ${o.join('\n         ')}${o.length > 1 ? `   (varies between its own ${RUNS} runs)` : ''}`);
+          }
+        }
       }
     }
   }
 } finally { cleanup(); }
+if (stopped) { console.log(`\nstopped (${stopped})`); Deno.exit(130); }
 console.log(`\nbest of ${RUNS} each, base and head alternately, one process a build; output ${differ ? `DIFFERS on ${differ} case(s)` : 'the same on every case'}`);
 Deno.exit(differ ? 1 : 0);
