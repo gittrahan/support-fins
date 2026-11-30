@@ -36,6 +36,16 @@ Deno.test('bodyCut: a long sliver of a triangle is sampled along its length, not
   assert(bodyCut(box(), ID, O, sliver));
 });
 
+Deno.test('bodyCut: a cut far from the first touch is still found (its corners are inside)', () => {
+  // a shallow touch first (the one the pierce test meets), then a deep stretch 8 mm on
+  const shallow = [[0.5, 10, -10], [2.5, 10, -10], [2.5, 10, 0.1], [0.5, 10, -10], [2.5, 10, 0.1], [0.5, 10, 0.1]];
+  const deep = [[10.5, 10, -10], [14.5, 10, -10], [14.5, 10, 3], [10.5, 10, -10], [14.5, 10, 3], [10.5, 10, 3]];
+  const at = bodyCut(box(), ID, O, [...shallow, ...deep]);
+  assert(at, 'the deep stretch was not seen');
+  assert(at[0] >= 10.5 && at[2] >= CUT_DEPTH, `named ${at}`);
+  assertEquals(bodyCut(box(), ID, O, shallow), null);
+});
+
 // stand-in for drawnWall: stations every 1 mm along x; refuses a line crossing a cut x
 const stations = (a, b) => {
   const out = [];
