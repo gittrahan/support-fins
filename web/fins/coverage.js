@@ -29,12 +29,18 @@ export function reachOf(tops, R) {
     let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(p);
   };
   for (const p of tops) add(p);
+  // (squared distances: Math.hypot is slow, and this runs per red sample x wall point)
+  const R2 = R * R;
   const near = (cx, cy, cz) => {
     const gi = Math.floor(cx / cell), gj = Math.floor(cy / cell);
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      for (const p of grid.get(key(gi + di, gj + dj)) || []) {
-        const dz = cz - p[2];
-        if (dz >= -0.05 && dz <= 1.5 && Math.hypot(cx - p[0], cy - p[1]) <= R) return true;
+      const a = grid.get(key(gi + di, gj + dj));
+      if (!a) continue;
+      for (let k = 0; k < a.length; k++) {
+        const p = a[k], dz = cz - p[2];
+        if (dz < -0.05 || dz > 1.5) continue;
+        const dx = cx - p[0], dy = cy - p[1];
+        if (dx * dx + dy * dy <= R2) return true;
       }
     }
     return false;

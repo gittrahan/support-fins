@@ -175,6 +175,38 @@ function leftoverPoints(topo, result, rot, near, cls, regions = null, sourceFace
 }
 
 /**
+ * The MUST red's area left by each of `nears` ([(x, y, z) => held], mm2 each), sampled
+ * as leftoverPoints samples it but summed straight off the sub-triangle points: an
+ * area doesn't depend on how they merge into cells, so this is leftoverPoints'
+ * area without the cells. `faces` (indices, or null for every face) are the only
+ * ones read -- one region's faces, not the whole part's.
+ */
+function redLeft(topo, result, rot, cls, faces, nears) {
+  const { pos } = topo, off = result.offset, s = FILL.sample, out = nears.map(() => 0);
+  const seat = (o) => [rot[0] * pos[o] + rot[3] * pos[o + 1] + rot[6] * pos[o + 2] + off.x,
+    rot[1] * pos[o] + rot[4] * pos[o + 1] + rot[7] * pos[o + 2] + off.y,
+    rot[2] * pos[o] + rot[5] * pos[o + 1] + rot[8] * pos[o + 2] + off.z];
+  const one = (f) => {
+    if (!result.over[f] || cls[f] !== MUST) return;
+    const A = seat(f * 9), B = seat(f * 9 + 3), C = seat(f * 9 + 6);
+    const edge = Math.max(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]),
+      Math.hypot(C[0] - B[0], C[1] - B[1], C[2] - B[2]), Math.hypot(A[0] - C[0], A[1] - C[1], A[2] - C[2]));
+    const n = Math.max(1, Math.ceil(edge / s)), a = topo.area[f] / (n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
+      for (const [u, v] of i + j < n - 1 ? [[i + 1 / 3, j + 1 / 3], [i + 2 / 3, j + 2 / 3]] : [[i + 1 / 3, j + 1 / 3]]) {
+        const bu = u / n, bv = v / n, bw = 1 - bu - bv;
+        const x = bw * A[0] + bu * B[0] + bv * C[0], y = bw * A[1] + bu * B[1] + bv * C[1], z = bw * A[2] + bu * B[2] + bv * C[2];
+        if (z < PLATE_Z) continue;
+        for (let k = 0; k < nears.length; k++) if (!nears[k](x, y, z)) out[k] += a;
+      }
+    }
+  };
+  if (faces) for (const f of faces) one(f);
+  else for (let f = 0; f < topo.nFaces; f++) one(f);
+  return out;
+}
+
+/**
  * The island starts (findIslands) not yet held, as targets [x, y, z, FILL.islandW, k]
  * -- each start's points merged into FILL.sample cells, k the start's index.
  */
@@ -704,6 +736,10 @@ export function bareArea(topo, result, rot, opts, built, withPoints = false) {
   const near = reachOf(tops, fillReach(Math.max(0, Math.min(1, opts.coverage ?? 0.5))));
   const cls = classify(topo, result, rot);
   const sum = (pts) => pts.reduce((s, p) => s + p[3], 0);
+  if (!withPoints) {
+    const [total, area] = redLeft(topo, result, rot, cls, null, [() => false, tops.length ? near : () => false]);
+    return { area, total };
+  }
   const sourceFaces = withPoints ? [] : null;
   const all = leftoverPoints(topo, result, rot, () => false, cls, null, tops.length ? null : sourceFaces);
   const total = sum(all);
@@ -749,10 +785,12 @@ export function heldRegions(topo, result, rot, opts, built, added, regions) {
   const R = fillReach(Math.max(0, Math.min(1, opts.coverage ?? 0.5)));
   const before = reachOf(tops(built.fins ?? []), R), after = reachOf([...tops(built.fins ?? []), ...tops(added)], R);
   const cls = classify(topo, result, rot);
-  const red = (near, ri) => leftoverPoints(topo, result, rot, near, cls, [ri]).reduce((s, p) => s + p[3], 0);
+  // (each region's own faces only, both reaches in one pass: walking the whole part twice
+  // per region made this regions x faces)
   return regions.filter((ri) => {
-    const left = red(before, ri);
-    return left > 0 && left - red(after, ri) >= Math.min(FILL.minGain, left);
+    const faces = new Set(result.regions[ri]?.faces ?? []);
+    const [left, right] = redLeft(topo, result, rot, cls, [...faces].sort((a, b) => a - b), [before, after]);
+    return left > 0 && left - right >= Math.min(FILL.minGain, left);
   });
 }
 
