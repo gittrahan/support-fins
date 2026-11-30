@@ -18,6 +18,12 @@ deno test --allow-read tests/
 
 ## What's pinned (and why it exists)
 
+**`sweep_slow.test.js`** -- the sweep gate's speed rule (`prototype/sweep/compare.js`):
+a case more than 2x the base's time and over 1 s blocks, even when its output is
+identical; under either threshold it passes; re-timed runs judge each side on its
+best run, so a load spike clears and a real slowdown still blocks; a crash isn't
+judged on time.
+
 **`turn_sweep.test.js`** checks the internal height-dependent wall frame: ordinary
 profiles and interface tags, closed sections, fixed-layer growth, unchanged lower
 coordinates, and zero-turn parity. The CLI turning suites also compare direct

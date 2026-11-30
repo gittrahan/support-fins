@@ -20,6 +20,8 @@ plugins/orca/build/
 # example models: Thingi10K ones keep third-party licenses, so they're fetched
 # locally (fetch_thingi.py), never committed
 prototype/examples/real/
+# real parts to time that we can't name in public (prototype/perf/time-real.js)
+prototype/perf/parts-extra.txt
 # Fusion add-in: its saved settings, VS Code files and the built engine bundle are per machine
 plugins/fusion/SupportFins/settings.json
 plugins/fusion/SupportFins/.env
