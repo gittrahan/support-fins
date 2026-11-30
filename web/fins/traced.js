@@ -45,7 +45,7 @@ import { seatedPartTris } from './seating.js';
 import { heldDrawnWall, restoreTines } from './heldtines.js';
 import { clearBetween, inBoreWall } from '../prop/attached.js';
 import { reachOf } from './coverage.js';
-import { bareByRegion, fillReach, heldRegions, nearKeepOut } from './fill.js';
+import { bareByRegion, bareMeasure, FILL, fillReach, nearKeepOut } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces, SWAY } from '../sway.js';
 import { insidePart } from '../inside.js';
@@ -821,11 +821,20 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   }
   const fins = built.fins;
   const bare = bareAfterWedges(topo, rot, result, [], wedgeTris);
+  // one pass over the red for both the unserved count (a bare region the fins take
+  // FILL.minGain of red off, or all of it, is held, as heldRegions has it) and the
+  // readout's bare area (fins.js takes it while no wall was added since)
+  const m = bareMeasure(topo, result, rot, { coverage }, built);
+  const held = bare.filter((ri) => {
+    const left = m.regionTotal[ri], right = m.regionBare[ri];
+    return left > 0 && left - right >= Math.min(FILL.minGain, left);
+  });
   return {
     ...built,
     braceCount: withTines ? fins.length : fins.filter((f) => f.kind === 'wedge').length,
     propCount: withTines ? 0 : fins.filter((f) => f.kind !== 'wedge').length,
-    unserved: bare.length - heldRegions(topo, result, rot, { coverage }, { fins: [] }, fins, bare).length,
+    unserved: bare.length - held.length,
+    bareMeasured: { area: m.area, total: m.total, tops: m.tops },
     // the supports' plastic, mm3 (the pad aside, as Auto's): Suggest orientation weighs it
     // and its readout shows it in grams
     volume: meshVolume(built.triangles),

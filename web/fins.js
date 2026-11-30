@@ -186,7 +186,10 @@ function buildFinsLevelled(topo, result, rot, opts) {
   // `coverage` rides along so the page can re-measure after fins are removed by hand.
   const coverage = opts.coverage ?? 0.5;
   if (opts.mode === 'auto' || opts.mode === 'stabilize') {
-    built.bare = { ...bareArea(topo, result, rot, opts, built), coverage };
+    // (traced fins measured it already, on these walls: a sway brace holds no red)
+    const pre = built.bareMeasured, tops = built.fins.reduce((n, w) => n + (w.kind !== 'sway' ? w.line?.length ?? 0 : 0), 0);
+    built.bare = { ...(pre && pre.tops === tops && (opts.coverage ?? 0.5) === (opts.coverage ?? FIN.coverDefault)
+      ? { area: pre.area, total: pre.total } : bareArea(topo, result, rot, opts, built)), coverage };
   } else if (opts.mode === 'full' && built.fill) {
     built.bare = { area: built.fill.unservedArea,
                    total: bareArea(topo, result, rot, opts, { fins: [] }).total, coverage };

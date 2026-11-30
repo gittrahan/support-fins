@@ -175,14 +175,11 @@ function leftoverPoints(topo, result, rot, near, cls, regions = null, sourceFace
 }
 
 /**
- * The MUST red's area left by each of `nears` ([(x, y, z) => held], mm2 each), sampled
- * as leftoverPoints samples it but summed straight off the sub-triangle points: an
- * area doesn't depend on how they merge into cells, so this is leftoverPoints'
- * area without the cells. `faces` (indices, or null for every face) are the only
- * ones read -- one region's faces, not the whole part's.
+ * Each MUST red sample point of `faces` (indices, or null for every face) as
+ * fn(x, y, z, area, face): leftoverPoints' sub-triangle points, before any merging.
  */
-function redLeft(topo, result, rot, cls, faces, nears) {
-  const { pos } = topo, off = result.offset, s = FILL.sample, out = nears.map(() => 0);
+function eachRedSample(topo, result, rot, cls, faces, fn) {
+  const { pos } = topo, off = result.offset, s = FILL.sample;
   const seat = (o) => [rot[0] * pos[o] + rot[3] * pos[o + 1] + rot[6] * pos[o + 2] + off.x,
     rot[1] * pos[o] + rot[4] * pos[o + 1] + rot[7] * pos[o + 2] + off.y,
     rot[2] * pos[o] + rot[5] * pos[o + 1] + rot[8] * pos[o + 2] + off.z];
@@ -195,15 +192,54 @@ function redLeft(topo, result, rot, cls, faces, nears) {
     for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
       for (const [u, v] of i + j < n - 1 ? [[i + 1 / 3, j + 1 / 3], [i + 2 / 3, j + 2 / 3]] : [[i + 1 / 3, j + 1 / 3]]) {
         const bu = u / n, bv = v / n, bw = 1 - bu - bv;
-        const x = bw * A[0] + bu * B[0] + bv * C[0], y = bw * A[1] + bu * B[1] + bv * C[1], z = bw * A[2] + bu * B[2] + bv * C[2];
+        const z = bw * A[2] + bu * B[2] + bv * C[2];
         if (z < PLATE_Z) continue;
-        for (let k = 0; k < nears.length; k++) if (!nears[k](x, y, z)) out[k] += a;
+        fn(bw * A[0] + bu * B[0] + bv * C[0], bw * A[1] + bu * B[1] + bv * C[1], z, a, f);
       }
     }
   };
   if (faces) for (const f of faces) one(f);
   else for (let f = 0; f < topo.nFaces; f++) one(f);
+}
+
+/**
+ * The MUST red's area left by each of `nears` ([(x, y, z) => held], mm2 each), summed
+ * straight off the sample points: an area doesn't depend on how they merge into cells,
+ * so this is leftoverPoints' area without the cells. `faces`: as eachRedSample.
+ */
+function redLeft(topo, result, rot, cls, faces, nears) {
+  const out = nears.map(() => 0);
+  eachRedSample(topo, result, rot, cls, faces, (x, y, z, a) => {
+    for (let k = 0; k < nears.length; k++) if (!nears[k](x, y, z)) out[k] += a;
+  });
   return out;
+}
+
+/**
+ * bareArea's { area, total } and, per region of result.regions, its red and what
+ * `built`'s walls leave of it ({ regionTotal, regionBare }, mm2), in ONE pass over
+ * the red: Auto's traced fins need both (their unserved count, the readout), and each
+ * pass tests millions of sample points. `tops` counts the wall-top points measured,
+ * so a caller can tell whether walls were added since.
+ */
+export function bareMeasure(topo, result, rot, opts, built) {
+  const tops = [];
+  for (const w of built.fins ?? []) if (w.kind !== 'sway') for (const p of w.line ?? []) tops.push(p);
+  const near = reachOf(tops, fillReach(Math.max(0, Math.min(1, opts.coverage ?? 0.5))));
+  const cls = classify(topo, result, rot);
+  const regionOf = new Int32Array(topo.nFaces).fill(-1);
+  result.regions.forEach((g, ri) => { for (const f of g.faces) if (regionOf[f] < 0) regionOf[f] = ri; });
+  const regionTotal = new Float64Array(result.regions.length), regionBare = new Float64Array(result.regions.length);
+  let total = 0, area = 0;
+  eachRedSample(topo, result, rot, cls, null, (x, y, z, a, f) => {
+    total += a;
+    const ri = regionOf[f];
+    if (ri >= 0) regionTotal[ri] += a;
+    if (tops.length && near(x, y, z)) return;
+    area += a;
+    if (ri >= 0) regionBare[ri] += a;
+  });
+  return { area, total, regionTotal, regionBare, tops: tops.length };
 }
 
 /**
@@ -737,7 +773,7 @@ export function bareArea(topo, result, rot, opts, built, withPoints = false) {
   const cls = classify(topo, result, rot);
   const sum = (pts) => pts.reduce((s, p) => s + p[3], 0);
   if (!withPoints) {
-    const [total, area] = redLeft(topo, result, rot, cls, null, [() => false, tops.length ? near : () => false]);
+    const { area, total } = bareMeasure(topo, result, rot, opts, built);
     return { area, total };
   }
   const sourceFaces = withPoints ? [] : null;
