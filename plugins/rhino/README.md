@@ -36,6 +36,11 @@ come back in the document's units.
 
 Export: select the part and its fins, **File ▸ Export Selected**, .3mf or .stl.
 
+**No Bridge counterbores** (the site's stepped bridging over a downward counterbore,
+GitHub #504). The steps would be a Boolean cut on your own solid, and Rhino can't be
+tested where the plugins are built, so it's left out rather than shipped untried; a
+counterbore prints as modelled. Model the steps in, or use printfins.com.
+
 ## Install
 
 From a `.yak` file (until it's on the Package Manager): drag it onto Rhino's window, or

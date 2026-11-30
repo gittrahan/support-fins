@@ -54,6 +54,11 @@ together (STL/3MF); the tines overlap the part by 0.01 mm and the slicer merges 
 Edited the part? Press **Read part** before **Insert**: the fins are for the part as it was
 last read.
 
+**No Bridge counterbores** (the site's stepped bridging over a downward counterbore,
+GitHub #504). The steps would be a Boolean cut on your own solid, and SolidWorks can't be
+tested where the plugins are built, so it's left out rather than shipped untried; a
+counterbore prints as modelled. Model the steps in, or use printfins.com.
+
 ## How it runs
 
 ```
