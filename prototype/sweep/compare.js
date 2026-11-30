@@ -3,6 +3,7 @@
  * informational changes.
  *
  *   deno run -A prototype/sweep/compare.js <base.json> <head.json> [--changed <keys.json>]
+ *        [--slow <keys.json>] [--retimed <base2.json,base3.json> <head2.json,head3.json>]
  *
  * Exit 1 when anything blocks. "Blocks" means the branch supports LESS than the
  * base somewhere -- the kind of loss a check on the complaint's own part never
@@ -14,10 +15,19 @@
  * metric comparison, so a base swept before hashes existed still compares on the
  * metrics. A case whose metrics match but whose mesh differs counts as changed
  * (the check_stl pass looks at it) and is listed under info.
+ *
+ * Speed: a case more than SLOW_X times the base's time AND over SLOW_MS blocks, so
+ * a slowdown can't merge unnoticed (the sweep always recorded ms; nothing read it).
+ * One timed run is noisy, so vs-base.sh re-times the flagged cases (`--slow` writes
+ * their keys, `--slow-only` exits after that) and passes the extra runs in with
+ * `--retimed`: each side is then judged on its best run.
  */
-const [baseF, headF] = Deno.args.filter((a) => !a.startsWith('--'));
 const ci = Deno.args.indexOf('--changed');
 const changedOut = ci >= 0 ? Deno.args[ci + 1] : null;
+const flag = (f) => { const i = Deno.args.indexOf(f); return i >= 0 ? Deno.args[i + 1] : null; };
+const positional = Deno.args.filter((a, i) => !a.startsWith('--') && !['--changed', '--slow', '--retimed'].includes(Deno.args[i - 1]) &&
+  Deno.args[i - 2] !== '--retimed');              // --retimed takes two values
+const [baseF, headF] = positional;
 const B = JSON.parse(Deno.readTextFileSync(baseF));
 const H = JSON.parse(Deno.readTextFileSync(headF));
 
@@ -37,10 +47,32 @@ const COV_PTS = 2, COV_HELD = 0.5;
 // part. More deep walls, or the deepest going over 0.1 mm deeper, always blocks. Bare area blocks past 50 mm2 and 5%: small
 // shifts are normal when one wall moves.
 const BARE_MM2 = 50, BARE_FRAC = 0.05, DEEP_MM = 0.1;
+// Speed: more than 2x the base's time and over a second. Below a second a 2x is
+// mostly JIT and load noise; above it the user waits.
+const SLOW_X = 2, SLOW_MS = 1000;
 
-const blocking = { error: [], unserved: [], cov: [], wallLen: [], tines: [], lowTine: [], deep: [], bare: [], vanished: [] };
+// Best time per case over this run and any re-timed runs (vs-base.sh --retimed).
+const ri = Deno.args.indexOf('--retimed');
+const reruns = (list) => (list ? list.split(',').filter(Boolean).map((f) => JSON.parse(Deno.readTextFileSync(f))) : []);
+const [BR, HR] = ri >= 0 ? [reruns(Deno.args[ri + 1]), reruns(Deno.args[ri + 2])] : [[], []];
+const best = (D, runs, k) => Math.min(D[k].ms ?? Infinity, ...runs.map((r) => r[k]?.ms ?? Infinity));
+const runsOf = (runs, k) => 1 + runs.filter((r) => r[k]?.ms != null).length;
+const isSlow = (b, h) => h > SLOW_X * b && h > SLOW_MS;
+const slowKeys = Object.keys(B).filter((k) => H[k] && !B[k].error && !H[k].error && isSlow(best(B, BR, k), best(H, HR, k)));
+const slowOut = flag('--slow');
+if (slowOut) Deno.writeTextFileSync(slowOut, JSON.stringify(slowKeys));
+if (Deno.args.includes('--slow-only')) {
+  console.log(`${slowKeys.length} case(s) over ${SLOW_X}x the base's time and ${SLOW_MS} ms`);
+  Deno.exit(0);
+}
+
+const blocking = { slow: [], error: [], unserved: [], cov: [], wallLen: [], tines: [], lowTine: [], deep: [], bare: [], vanished: [] };
 const info = { mesh: [], traded: [], covUp: [], walls: [], squat: [], tinesUp: [], lenUp: [], lowTineDown: [], lowTopDown: [], grams: [], deepDown: [], bareDown: [] };
 const changed = [];
+for (const k of slowKeys) {
+  const n = Math.min(runsOf(BR, k), runsOf(HR, k));
+  blocking.slow.push([k, `${best(B, BR, k)} -> ${best(H, HR, k)} ms${n > 1 ? ` (best of ${n})` : ''}`]);
+}
 let identical = 0;
 let hashed = 0, sameMesh = 0;
 const strip = (r) => JSON.stringify({ ...r, ms: 0, hash: undefined });
@@ -99,6 +131,7 @@ if (both.some((k) => B[k].deep != null)) {
 }
 
 const LABEL = {
+  slow: `case got SLOWER (>${SLOW_X}x and >${SLOW_MS} ms)`,
   deep: 'walls INSIDE the part rose', bare: 'bare area ROSE',
   deepDown: 'walls inside the part fell', bareDown: 'bare area fell',
   mesh: 'mesh changed, metrics identical',

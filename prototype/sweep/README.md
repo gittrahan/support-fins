@@ -24,6 +24,28 @@ changed case of both builds and blocks on a case that was clean and now fails
 (fused wall, open mesh, tine that misses, off-spec standoff), now builds
 nothing, or loses >2 points of overhang coverage.
 
+**Speed** (compare.js) also blocks: a case more than **2x** the base's time **and
+over 1 s**. Below a second a 2x is mostly JIT and load noise; above it the user
+waits. One timed run beside the other build is noisy, so vs-base.sh re-times the
+flagged cases twice more, base and head one at a time, and judges each side's best
+of three. The load average prints at the top: above ~3 (other suites running),
+treat timings as noise. The sweep's stress models are small, so real parts have
+their own timer:
+
+```sh
+deno run -A prototype/perf/time-real.js                    # vs origin/main, flat + X30, best of 3
+deno run -A prototype/perf/time-real.js --coverage 0,0.5,1 # each coverage, as the sweep's variants
+deno run -A prototype/perf/time-real.js --base <sha> part.stl ...
+```
+
+It runs the app's call (`analyze(topo, 45, rot)`, then `buildFins(... {mode:'auto',
+bedPad:true})`), each build in its own process, base and head alternately, and
+prints each side's best time. It also compares walls, unserved regions, bare area,
+triangles and a mesh hash, and exits 1 when base and head differ, so a speedup can
+show it changed nothing. Parts: the git-ignored real parts it names (castle, buster,
+Voron filter housing), any listed in git-ignored `prototype/perf/parts-extra.txt`
+(names or paths, one a line), or the paths given.
+
 **Info only:** wall count, squat walls, gains, plastic.
 
 **Mesh identity:** each case records a hash of its exact support mesh, and the
