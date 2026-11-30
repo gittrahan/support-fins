@@ -31,7 +31,7 @@ wait
 # each side's best of three runs rather than one run beside the other build.
 deno run -A "$HERE/compare.js" "$WORK/base.json" "$WORK/head.json" --slow "$WORK/slow.json" --slow-only
 RETIMED=()
-if [ "$(cat "$WORK/slow.json")" != "[]" ]; then
+if [ -s "$WORK/slow.json" ] && [ "$(cat "$WORK/slow.json")" != "[]" ]; then
   echo "re-timing them: base and head alternately, twice each"
   for i in 2 3; do
     deno run -A "$HERE/sweep.js" --web "$WORK/base/web" --out "$WORK/base$i.json" --only "$WORK/slow.json" ${SET[@]+"${SET[@]}"} >/dev/null
