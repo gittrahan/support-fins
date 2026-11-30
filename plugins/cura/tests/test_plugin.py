@@ -35,7 +35,12 @@ def rot_x(deg):
 
 
 def lbracket():
-    data = (ROOT / "prototype" / "stress" / "models" / "lbracket.stl").read_bytes()
+    return stl(ROOT / "prototype" / "stress" / "models" / "lbracket.stl")
+
+
+def stl(path):
+    """A binary STL's triangles, (N,3,3) float64 (numpy only: CI's Cura job has no trimesh)."""
+    data = path.read_bytes()
     n = int(np.frombuffer(data, dtype="<u4", count=1, offset=80)[0])
     rec = np.frombuffer(data, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]),
                         count=n, offset=84)
@@ -118,8 +123,7 @@ def test_a_counterbore_on_curas_plate_comes_back_as_steps_to_cut(host):
     and the steps (the cutting mesh's solids) under the part on Cura's plate."""
     import json
     mod, ctx = host
-    from trimesh import load as tload
-    part = np.asarray(tload(HERE.parents[2] / "tests" / "fixtures" / "counterbore_down.stl").triangles)
+    part = stl(ROOT / "tests" / "fixtures" / "counterbore_down.stl")
     cura_part = frames.cura_from_engine(part) + [40, 0, -30]
     soup = frames.part_soup(cura_part.reshape(-1, 3))
     schema = json.loads((HERE.parent / "build" / "SupportFins" / "options.json").read_text(encoding="utf-8"))
@@ -141,8 +145,7 @@ def test_curas_steps_land_on_the_layer_cura_prints_over_a_mid_layer_ceiling(host
     """A 0.3 mm first layer puts the 5.0 ceiling on the middle of 4.9-5.1, which
     CuraEngine prints (checked with CuraEngine 5.13): the slot is that layer."""
     mod, ctx = host
-    from trimesh import load as tload
-    part = np.asarray(tload(HERE.parents[2] / "tests" / "fixtures" / "counterbore_down.stl").triangles)
+    part = stl(ROOT / "tests" / "fixtures" / "counterbore_down.stl")
     options = mod.host_options(ctx, {"layerHeight": 0.2, "bridgeCounterbores": True}, "cura")
     options["levels"] = frames.layer_levels(0.3, 0.2, 15.0)
     options["ceilingOnMiddle"] = "solid"
