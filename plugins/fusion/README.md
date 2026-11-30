@@ -153,3 +153,7 @@ which build Fusion loaded (Stop/Run reloads the add-in's modules).
   the L-bracket at 35° in 52 ms. This build (v0.5.0) has since run there too, in Fusion
   2705.1.25. Intel Macs are untested.
 - Shown, the palette has a status line (ready / jobs run / last error), for debugging.
+- **No Bridge counterbores** (the site's stepped bridging over a downward counterbore,
+  GitHub #504). The steps would be a Boolean cut on your own solid, and this add-in can't
+  be tested where the plugins are built, so it's left out rather than shipped untried; a
+  counterbore prints as modelled. Model the steps in, or use printfins.com.

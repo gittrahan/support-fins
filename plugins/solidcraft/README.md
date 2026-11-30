@@ -68,6 +68,10 @@ From a checkout: `python3 plugins/solidcraft/build.py`, then install
   JSON). A denser body is read again at a coarser chord (0.05 mm, then 0.1, 0.2, … 2 mm) and
   the log says which. The part in the file is that mesh too; for a dense part at full
   quality, export it with SolidCraft's own STL and add **Fins only**.
+- **No Bridge counterbores** (the site's stepped bridging over a downward counterbore,
+  GitHub #504). The export writes the part as modelled, so a downward counterbore gets
+  fins under its ring, not the two steps the site and the command line cut. For the steps,
+  export the part with SolidCraft's own STL and run it through printfins.com.
 
 ## Why an export, not fins in the model
 
