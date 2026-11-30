@@ -13,6 +13,7 @@ import { insidePart, nearestPart, solidClearance } from '../inside.js';
 
 export const CUT_DEPTH = 0.2;
 const SAMPLE = 0.4;       // mm between sample points on a wall face, well under a station
+const TOUCH = 1e-6;       // mm: a body this close to the skin crosses it
 
 /**
  * The first point of `built` (print-space triangle soup, three vertices each) at least
@@ -20,8 +21,12 @@ const SAMPLE = 0.4;       // mm between sample points on a wall face, well under
  * that never crosses the skin costs one solidClearance and no sampling.
  */
 export function bodyCut(topo, rot, offset, built) {
-  const hit = solidClearance(topo, rot, offset, built, 0.25, true);
-  if (!hit || hit.d > 1e-6) return null;
+  // Only "does the body touch the skin" is asked (within TOUCH), so the search reaches
+  // just past that: a pair of triangles farther apart can't be the one that touches,
+  // and the distance work on every pair within a wider reach (a wall's top stands a
+  // gap under the surface all along it) is skipped. The same answer as any wider reach.
+  const hit = solidClearance(topo, rot, offset, built, 10 * TOUCH, true);
+  if (!hit || hit.d > TOUCH) return null;
   const deep = (x, y, z) => insidePart(topo, rot, offset, x, y, z)
     && !nearestPart(topo, rot, offset, x, y, z, CUT_DEPTH);
   for (let i = 0; i + 2 < built.length; i += 3) {

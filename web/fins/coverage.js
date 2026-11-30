@@ -20,28 +20,61 @@ export const PLATE_Z = 0.6;   // a face this low is held by the plate itself
  * reachOf(tops, R)(x, y, z): is there a wall-top point within R of (x, y) in plan
  * and 0..1.5 mm under z? The tops are gridded by plan cell, so a 1M-face mini
  * isn't faces x tops. `add(p)` grows the set (the fill pass adds its walls').
+ *
+ * Each cell keeps its points sorted by z, so a query reads only the ones in its
+ * 0..1.5 mm window (a glove web at X30: 193M points read for 6.7M queries, 10% of
+ * them in the window). The window is found with the same `cz - z` tests the scan
+ * made, so it holds exactly the points the scan would have measured; a point with
+ * a z that isn't a number (it can't be sorted) is measured as before. The answer is
+ * whether any point reaches, so the order they're read in can't change it.
  */
 export function reachOf(tops, R) {
   const cell = Math.max(R, 1), grid = new Map();
   const key = (i, j) => i * 100003 + j;
   const add = (p) => {
     const k = key(Math.floor(p[0] / cell), Math.floor(p[1] / cell));
-    let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(p);
+    let c = grid.get(k); if (!c) grid.set(k, (c = { z: [], odd: null }));
+    const z = p[2];
+    if (z !== z) { (c.odd ??= []).push(p); return; }   // NaN
+    // insert after every point at or below z
+    const a = c.z;
+    let lo = 0, hi = a.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (a[m][2] <= z) lo = m + 1; else hi = m; }
+    a.splice(lo, 0, p);
   };
   for (const p of tops) add(p);
   // (squared distances: Math.hypot is slow, and this runs per red sample x wall point)
   const R2 = R * R;
-  const near = (cx, cy, cz) => {
-    const gi = Math.floor(cx / cell), gj = Math.floor(cy / cell);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      const a = grid.get(key(gi + di, gj + dj));
-      if (!a) continue;
-      for (let k = 0; k < a.length; k++) {
-        const p = a[k], dz = cz - p[2];
+  const reaches = (c, cx, cy, cz) => {
+    const a = c.z;
+    // the first point not more than 1.5 mm under: cz - z falls as z rises
+    let lo = 0, hi = a.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (cz - a[m][2] > 1.5) lo = m + 1; else hi = m; }
+    for (let k = lo; k < a.length; k++) {
+      const p = a[k];
+      if (cz - p[2] < -0.05) break;      // above the window, and so is the rest
+      const dx = cx - p[0], dy = cy - p[1];
+      if (dx * dx + dy * dy <= R2) return true;
+    }
+    if (c.odd) {
+      for (const p of c.odd) {
+        const dz = cz - p[2];
         if (dz < -0.05 || dz > 1.5) continue;
         const dx = cx - p[0], dy = cy - p[1];
         if (dx * dx + dy * dy <= R2) return true;
       }
+    }
+    return false;
+  };
+  const near = (cx, cy, cz) => {
+    const gi = Math.floor(cx / cell), gj = Math.floor(cy / cell);
+    // the query's own cell first: most queries that reach, reach there
+    const own = grid.get(key(gi, gj));
+    if (own && reaches(own, cx, cy, cz)) return true;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      if (di === 0 && dj === 0) continue;
+      const c = grid.get(key(gi + di, gj + dj));
+      if (c && reaches(c, cx, cy, cz)) return true;
     }
     return false;
   };
