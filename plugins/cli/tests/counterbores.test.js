@@ -34,8 +34,11 @@ Deno.test('cli counterbores: a 3MF carries the stepped part', async () => {
 
 Deno.test('cli counterbores: --no-bridge-counterbores and --fins-only keep the part as modelled', async () => {
   const off = await cli(['cb.stl', '-o', 'out.stl', '--no-bridge-counterbores']);
-  assert(off.code === 0 && !off.out.includes('counterbore') && /1 overhang is too shallow/.test(off.out), off.out);
-  assert(readSTL(off.fs.get('out.stl')).length / 9 === modelled, 'as modelled');
+  // as modelled, Auto's traced fins hold the ring: one fin under it
+  assert(off.code === 0 && !off.out.includes('counterbore') && /\b1 wall\b/.test(off.out), off.out);
+  // the part as modelled, then the fin: the file starts with the input's triangles unchanged
+  const outTris = readSTL(off.fs.get('out.stl')), inTris = readSTL(BORE);
+  assert(outTris.length > inTris.length && inTris.every((v, i) => Math.abs(outTris[i] - v) < 1e-3), 'as modelled');
   const only = await cli(['cb.stl', '-o', 'fins.stl', '--fins-only', '--mode', 'full']);
   assert(only.code === 0 && !only.out.includes('counterbore'), only.out);
   assert(readSTL(only.fs.get('fins.stl')).length > 0, 'Full fins the ring: the part is yours to keep as is');
@@ -58,7 +61,7 @@ Deno.test('cli counterbores: a part the steps can\'t be cut from is built as mod
     out: (l) => out.push(l), err: (l) => err.push(l) });
   assert(code === 0, err.join('\n'));
   assert(err.join('\n').includes('counterbores left as modelled'), `warned: ${err}`);
-  assert(!out.join('').includes('bridged in steps') && /too shallow/.test(out.join('')), `as modelled, the ring said bare: ${out}`);
+  assert(!out.join('').includes('bridged in steps') && /\b1 wall\b/.test(out.join('')), `as modelled, Auto's fin holds the ring: ${out}`);
 });
 
 Deno.test('cli counterbores: --help lists the flag', async () => {
