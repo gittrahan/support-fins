@@ -12,9 +12,10 @@
 //   deno run -A .github/scripts/release.js --prepare [1.1.0]    # stamp unreleased in place and rewrite the card in web/index.html; prints the version, or nothing
 //   deno run -A .github/scripts/release.js --commit v1.0.1      # the commit on main that released it (the release commit)
 //   deno run -A .github/scripts/release.js --newest             # the newest released tag, or nothing
+//   PR_BODY=... deno run -A .github/scripts/release.js --check-pr  # fail when a Changelog line in a PR description is too long to release
 //
 // Existing tags come from `git tag --list 'v*'` (the workflow fetches tags first).
-import { CHECKS, nextVersion, releases, stamp, unreleased, withChangelog } from '../../web/changelog.js';
+import { CHECKS, ENTRY_MAX, nextVersion, releases, stamp, unreleased, withChangelog } from '../../web/changelog.js';
 
 const FILE = new URL('../../web/changelog.json', import.meta.url);
 const INDEX = new URL('../../web/index.html', import.meta.url);
@@ -69,6 +70,12 @@ export function changelogLines(body) {
     else out.bad.push(line.trim());
   }
   return out;
+}
+
+/** A PR description's Changelog lines too long for an entry (over ENTRY_MAX characters):
+ *  [{check, text}]. The release would collect them and then fail its test suite. */
+export function overLong(body) {
+  return changelogLines(body).entries.filter((e) => e.text.length > ENTRY_MAX);
 }
 
 /** PRs merged after `since` (ISO time), oldest merge first, as unreleased entries
@@ -159,6 +166,12 @@ if (import.meta.main) {
       await Deno.writeTextFile(FILE, JSON.stringify({ ...data, unreleased: [...unreleased(data), ...out.entries] }, null, 2) + '\n');
     }
     console.log(`collected ${out.entries.length} changelog entries from merged PRs`);
+  } else if (cmd === '--check-pr') {
+    // the PR description comes in through the environment, never pasted into the shell
+    const long = overLong(Deno.env.get('PR_BODY') ?? '');
+    for (const e of long) console.log(`::error::Changelog (${e.check}) line is ${e.text.length} characters; the most a release takes is ${ENTRY_MAX}. Shorten it in the PR description: ${e.text}`);
+    if (long.length) Deno.exit(1);
+    console.log(`changelog lines fit (${ENTRY_MAX} characters at most)`);
   } else if (cmd === '--commit') {
     const sha = await releaseCommit(arg);
     if (!sha) { console.error(`no commit on this branch releases ${arg}`); Deno.exit(1); }
@@ -166,7 +179,7 @@ if (import.meta.main) {
   } else if (cmd === '--newest') {
     console.log(releases(data)[0]?.tag ?? '');
   } else {
-    console.error('usage: release.js --pending | --notes vX.Y.Z | --since | --collect prs.json | --prepare [X.Y.Z] | --commit vX.Y.Z | --newest');
+    console.error('usage: release.js --pending | --notes vX.Y.Z | --since | --collect prs.json | --prepare [X.Y.Z] | --commit vX.Y.Z | --newest | --check-pr');
     Deno.exit(2);
   }
 }

@@ -1,0 +1,28 @@
+name: changelog
+
+# A PR's description carries its `Changelog (check): text` line, and the release run collects
+# it into web/changelog.json, whose test caps an entry at ENTRY_MAX (web/changelog.js)
+# characters. A longer line would only fail the release, after merge; this fails the PR
+# instead. `edited` reruns it when the description is fixed. The body goes in through the
+# environment, never into the shell script.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  line-length:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Changelog lines fit a release
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: deno run -A .github/scripts/release.js --check-pr
