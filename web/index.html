@@ -95,7 +95,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.13</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.14</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -829,8 +829,18 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.13</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.14</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>A SolidCraft plugin: File &gt; Export &gt; Support Fins 3MF or STL writes the part with its fins from inside SolidCraft</li>
+          <li>The Blender and FreeCAD add-ons bridge a downward counterbore in steps too, as the site does (Bridge counterbores, on by default): Blender with a Boolean modifier, FreeCAD with a &quot;stepped&quot; Part Cut of the part.</li>
+          <li>Auto now lays long one-line fins about 9 mm apart that follow each overhang: downhill across faces, arcs under rings, spokes under domes. They cover more (88.6% → 97.7% on the test set) for ~5% more plastic; Coverage sets their spacing.</li>
+          <li>The Cura plugin bridges a downward counterbore in steps too, as the site does (Bridge counterbores, on by default), and follows Cura's own first-layer height.</li>
+          <li>The OrcaSlicer plugin bridges a downward counterbore in steps too, as the site does (Bridge counterbores, on by default).</li>
+          <li>The command line and MCP server cut the stepped bridges into a downward counterbore too, as the site does (`--no-bridge-counterbores` to keep the part as modelled).</li>
+          <li>A counterbore that opens downward is cut into one-layer stepped bridges, so its ceiling prints flat with no supports and nothing to clean up (Bridge counterbores, on by default).</li>
+        </ul>
+        <p class="rel">v1.0.13 <span>2026-11-27</span></p>
         <ul>
           <li>Optional Line anchors add short lower contacts to FDM supports on the model, retaining ordinary gap-only walls with a counted notice when contacts cannot fit.</li>
           <li>Part-attached fins can reach nearby ledges; walls without a verified landing correction remain in place with an inspection notice.</li>

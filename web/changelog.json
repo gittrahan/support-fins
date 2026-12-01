@@ -375,6 +375,54 @@
           "text": "Optional Line anchors add short lower contacts to FDM supports on the model, retaining ordinary gap-only walls with a counted notice when contacts cannot fit."
         }
       ]
+    },
+    {
+      "version": "1.0.14",
+      "date": "2026-12-01",
+      "entries": [
+        {
+          "pr": 510,
+          "date": "2026-11-29",
+          "check": "held",
+          "text": "A counterbore that opens downward is cut into one-layer stepped bridges, so its ceiling prints flat with no supports and nothing to clean up (Bridge counterbores, on by default)."
+        },
+        {
+          "pr": 511,
+          "date": "2026-11-29",
+          "check": "held",
+          "text": "The command line and MCP server cut the stepped bridges into a downward counterbore too, as the site does (`--no-bridge-counterbores` to keep the part as modelled)."
+        },
+        {
+          "pr": 514,
+          "date": "2026-11-30",
+          "check": "held",
+          "text": "The OrcaSlicer plugin bridges a downward counterbore in steps too, as the site does (Bridge counterbores, on by default)."
+        },
+        {
+          "pr": 515,
+          "date": "2026-11-30",
+          "check": "held",
+          "text": "The Cura plugin bridges a downward counterbore in steps too, as the site does (Bridge counterbores, on by default), and follows Cura's own first-layer height."
+        },
+        {
+          "pr": 512,
+          "date": "2026-11-30",
+          "check": "held",
+          "text": "Auto now lays long one-line fins about 9 mm apart that follow each overhang: downhill across faces, arcs under rings, spokes under domes. They cover more (88.6% → 97.7% on the test set) for ~5% more plastic; Coverage sets their spacing."
+        },
+        {
+          "pr": 516,
+          "date": "2026-11-30",
+          "check": "held",
+          "text": "The Blender and FreeCAD add-ons bridge a downward counterbore in steps too, as the site does (Bridge counterbores, on by default): Blender with a Boolean modifier, FreeCAD with a \"stepped\" Part Cut of the part."
+        },
+        {
+          "pr": 508,
+          "date": "2026-11-30",
+          "check": "easy",
+          "text": "A SolidCraft plugin: File > Export > Support Fins 3MF or STL writes the part with its fins from inside SolidCraft"
+        }
+      ]
     }
   ],
   "unreleased": []
