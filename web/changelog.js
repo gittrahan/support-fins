@@ -10,6 +10,11 @@
 //
 //   deno run -A web/changelog.js     rewrite both blocks from changelog.json
 export const CHECKS = ['held', 'stays', 'clean', 'easy', 'all'];
+// An entry's text is one line of at most ENTRY_MAX characters, a highlight's HIGHLIGHT_MAX: the
+// card and the release notes show them whole. tests/changelog.test.js holds the file to them, and
+// the changelog workflow holds a PR's Changelog lines to ENTRY_MAX before the release collects them.
+export const ENTRY_MAX = 240;
+export const HIGHLIGHT_MAX = 160;
 export const VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -1,15 +1,15 @@
 import { assert, assertEquals, assertThrows } from 'jsr:@std/assert';
-import { CHECKS, VERSION_RE, cardHTML, isNewer, nextVersion, releases, stamp, unreleased, versionHTML, withChangelog } from '../web/changelog.js';
+import { CHECKS, ENTRY_MAX, HIGHLIGHT_MAX, VERSION_RE, cardHTML, isNewer, nextVersion, releases, stamp, unreleased, versionHTML, withChangelog } from '../web/changelog.js';
 
 const data = JSON.parse(await Deno.readTextFile(new URL('../web/changelog.json', import.meta.url)));
 
 function wellFormed(e, at) {
   assert(e.pr === undefined || (Number.isInteger(e.pr) && e.pr > 0), `${at}: pr is optional, a positive integer`);
   assert(/^\d{4}-\d{2}-\d{2}$/.test(e.date) && !isNaN(Date.parse(e.date)), `${at}: date`);
-  assert(typeof e.text === 'string' && e.text.length > 0 && e.text.length <= 240 && !e.text.includes('\n'), `${at}: one short line`);
+  assert(typeof e.text === 'string' && e.text.length > 0 && e.text.length <= ENTRY_MAX && !e.text.includes('\n'), `${at}: one short line`);
   assert(CHECKS.includes(e.check), `${at}: check ${e.check}`);
   for (const h of e.highlights ?? []) {
-    assert(typeof h.text === 'string' && h.text.length > 0 && h.text.length <= 160 && !h.text.includes('\n'), `${at}: a highlight is one short line`);
+    assert(typeof h.text === 'string' && h.text.length > 0 && h.text.length <= HIGHLIGHT_MAX && !h.text.includes('\n'), `${at}: a highlight is one short line`);
     assert(h.prs === undefined || (Array.isArray(h.prs) && h.prs.every((n) => Number.isInteger(n) && n > 0)), `${at}: highlight prs`);
   }
 }

@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes, assertThrows } from 'jsr:@std/assert';
-import { changelogLines, collect, notesFor, pendingTags, prepare } from '../.github/scripts/release.js';
-import { releases, withChangelog } from '../web/changelog.js';
+import { changelogLines, collect, notesFor, overLong, pendingTags, prepare } from '../.github/scripts/release.js';
+import { ENTRY_MAX, releases, withChangelog } from '../web/changelog.js';
 
 const entry = (text, extra = {}) => ({ date: '2026-10-28', check: 'held', text, ...extra });
 const main0 = { releases: [], unreleased: [entry('first', { highlights: [{ text: 'a plugin', prs: [3, 4] }, { text: 'no prs' }] }), entry('second', { pr: 7 })] };
@@ -74,6 +74,14 @@ Deno.test('release: a PR description holds its Changelog lines, with their check
     assertEquals(changelogLines(line).entries.length, 1, line);
   }
   assertEquals(changelogLines(null), { entries: [], none: false, bad: [] });
+});
+
+Deno.test('release: a PR Changelog line over ENTRY_MAX is caught before a release collects it', () => {
+  const fits = 'x'.repeat(ENTRY_MAX), long = 'y'.repeat(ENTRY_MAX + 1);
+  const body = `Changelog (held): ${fits}\nChangelog (easy): ${long}\n<!-- Changelog (held): ${long} -->\nChangelog: none`;
+  assertEquals(overLong(body), [{ check: 'easy', text: long }], 'only the parsed line over the limit; comments are skipped');
+  assertEquals(overLong(`Changelog (held):   ${fits}   `), [], 'the trimmed text is what counts');
+  assertEquals(overLong(null), []);
 });
 
 Deno.test('release: collect takes PRs merged after the last release, oldest first, once each', () => {
