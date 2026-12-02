@@ -55,6 +55,25 @@ bounded to 0.01 mm; paint boundaries themselves are not expanded. Conflicting,
 unsupported or uncovered regions use the caller's explicit fallback and return
 diagnostics. This is surface matching, not a native slicer material solver.
 
+The procedural regressions in `tests/contact_generated.test.js` match actual
+traced and gusset tines to bands clipped from the original source triangles,
+with positive and negative contact offsets, exact slot/fallback coverage and
+unchanged ordinary XYZ. Gusset side kisses record their existing -0.01 mm
+physical overlap independently of the configurable top-tine contact offset.
+Registration removes that overlap, leaving only the bounded kiss-search error;
+missing or wrong offset metadata deliberately falls back without moving source
+planes or widening the 0.01 mm association bound. The positive-offset top-tine
+control also retains its existing minimum-length clamp: only its lower strip
+registers within the bound, while the remaining strip and the 0.1 mm unresolved
+paint band use explicit fallback.
+
+Unresolved source regions participate in ownership conflicts, but stay in the
+fallback complement rather than being split out and then reunited with it.
+This avoids redundant coplanar Booleans whose zero-thickness remainder can
+corrupt a later union. The generated-contact regression checks closed solids,
+per-material geometric coverage, total volume and fallback diagnostics without
+relaxing the preservation tolerance.
+
 Bambu/Orca `paint_color` and Prusa `mmu_segmentation` are decoded as subdivision
 trees, retaining inherited regions and extended slot identities. Their extended
 state encodings differ: Bambu uses repeated F extensions, while current Prusa

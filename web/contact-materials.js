@@ -213,20 +213,24 @@ export async function matchContactMaterials(
         }
       }
       const ambiguous = union(conflicts), assigned = [];
-      let rest = source, unresolvedVolume = 0;
+      let rest = source;
       for (const { material, solid } of labeled) {
+        // Unknown paint still participates in conflicts above, but belongs to
+        // the fallback complement below. Splitting it out only to reunite it
+        // with that complement creates redundant coplanar Boolean boundaries:
+        // a zero-thickness remainder can corrupt the subsequent union.
+        if (material === null) continue;
         const clear = own(solid.subtract(ambiguous)), pair = rest.split(clear);
         pair.forEach((s) => owned.add(s));
         pair.forEach(own);
         const [hit, remainder] = pair;
         rest = remainder;
         if (!hit.isEmpty()) {
-          assigned.push({ material: material ?? fallbackMaterial, solid: hit });
-          if (material === null) unresolvedVolume += Math.abs(hit.volume());
+          assigned.push({ material, solid: hit });
         }
       }
       const numerical = Math.max(source.tolerance(), Number.EPSILON * 64) * Math.max(1, source.surfaceArea());
-      unresolvedVolume += Math.abs(rest.volume());
+      const unresolvedVolume = Math.abs(rest.volume());
       if (unresolvedVolume > numerical) {
         diagnostics.push({ role: part.role, code: 'unresolved-contact-material', volume: unresolvedVolume });
       }
