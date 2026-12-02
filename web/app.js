@@ -111,7 +111,9 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
   // Draw picks ANY surface point the user aims at -- including the red overhang
   // faces themselves -- because a drawn breakaway wall sweeps under the line you
   // draw, wherever you draw it; there is no "grippable face" gate to fight.
-  if (drawActive()) {
+  // An armed Lay a face flat outranks Draw: the user pressed it to turn the part,
+  // and the lay disarms itself after one face (#523).
+  if (drawActive() && !layActive()) {
     hoverFace.visible = false;
     drawHover(ev);
     return;
@@ -178,7 +180,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   // Draw / Suggest "+ Add": first click sets the start of a wall on the overhang,
   // second commits it. A breakaway wall sweeps under the line between the two
   // points, so the user draws it straight onto the red overhang -- no face gate.
-  if (drawActive()) {
+  // An armed Lay a face flat takes the click first (#523).
+  if (drawActive() && !layActive()) {
     drawClick(e);
     return;
   }
