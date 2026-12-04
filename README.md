@@ -43,6 +43,11 @@ This FDM option is off by default; STL cannot retain material parts. A different
 grip: check stability and removal on a test print. Source-colour matching is not
 automatic.
 
+Browser exports with **Match contact materials** enabled warn that separately assigned
+contact regions may be too thin for the saved slicer settings. Inspect actual extrusion
+paths, not just coloured surfaces: Classic walls with thin-wall detection off may omit
+these regions. Matching does not change default geometry or slicer profiles.
+
 Material parts are complementary, adjacent volumes: their combined shape preserves
 the original supports, without deliberate overlap between body, tine and interface
 parts. Geometric adjacency does not prove that different polymers will bond or
