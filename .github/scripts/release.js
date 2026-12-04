@@ -12,7 +12,7 @@
 //   deno run -A .github/scripts/release.js --prepare [1.1.0]    # stamp unreleased in place and rewrite the card in web/index.html; prints the version, or nothing
 //   deno run -A .github/scripts/release.js --commit v1.0.1      # the commit on main that released it (the release commit)
 //   deno run -A .github/scripts/release.js --newest             # the newest released tag, or nothing
-//   PR_BODY=... deno run -A .github/scripts/release.js --check-pr  # fail when a Changelog line in a PR description is too long to release
+//   PR_BODY=... deno run -A .github/scripts/release.js --check-pr  # fail when a PR description has no Changelog line, one that doesn't read, or one too long to release
 //
 // Existing tags come from `git tag --list 'v*'` (the workflow fetches tags first).
 import { CHECKS, ENTRY_MAX, nextVersion, releases, stamp, unreleased, withChangelog } from '../../web/changelog.js';
@@ -76,6 +76,20 @@ export function changelogLines(body) {
  *  [{check, text}]. The release would collect them and then fail its test suite. */
 export function overLong(body) {
   return changelogLines(body).entries.filter((e) => e.text.length > ENTRY_MAX);
+}
+
+/** Why a PR description's Changelog lines won't release as written: [message], empty when
+ *  they will. Each would otherwise surface only at the release, after the merge: a missing
+ *  line drops the PR from the notes (and with nothing else waiting, the run has nothing to
+ *  release), an unread line is skipped, and an over-long one fails the release's tests. */
+export function prProblems(body) {
+  const l = changelogLines(body), out = [];
+  if (!l.entries.length && !l.none && !l.bad.length) {
+    out.push('no Changelog line: add `Changelog (check): what a user notices` (check is ' + PR_CHECKS.join(', ') + ') or `Changelog: none` to the PR description');
+  }
+  for (const b of l.bad) out.push(`Changelog line not read (check is ${PR_CHECKS.join(', ')}, and the text can't be empty): ${b}`);
+  for (const e of overLong(body)) out.push(`Changelog (${e.check}) line is ${e.text.length} characters; the most a release takes is ${ENTRY_MAX}. Shorten it in the PR description: ${e.text}`);
+  return out;
 }
 
 /** PRs merged after `since` (ISO time), oldest merge first, as unreleased entries
@@ -168,10 +182,10 @@ if (import.meta.main) {
     console.log(`collected ${out.entries.length} changelog entries from merged PRs`);
   } else if (cmd === '--check-pr') {
     // the PR description comes in through the environment, never pasted into the shell
-    const long = overLong(Deno.env.get('PR_BODY') ?? '');
-    for (const e of long) console.log(`::error::Changelog (${e.check}) line is ${e.text.length} characters; the most a release takes is ${ENTRY_MAX}. Shorten it in the PR description: ${e.text}`);
-    if (long.length) Deno.exit(1);
-    console.log(`changelog lines fit (${ENTRY_MAX} characters at most)`);
+    const problems = prProblems(Deno.env.get('PR_BODY') ?? '');
+    for (const p of problems) console.log(`::error::${p}`);
+    if (problems.length) Deno.exit(1);
+    console.log(`changelog lines read and fit (${ENTRY_MAX} characters at most)`);
   } else if (cmd === '--commit') {
     const sha = await releaseCommit(arg);
     if (!sha) { console.error(`no commit on this branch releases ${arg}`); Deno.exit(1); }
