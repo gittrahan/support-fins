@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes, assertThrows } from 'jsr:@std/assert';
-import { changelogLines, collect, notesFor, overLong, pendingTags, prepare } from '../.github/scripts/release.js';
+import { changelogLines, collect, notesFor, overLong, prProblems, pendingTags, prepare } from '../.github/scripts/release.js';
 import { ENTRY_MAX, releases, withChangelog } from '../web/changelog.js';
 
 const entry = (text, extra = {}) => ({ date: '2026-10-28', check: 'held', text, ...extra });
@@ -82,6 +82,20 @@ Deno.test('release: a PR Changelog line over ENTRY_MAX is caught before a releas
   assertEquals(overLong(body), [{ check: 'easy', text: long }], 'only the parsed line over the limit; comments are skipped');
   assertEquals(overLong(`Changelog (held):   ${fits}   `), [], 'the trimmed text is what counts');
   assertEquals(overLong(null), []);
+});
+
+Deno.test('release: a PR description with no Changelog line, an unread one or an over-long one fails the PR check', () => {
+  const ok = ['Changelog (easy): Lay a face flat works in Draw.', 'Changelog: none', 'Changelog: none -- tests only',
+    '- **Changelog (held):** Tines reach curved undersides.'];
+  for (const body of ok) assertEquals(prProblems(`Fixes #1.\n\n${body}`), [], body);
+  const fails = (body, what) => assertEquals(prProblems(body).length, 1, what);
+  fails('Fixes #523.\n\nNo line at all.', 'missing: the release would leave the PR out (#524)');
+  fails(null, 'empty description');
+  fails('<!-- Changelog (held): example -->', 'only the template comment');
+  fails('Changelog (held): ', 'the unfilled template line');
+  fails('Changelog (hold): Tines grip.', 'an unknown check');
+  fails(`Changelog (easy): ${'y'.repeat(ENTRY_MAX + 1)}`, 'over ENTRY_MAX');
+  assertEquals(prProblems('Changelog (easy): fine\nChangelog (oops): bad').length, 1, 'a good line does not excuse a bad one');
 });
 
 Deno.test('release: collect takes PRs merged after the last release, oldest first, once each', () => {

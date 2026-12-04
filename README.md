@@ -301,8 +301,10 @@ See [the stress runner documentation](prototype/material-stress/README.md).
 `main` preview, not on printfins.com.
 A PR that changes what a user sees says so in its description, one line per change:
 `Changelog (held): Tines now reach the part on curved undersides.` The check in brackets is
-held, stays, clean or easy; `Changelog: none` marks a PR nobody would notice. PRs don't
-edit `web/changelog.json`, so they never conflict on it.
+held, stays, clean or easy; `Changelog: none` marks a PR nobody would notice. Every PR needs
+one or the other: CI fails a PR whose description has neither, a line it can't read, or one
+too long to release (editing the description reruns it). PRs don't edit
+`web/changelog.json`, so they never conflict on it.
 To ship, run Actions > release > Run workflow (version empty for the next patch, or say
 `1.1.0`). It collects the Changelog lines of the PRs merged since the last release (the
 run's summary warns about any PR without one), stamps them under that version, writes the landing card's
