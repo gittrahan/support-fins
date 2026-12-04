@@ -423,6 +423,18 @@
           "text": "A SolidCraft plugin: File > Export > Support Fins 3MF or STL writes the part with its fins from inside SolidCraft"
         }
       ]
+    },
+    {
+      "version": "1.0.15",
+      "date": "2026-12-04",
+      "entries": [
+        {
+          "pr": 524,
+          "date": "2026-12-02",
+          "check": "easy",
+          "text": "In Draw, Rotate > Lay a face flat now works: click a face and the part lays on it, without switching to Auto first."
+        }
+      ]
     }
   ],
   "unreleased": []
