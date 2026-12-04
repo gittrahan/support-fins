@@ -190,9 +190,19 @@ Deno.test('cache: source build identity detects uncommitted engine/schema change
   const turnFrame = await runtimeIdentity();
   assert(turning !== turnFrame, 'shared turning geometry omitted from runtime identity');
   assert(turnFrame === await runtimeIdentity(), 'identity unstable for unchanged files');
+  let materialBuild = await runtimeIdentity();
+  for (const file of ['web/contact-materials.js', 'web/support-material-mesh.js', 'web/threemf/write.js',
+    'plugins/cli/project-materials.js', 'plugins/cli/project-material-records.js']) {
+    await fs.mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+    await fs.writeFile(path.join(dir, file), `changed material precision: ${file}`);
+    const changed = await runtimeIdentity();
+    assert(changed !== materialBuild, `old lossy material cache not invalidated by ${file}`);
+    materialBuild = changed;
+  }
+
   await fs.writeFile(path.join(dir, 'web/fins/sections.js'), 'changed section implementation');
   const sections = await runtimeIdentity();
-  assert(sections !== turnFrame, 'new section module did not invalidate runtime identity');
+  assert(sections !== materialBuild, 'new section module did not invalidate runtime identity');
 }));
 
 
@@ -305,3 +315,121 @@ Deno.test('cache: matched contacts retain several materials per role and reject 
   try{await c.save(2,broken);}catch{failed=true;}assert(failed,'partial matching checkpoint was saved');assert(await c.load(2)===null);
  }
 }));
+
+Deno.test('cache: precise identified materials survive with matching and baked bodies', () =>
+  temporary(async (dir) => {
+    const r = request(dir), c = await open(r);
+    for (const [number, baked] of [[1, false], [2, true]]) {
+      const value = { ...(baked ? converted() : {}), ...materialData() };
+      value.materialParts[0] = {
+        role: 'body',
+        filament: 1,
+        triangles: Float64Array.of(
+          1 / 3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1e-12,
+          0,
+          1 / 3,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1e-12,
+          0,
+        ),
+        vertexIds: Uint32Array.of(0, 1, 2, 3, 4, 5),
+      };
+      value.contactMaterials = { version: 1, fallback: 1, diagnostics: [] };
+      await c.save(number, value);
+      assertEquals(await (await open(r)).load(number), value);
+      const changed = await open(r, 'old-lossy-runtime');
+      assertEquals(await changed.load(number), null);
+    }
+  }));
+
+Deno.test('cache: precise material identities and coordinate metadata are validated', () =>
+  temporary(async (dir) => {
+    const { createHash } = await import('node:crypto');
+    const r = request(dir), c = await open(r);
+    const value = materialData();
+    value.materialParts[0].triangles = Float64Array.from(data.triangles);
+    value.materialParts[0].vertexIds = Uint32Array.of(0, 1, 2);
+    for (
+      const mutate of [(p) => delete p.vertexIds, (p) =>
+        p.vertexIds = [0, 1, 2], (p) =>
+        p.vertexIds = Uint32Array.of(0, 1), (p) =>
+        p.vertexIds = Uint32Array.of(0, 0, 2)]
+    ) {
+      const bad = structuredClone(value);
+      mutate(bad.materialParts[0]);
+      let rejected = false;
+      try {
+        await c.save(1, bad);
+      } catch {
+        rejected = true;
+      }
+      assert(rejected, 'invalid vertex identities saved');
+    }
+    await c.save(1, value);
+    const root = `${r.input}.fins-cache`, file = path.join(root, (await records(root))[0]);
+    const bytes = await fs.readFile(file),
+      size = bytes.readUInt32LE(40),
+      original = JSON.parse(bytes.subarray(44, 44 + size));
+    for (
+      const mutate of [(m) => m.materials.parts[0].precision = 4, (m) =>
+        m.materials.parts[0].vertices = null, (m) =>
+        m.materials.parts[0].vertices--, (m) =>
+        m.materials.version = 99]
+    ) {
+      const meta = structuredClone(original);
+      mutate(meta);
+      const json = Buffer.from(JSON.stringify(meta)), len = Buffer.alloc(4);
+      len.writeUInt32LE(json.length);
+      const body = Buffer.concat([len, json, bytes.subarray(44 + size)]);
+      await fs.writeFile(
+        file,
+        Buffer.concat([bytes.subarray(0, 8), createHash('sha256').update(body).digest(), body]),
+      );
+      assertEquals(
+        await (await open(r)).load(1),
+        null,
+        'valid-checksum corrupt material record reused',
+      );
+    }
+  }));
+
+Deno.test('cache: legacy material v1/v2 decoding remains explicit', () =>
+  temporary(async (dir) => {
+    const { createHash } = await import('node:crypto');
+    const r = request(dir), c = await open(r);
+    for (const version of [1, 2]) {
+      const value = materialData();
+      if (version === 2) value.contactMaterials = { version: 1, fallback: 1, diagnostics: [] };
+      await c.save(version, value);
+      const root = `${r.input}.fins-cache`,
+        file = path.join(root, (await records(root)).find((f) => f.includes(`object-${version}-`)));
+      const bytes = await fs.readFile(file),
+        size = bytes.readUInt32LE(40),
+        meta = JSON.parse(bytes.subarray(44, 44 + size));
+      meta.materials.version = version;
+      for (const p of meta.materials.parts) {
+        delete p.precision;
+        delete p.vertices;
+      }
+      const json = Buffer.from(JSON.stringify(meta)), len = Buffer.alloc(4);
+      len.writeUInt32LE(json.length);
+      const body = Buffer.concat([len, json, bytes.subarray(44 + size)]);
+      await fs.writeFile(
+        file,
+        Buffer.concat([bytes.subarray(0, 8), createHash('sha256').update(body).digest(), body]),
+      );
+      assertEquals(await (await open(r)).load(version), value);
+    }
+  }));

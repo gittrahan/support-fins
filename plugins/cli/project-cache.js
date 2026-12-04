@@ -55,9 +55,11 @@ function encode(key, number, { triangles, offset, stats, baked, diagnostics, mat
   let materials;
   if (materialParts) {
     validateProjectMaterialParts(materialParts, null, triangles.length > 0, contactMaterials);
-    materials = { version: contactMaterials ? 2 : 1, ...(contactMaterials ? { matching: contactMaterials } : {}), parts: materialParts.map(({ triangles, ...part }) => {
-      arrays.push({ values: triangles, width: 4, kind: 'float' });
-      return { ...part, coordinates: triangles.length };
+    materials = { version: 3, ...(contactMaterials ? { matching: contactMaterials } : {}), parts: materialParts.map(({ triangles, vertexIds, ...part }) => {
+      const precision = triangles.BYTES_PER_ELEMENT;
+      arrays.push({ values: triangles, width: precision, kind: 'float' });
+      if (vertexIds !== undefined) arrays.push({ values: vertexIds, width: 4, kind: 'uint' });
+      return { ...part, coordinates: triangles.length, precision, vertices: vertexIds?.length ?? null };
     }) };
   }
   const metadata = Buffer.from(JSON.stringify({ key, number, offset, stats, diagnostics,
@@ -143,9 +145,18 @@ function decode(bytes, key, number) {
     result.baked = conversion;
   }
   if (materials) {
-    if (![1, 2].includes(meta.materials?.version) || !Array.isArray(meta.materials.parts)
-      || (meta.materials.version === 2) !== !!meta.materials.matching) throw new Error('invalid support material checkpoint metadata');
-    result.materialParts = meta.materials.parts.map(({ coordinates, ...part }) => ({ ...part, triangles: array(coordinates, 4) }));
+    if (![1, 2, 3].includes(meta.materials?.version) || !Array.isArray(meta.materials.parts)
+      || meta.materials.version < 3 && (meta.materials.version === 2) !== !!meta.materials.matching) throw new Error('invalid support material checkpoint metadata');
+    result.materialParts = meta.materials.parts.map(({ coordinates, precision, vertices, ...part }) => {
+      if (meta.materials.version < 3) {
+        if (precision !== undefined || vertices !== undefined || part.vertexIds !== undefined) throw new Error('invalid legacy material metadata');
+        return { ...part, triangles: array(coordinates, 4) };
+      }
+      if (![4, 8].includes(precision) || (vertices !== null && vertices !== coordinates / 3)
+        || precision === 8 && vertices === null || part.vertexIds !== undefined) throw new Error('invalid material geometry metadata');
+      return { ...part, triangles: array(coordinates, precision),
+        ...(vertices !== null ? { vertexIds: array(vertices, 4, 'uint') } : {}) };
+    });
     if (meta.materials.matching) result.contactMaterials = meta.materials.matching;
     validateProjectMaterialParts(result.materialParts, null, triangles.length > 0, result.contactMaterials);
   }

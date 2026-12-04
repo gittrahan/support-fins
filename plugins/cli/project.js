@@ -48,8 +48,8 @@ function inverse(m) {
     (d * h - e * g), (b * g - a * h), (a * e - b * d)].map((v) => v / det);
 }
 
-function supportMesh(tris, offset, m) {
-  const inv = inverse(m), points = [];
+function supportMesh(tris, offset, m, vertexIds) {
+  const inv = inverse(m), points = [], ids = vertexIds && Array.from(vertexIds);
   for (let j = 0; j < tris.length; j += 3) {
     const x = tris[j] - offset.x - m[9], y = tris[j + 1] - offset.y - m[10], z = tris[j + 2] - offset.z - m[11];
     points.push([x * inv[0] + y * inv[3] + z * inv[6],
@@ -58,8 +58,11 @@ function supportMesh(tris, offset, m) {
   // A mirrored parent must also mirror the local winding to stay outward in world space.
   const determinant = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6])
     + m[2] * (m[3] * m[7] - m[4] * m[6]);
-  if (determinant < 0) for (let j = 0; j < points.length; j += 3) [points[j + 1], points[j + 2]] = [points[j + 2], points[j + 1]];
-  return meshXML(points);
+  if (determinant < 0) for (let j = 0; j < points.length; j += 3) {
+    [points[j + 1], points[j + 2]] = [points[j + 2], points[j + 1]];
+    if (ids) [ids[j + 1], ids[j + 2]] = [ids[j + 2], ids[j + 1]];
+  }
+  return meshXML(points, null, null, ids ? { precise: true, vertexIds: ids } : undefined);
 }
 
 function pick(items, selectors) {
@@ -425,7 +428,7 @@ async function processProject(input, args, io, report) {
         for (const material of generated.materialParts ?? [{ triangles, filament: p.slot }]) {
           const id = allocate(), label = material.role ? `${name} ${{ body: 'bodies', tine: 'tines', interface: 'top interfaces' }[material.role]}`
             + (generated.contactMaterials ? ` (filament ${material.filament})` : '') : name;
-          const mesh = supportMesh(material.triangles, offset, p.transform);
+          const mesh = supportMesh(material.triangles, offset, p.transform, material.vertexIds);
           own.supports.push(`<object id="${id}" type="model" name="${esc(label)}" p:UUID="${crypto.randomUUID()}">${mesh}</object>`);
           components.push(`<component objectid="${id}" ${prefix}:path="/${SUPPORTS}" ${prefix}:UUID="${crypto.randomUUID()}" transform="${identity.join(' ')}"/>`);
           parts.push(`<part id="${id}" subtype="normal_part">${meta('name', label)}${meta('extruder', material.filament)}`

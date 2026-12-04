@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from 'jsr:@std/assert';
+import { assert, assertEquals, assertRejects, assertThrows } from 'jsr:@std/assert';
+
 import { block, isClosed, isOriented } from './_util.js';
 import { matchContactMaterials } from '../web/contact-materials.js';
 import { indexedSupportMesh } from '../web/support-materials.js';
@@ -167,4 +168,79 @@ Deno.test('contact materials: top interfaces and designed tine separation keep s
     assertEquals(m.diagnostics, []);
     assertEquals(m.parts.map((p) => p.material), ['paint']);
   }
+});
+
+Deno.test('contact materials: rooted contacts retain exact vertices and manifold topology', async () => {
+  const { rootedMaterialTriangles, assertMaterialMesh } = await import('./_material-mesh.js');
+  const { computeFins, optionsFromDialog } = await import('../plugins/shared/engine/fins_entry.js');
+  // Model serialization is intentionally the ordinary six-decimal source path.
+  const source = (await rootedMaterialTriangles()).map((p) => p.map((v) => +v.toFixed(6)));
+  assertEquals(source.length / 3, 56);
+  const options = optionsFromDialog(
+    { layerHeight: .2, nozzle: .4, bridgeCounterbores: false },
+    'cli',
+  );
+  const positions = Float64Array.from(source.flat());
+  const generated = computeFins(positions, options, {
+    supportMaterials: true,
+    interfaceMode: 'all',
+  });
+  const ordinary = computeFins(positions, options);
+  assertEquals(
+    computeFins(positions, options, { supportMaterials: true }).triangles,
+    ordinary.triangles,
+    'material provenance changed default fins',
+  );
+  const beforeMatching = generated.triangles.slice();
+  const shift = Object.values(generated.offset), regions = [];
+  for (let i = 0; i < source.length; i += 3) {
+    regions.push({
+      material: 'filament:2',
+      triangle: source.slice(i, i + 3).map((p) => p.map((v, k) => v + shift[k])),
+    });
+  }
+  const result = await matchContactMaterials(generated.supportSolids, {
+    regions,
+    bodyMaterial: 'filament:1',
+    fallbackMaterial: 'filament:1',
+  });
+  assert(result.parts.some((p) => p.role === 'interface' && p.material === 'filament:2'));
+  assert(result.parts.some((p) => p.role === 'tine' && p.material === 'filament:2'));
+  assert(result.diagnostics.some((d) => d.role === 'interface' && d.volume > 2));
+  for (const p of result.parts) {
+    const vertices = [], faces = [];
+    p.vertexIds.forEach((id, i) => {
+      vertices[id] = p.triangles[i];
+    });
+    for (let i = 0; i < p.vertexIds.length; i += 3) faces.push(p.vertexIds.slice(i, i + 3));
+    assertMaterialMesh(vertices, faces);
+  }
+  assertEquals(generated.triangles, beforeMatching);
+  assertEquals(computeFins(positions, options).triangles, ordinary.triangles);
+});
+
+Deno.test('contact materials: an explicit unknown role does not inherit a known source material', async () => {
+  const regions = patch(-1, 1, 'paint').map((r) => ({ ...r, roleMaterials: { tine: null } }));
+  const result = await matchContactMaterials([...body, ...tine], { ...settings, regions });
+  assert(result.parts.filter((p) => p.role === 'tine').every((p) => p.material === 'fallback'));
+  assert(result.diagnostics.some((d) => d.role === 'tine'));
+});
+
+Deno.test('contact materials: exact mesh validation checks vertex fans without an area cutoff', async () => {
+  const { assertMaterialMesh } = await import('./_material-mesh.js');
+  const tetrahedron = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+  assertMaterialMesh(tetrahedron.map((p) => p.map((v) => v * 2 ** -45)), faces);
+  assertThrows(
+    () => assertMaterialMesh([tetrahedron[0], tetrahedron[1], [2, 0, 0], tetrahedron[3]], faces),
+    Error,
+    'exactly collinear face',
+  );
+  const points = [...tetrahedron, ...tetrahedron.map((p) => p.map((v) => -v))];
+  const separate = [...faces, ...faces.map(([a, b, c]) => [a + 4, c + 4, b + 4])];
+  // Identical XYZ at the contact are valid when the two shells retain distinct IDs.
+  assertMaterialMesh(points, separate);
+  // Both shells still have two oppositely oriented incident faces at every edge.
+  const welded = separate.map((face) => face.map((id) => id === 4 ? 0 : id));
+  assertThrows(() => assertMaterialMesh(points, welded), Error, 'disconnected vertex fan');
 });

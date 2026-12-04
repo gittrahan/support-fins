@@ -32,13 +32,13 @@ export async function projectMaterialParts(generated, slots, sourceRegions = nul
       regions: sourceRegions.map((r) => ({ ...r, triangle: r.triangle.map((p) => p.map((v, k) => v + shift[k])) })),
       bodyMaterial: `filament:${slots.body}`, fallbackMaterial: `filament:${slots.fallback}`,
     });
-    result.materialParts = parts.map(({ role, material, triangles }) => ({ role, filament: /^filament:[1-9]\d*$/.test(material) ? +material.slice(9) : NaN,
-      triangles: Float32Array.from(triangles.flatMap((p) => p.slice(0, 3))) }));
+    result.materialParts = parts.map(({ role, material, triangles, vertexIds }) => ({ role, filament: /^filament:[1-9]\d*$/.test(material) ? +material.slice(9) : NaN,
+      triangles: Float64Array.from(triangles.flatMap((p) => p.slice(0, 3))), vertexIds: Uint32Array.from(vertexIds) }));
     result.contactMaterials = { version: 1, fallback: slots.fallback, diagnostics };
   } else {
     const { parts } = await partitionSupportMaterials(supportSolids);
-    result.materialParts = parts.map(({ role, triangles }) => ({ role, filament: slots[role],
-      triangles: Float32Array.from(triangles.flatMap((p) => p.slice(0, 3))) }));
+    result.materialParts = parts.map(({ role, triangles, vertexIds }) => ({ role, filament: slots[role],
+      triangles: Float64Array.from(triangles.flatMap((p) => p.slice(0, 3))), vertexIds: Uint32Array.from(vertexIds) }));
   }
   validateProjectMaterialParts(result.materialParts, slots, generated.triangles.length > 0, result.contactMaterials);
   return result;
@@ -49,6 +49,7 @@ export function projectMaterialWarnings(parts, args, matching) {
   for (const [role, slot] of [['tine', args.tineExtruder], ['interface', args.interfaceExtruder]]) {
     if (slot != null && !parts.some((p) => p.role === role)) warnings.push(`No ${role} material part was generated for this object.`);
   }
+  if (parts.length && matching) warnings.push('Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.');
   if (matching?.diagnostics.length) warnings.push(`Some contact regions have unresolved or ambiguous source materials; those regions use fallback filament ${matching.fallback}. Inspect their assignments in the slicer.`);
   return warnings;
 }

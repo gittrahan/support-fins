@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertRejects, assertStringIncludes } from 'jsr:@std/assert';
 import { materialFixture, materialCLI } from './_material-fixture.js';
+import { assertRootedMaterialProject } from './_material-precision.js';
 import { computeFins } from '../../shared/engine/fins_entry.js';
 import { projectMaterialParts } from '../project-materials.js';
 import { parseArgs, helpText, run } from '../cli.js';
@@ -74,6 +75,7 @@ for (const sequence of ['by layer','by object']) for (const mirror of [false,tru
     assert(isClosed(triples) && isOriented(triples),'exported support material part is not a closed outward solid');
   }
   assertStringIncludes(r.result.objectResults[0].warnings.join(' '),'reduce tine grip');
+  assert(!r.result.objectResults[0].warnings.some((w)=>w.includes('Separately assigned contact regions')),'fixed roles must not receive the matching advisory');
   if(sequence==='by object')assertStringIncludes(r.result.objectResults[0].warnings.join(' '),'weld');
 });
 
@@ -119,6 +121,10 @@ Deno.test('project materials: failed final write resumes complete role geometry 
     const normalize=async(r)=>(await new ProjectZip(output(r)).text(SUPPORTS)).replace(/p:UUID="[^"]*"/g,'');
     assertEquals(await normalize(resumed),await normalize(fresh));
     assertEquals(resumed.result.objectResults,fresh.result.objectResults);
+    for(const r of [fresh,resumed]) {
+      assertEquals(r.code,0,r.err.join('\n'));
+      assert(!r.result.objectResults[0].warnings.some((w)=>w.includes('Separately assigned contact regions')),'fixed roles must not receive the matching advisory');
+    }
   } finally {await Deno.remove(folder,{recursive:true});}
 });
 
@@ -130,4 +136,23 @@ Deno.test('project materials: negative sequential objects retain baked materials
   assertEquals(r.result.objects[0].materials.map((m)=>m.filament),[1,2,3]);
   assertStringIncludes(r.result.objectResults[0].warnings.join(' '),'baked cuts');
   assertEquals((await new ProjectZip(source).text('3D/Objects/body.model')),(await zip.text('3D/Objects/body.model')));
+});
+
+Deno.test('project materials: fixed rooted parts preserve precision, identities and resume', async () => {
+  const parts = await assertRootedMaterialProject({
+    upright: false,
+    mirror: true,
+    args: [
+      '--fin-extruder',
+      '1',
+      '--tine-extruder',
+      '2',
+      '--interface-extruder',
+      '2',
+      '--interface-mode',
+      'all',
+    ],
+  });
+  assertEquals(new Set(parts.map((p) => p.role)), new Set(['body', 'tine', 'interface']));
+  for (const part of parts) assertEquals(part.filament, part.role === 'body' ? 1 : 2);
 });

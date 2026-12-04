@@ -12,9 +12,24 @@ export function validateProjectMaterialParts(parts, slots, nonempty, matching = 
     if (!part || !['body', 'tine', 'interface'].includes(part.role) || seen.has(key)
       || !Number.isSafeInteger(part.filament) || part.filament < 1
       || slots && (slots.match ? part.filament > slots.count || part.role === 'body' && part.filament !== slots.body : slots[part.role] !== part.filament)
-      || !(part.triangles instanceof Float32Array)
+      || !(part.triangles instanceof Float32Array || part.triangles instanceof Float64Array)
       || !part.triangles.length || part.triangles.length % 9 || !part.triangles.every(Number.isFinite)) {
       throw new Error('invalid support material part');
+    }
+    const ids = part.vertexIds;
+    if (ids !== undefined || part.triangles instanceof Float64Array) {
+      if (!(ids instanceof Uint32Array) || ids.length !== part.triangles.length / 3) {
+        throw new Error('invalid support material vertex identities');
+      }
+      const positions = new Map();
+      for (let i = 0; i < ids.length; i++) {
+        const point = part.triangles.subarray(i * 3, i * 3 + 3), previous = positions.get(ids[i]);
+        if (previous && point.some((v, k) => v !== previous[k])) throw new Error('inconsistent support material vertex identity');
+        if (!previous) positions.set(ids[i], point);
+        if (i % 3 === 0 && (ids[i] === ids[i + 1] || ids[i] === ids[i + 2] || ids[i + 1] === ids[i + 2])) {
+          throw new Error('invalid support material face identities');
+        }
+      }
     }
     seen.add(key);
   }

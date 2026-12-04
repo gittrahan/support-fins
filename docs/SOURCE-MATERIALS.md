@@ -96,6 +96,24 @@ paint onto a new face: consumers must prove geometric containment, and new cut
 surfaces without such evidence remain unresolved. Callers must surface explicit
 fallbacks instead of claiming a guessed material was preserved.
 
+## Generated material parts and printing limits
+
+Project export retains generated material-part coordinates without decimal
+truncation and preserves vertex identities, including through the inverse build
+transform. Resume retains their exact double-precision coordinates and identities.
+This applies to fixed-role assignments and opt-in contact matching; coincident XYZ
+alone do not weld distinct vertices. Original model geometry, paint and saved
+profiles/settings remain unchanged. Matching still requires an explicit fallback
+for unknown, conflicting or uncovered regions, with diagnostics rather than guessed
+material assignments.
+
+Valid 3MF geometry and correct material selection do not guarantee extrusion.
+Slicers may omit separately assigned thin regions, particularly with Classic walls
+and thin-wall detection off. Inspect the actual extrusion preview; thinner features
+may require profile adjustments. Arachne or thin-wall processing may help but do
+not guarantee retention. The application preserves saved source profiles and
+explicit fallback assignments.
+
 Focused verification:
 
 ```sh

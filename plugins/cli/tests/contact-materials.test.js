@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert';
 import { materialCLI, materialFixture } from './_material-fixture.js';
+import { assertRootedMaterialProject } from './_material-precision.js';
 import { ProjectZip } from '../project-zip.js';
 import { openProjectCache } from '../project-cache.js';
 const flags = ['--match-contact-materials', '--contact-fallback-extruder', '3'];
@@ -33,6 +34,9 @@ for (const sequence of ['by layer', 'by object']) {
     const source = await materialFixture({ sequence, paint: () => '8' }),
       r = await materialCLI(source, flags);
     assertEquals(r.code, 0, r.err.join('\n'));
+    const warnings = r.result.objectResults[0].warnings.join(' ');
+    assertStringIncludes(warnings, 'Separately assigned contact regions can be too thin for the saved slicer settings.');
+    assertStringIncludes(warnings, 'Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.');
     const parts = r.result.objects[0].materials;
     assert(parts.some((p) => p.role === 'body' && p.filament === 1));
     assert(parts.some((p) => p.role === 'tine' && p.filament === 2), JSON.stringify(r.result.objectResults));
@@ -75,9 +79,16 @@ Deno.test('matched project materials: unknown painting uses the declared fallbac
     const resumed = await materialCLI(source, [...flags, '--resume'], io),
       fresh = await materialCLI(source, flags);
     assertEquals(resumed.code, 0, resumed.err.join('\n'));
+    assertEquals(fresh.code, 0, fresh.err.join('\n'));
     assertEquals(reused, 1);
     assertEquals(resumed.result.objectResults, fresh.result.objectResults);
-    assertStringIncludes(resumed.result.objectResults[0].warnings.join(' '), 'fallback filament 3');
+    for (const r of [fresh, resumed]) {
+      const warnings = r.result.objectResults[0].warnings.join(' ');
+      assertStringIncludes(warnings, 'fallback filament 3');
+      assertStringIncludes(warnings, 'reduce tine grip');
+      assertStringIncludes(warnings, 'Separately assigned contact regions can be too thin for the saved slicer settings.');
+      assertStringIncludes(warnings, 'Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.');
+    }
     assert(
       resumed.result.objects[0].materials.every((p) =>
         p.role === 'body' ? p.filament === 1 : p.filament === 3
@@ -109,3 +120,24 @@ Deno.test('matched project materials: mirrored negative components preserve cutt
     );
   }
 });
+
+for (const upright of [true, false]) {
+  for (const mirror of [false, true]) {
+    Deno.test(
+      `matched project materials: rooted export/resume, upright=${upright}, mirror=${mirror}`,
+      async () => {
+        await assertRootedMaterialProject({
+          upright,
+          mirror,
+          args: [
+            '--match-contact-materials',
+            '--contact-fallback-extruder',
+            '1',
+            '--interface-mode',
+            'all',
+          ],
+        });
+      },
+    );
+  }
+}

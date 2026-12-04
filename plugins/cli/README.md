@@ -209,6 +209,10 @@ Source meshes, painting and saved print settings are unchanged by these selector
 Omitting them preserves the previous output. `--check` verifies the slot choices;
 partition feasibility and printable extrusion still require generation and slicing.
 
+Generated material parts preserve coordinate precision and vertex identities through
+export and resume; source geometry, paint and saved profiles remain unchanged. See
+[material-part details](../../docs/SOURCE-MATERIALS.md#generated-material-parts-and-printing-limits).
+
 **Match contact materials.** To match tines and top interfaces to the model's
 saved surface assignments, choose an explicit fallback slot:
 
@@ -229,6 +233,13 @@ exterior painting. Matching follows saved surface assignments and applicable
 extrusion-role settings, not a reconstruction of the slicer's interior material
 propagation. Inspect the named role/filament parts in the slicer. No palette slots
 are added, colours guessed, inputs repaired or support bodies recoloured.
+
+Valid 3MF geometry does not guarantee extrusion: slicers may omit separately
+assigned thin regions, particularly with Classic walls and thin-wall detection off.
+Inspect the actual extrusion preview; thinner features may require profile
+adjustments. Arachne or thin-wall processing may help but do not guarantee retention.
+The application preserves saved source profiles and explicit fallback assignments.
+
 Both print sequences keep their existing export and removal caveats. `--check`
 validates the source and fallback slot; matching completeness needs generation.
 Resume retains the matched parts and fallback diagnostics, so a reused result
