@@ -41,6 +41,7 @@ export default {
   "Preparing support parts…": "正在准备支撑部件…",
   "Invalid source filament slot": "源耗材槽位无效",
   "saved material mapping needs review: source geometry, painting or settings changed": "请检查保存的材料映射：源几何、涂色或设置已更改",
+  "Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.": "单独分配材料的接触区域对于已保存的切片设置来说可能过薄。请检查实际挤出路径；使用 Classic（经典）墙生成器且关闭薄壁检测时，这些区域可能被忽略。",
   "Match contact materials": "匹配接触材料",
   "Body filament": "支撑主体耗材",
   "Fallback filament": "备用耗材",

@@ -168,7 +168,13 @@ async function preview() {
     throw error;
   }
 }
-async function download(tag, during = null) {
+const matchingAdvisory = 'Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.';
+async function download(tag, during = null, matching = true) {
+  // Capture the message before snapshot tests switch plates during the export.
+  const expected = await page.evaluate(
+    (key) => ({ text: h.i18n.t(key), base: h.exp.buildExportGeometry().base }),
+    matchingAdvisory,
+  );
   let filename;
   const done = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('download timeout')), 45000);
@@ -188,6 +194,27 @@ async function download(tag, during = null) {
   });
   if (during) await during();
   await done;
+  // Download completion can precede runExport's warning update and finally block.
+  await page.waitForFunction(
+    () => !document.getElementById('export').disabled &&
+      document.getElementById('export-progress').hidden,
+  );
+  const warning = await page.$eval('#export-warning', (e) => ({
+    hidden: e.hidden,
+    text: e.textContent,
+  }));
+  if (matching) {
+    assert(!warning.hidden, `${tag}: matching advisory is hidden`);
+    assert(
+      warning.text.includes(`${expected.base}: ${expected.text}`),
+      `${tag}: missing translated advisory`,
+    );
+  } else {
+    assert(
+      !warning.text.includes(expected.text),
+      `${tag}: matching advisory leaked into a non-matching export`,
+    );
+  }
   const bytes = await Deno.readFile(`${out}/${filename}`), path = `${out}/${tag}.3mf`;
   await Deno.rename(`${out}/${filename}`, path);
   const archive = await unzip(bytes);
@@ -220,6 +247,9 @@ try {
   const first = await download('matched-worker');
   assertEquals(first.read.objects.length, 2);
   assert(first.xml.includes('tines (filament 2)'));
+  await change('match-contact-materials', false);
+  await download('unmatched-worker', null, false);
+  await change('match-contact-materials', true);
   const snapshot = await download('matched-snapshot', async () => {
     await page.evaluate(() => {
       h.plates.addPlate();
@@ -339,6 +369,11 @@ try {
   );
   for (const lang of ['nl', 'de', 'pt', 'zh', 'ar']) {
     await page.evaluate((lang) => h.i18n.setLanguage(lang), lang);
+    await download(`matched-${lang}`);
+    assert(
+      !await page.$eval('#export-warning', (e, key) => e.textContent.includes(key), matchingAdvisory),
+      lang,
+    );
     assert(
       !await page.$eval(
         '#match-materials-fld',
@@ -354,6 +389,9 @@ try {
   await open(true);
   const inline = await download('matched-inline');
   assertEquals(inline.xml, first.xml);
+  await change('match-contact-materials', false);
+  await download('unmatched-inline', null, false);
+  await change('match-contact-materials', true);
   console.log('PASS identical worker/inline assigned geometry');
   assertEquals(errors, []);
 } finally {

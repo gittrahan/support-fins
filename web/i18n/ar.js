@@ -47,6 +47,7 @@ export default {
   "Preparing support parts…": "جارٍ تجهيز أجزاء الدعامات…",
   "Invalid source filament slot": "موضع خيط المصدر غير صالح",
   "saved material mapping needs review: source geometry, painting or settings changed": "يجب مراجعة ربط المواد المحفوظ: تغيرت هندسة المصدر أو تلوينه أو إعداداته",
+  "Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.": "قد تكون مناطق التلامس المعيّنة بشكل منفصل أرق مما تسمح به إعدادات برنامج التقطيع المحفوظة. تحقّق من مسارات البثق الفعلية؛ فقد يُسقط مولّد الجدران Classic هذه المناطق عند تعطيل اكتشاف الجدران الرقيقة.",
   "Match contact materials": "مطابقة مواد التلامس",
   "Body filament": "خيط جسم الدعامة",
   "Fallback filament": "الخيط البديل",

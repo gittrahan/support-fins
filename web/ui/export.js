@@ -213,6 +213,7 @@ const FORMATS = {
       const result = matching ? assignedBrowserParts(await partitionSupportExport(g.finTris, settings, { matching }), matching.palette)
         : hasSupportRoles(g.finTris) ? await partitionSupportExport(g.finTris, settings) : null;
       const materialParts = result?.parts ?? null;
+      if (matching && materialParts?.length) exportWarnings.push(`${g.base}: ${t('Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.')}`);
       if (result?.diagnostics?.length) document.dispatchEvent(new CustomEvent('materialwarning', { detail: { fallback: matching.fallbackMaterial.slice(9) } }));
       if (result?.warnings?.narrowTines) exportWarnings.push(`${g.base}: ${t('Some tine sections are narrower than the selected nozzle or fall between layers. The slicer may omit grip contacts. Check every tine material in preview before printing.')}`);
       else if (result?.warnings?.status === 'incomplete') exportWarnings.push(`${g.base}: ${t('Tine printability could not be checked. Inspect every tine material in slicer preview before printing.')}`);

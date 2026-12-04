@@ -24,6 +24,7 @@ export default {
   "Preparing support parts…": "Stützenteile werden vorbereitet…",
   "Invalid source filament slot": "Ungültiger Quellfilamentplatz",
   "saved material mapping needs review: source geometry, painting or settings changed": "Gespeicherte Materialzuordnung prüfen: Quellgeometrie, Bemalung oder Einstellungen wurden geändert",
+  "Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.": "Separat zugewiesene Kontaktbereiche können für die gespeicherten Slicer-Einstellungen zu dünn sein. Prüfen Sie die tatsächlichen Extrusionsbahnen; bei der Wandgenerierung Classic mit deaktivierter Erkennung dünner Wände können diese Bereiche entfallen.",
   "Match contact materials": "Kontaktmaterialien zuordnen",
   "Body filament": "Filament für Stützkörper",
   "Fallback filament": "Ersatzfilament",

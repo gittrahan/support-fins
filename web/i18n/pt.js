@@ -28,6 +28,7 @@ export default {
   "Preparing support parts…": "A preparar peças dos suportes…",
   "Invalid source filament slot": "Posição de filamento de origem inválida",
   "saved material mapping needs review: source geometry, painting or settings changed": "revise o mapeamento de materiais salvo: a geometria, a pintura ou as configurações de origem mudaram",
+  "Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.": "As regiões de contato atribuídas separadamente podem ser finas demais para as configurações salvas do fatiador. Verifique os caminhos reais de extrusão; o gerador de paredes Classic com a detecção de paredes finas desativada pode omiti-las.",
   "Match contact materials": "Combinar materiais de contato",
   "Body filament": "Filamento do corpo",
   "Fallback filament": "Filamento alternativo",

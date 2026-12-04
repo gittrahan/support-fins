@@ -32,6 +32,7 @@ export default {
   "Preparing support parts…": "Steunonderdelen voorbereiden…",
   "Invalid source filament slot": "Ongeldige bronfilamentsleuf",
   "saved material mapping needs review: source geometry, painting or settings changed": "opgeslagen materiaalkoppeling moet worden gecontroleerd: brongeometrie, beschildering of instellingen zijn gewijzigd",
+  "Separately assigned contact regions can be too thin for the saved slicer settings. Check actual extrusion paths; Classic walls with thin-wall detection off may omit them.": "Afzonderlijk toegewezen contactgebieden kunnen te dun zijn voor de opgeslagen slicerinstellingen. Controleer de werkelijke extrusiepaden; bij de wandgenerator Classic met detectie van dunne wanden uitgeschakeld kunnen deze gebieden worden weggelaten.",
   "Match contact materials": "Contactmaterialen afstemmen",
   "Body filament": "Filament voor steunlichaam",
   "Fallback filament": "Terugvalfilament",
