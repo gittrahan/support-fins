@@ -17,8 +17,8 @@ name: release
 #       PRs merged since wait for the next run.
 #   Nothing unreleased: running it again finishes a release that failed after its commit
 #       (tag, live, builds); when there is nothing to finish either, the run ends green with
-#       a "nothing to release" notice (every PR passed changelog.yml, so none waiting means
-#       no PR since changed anything a user sees). Use Run
+#       a "nothing to release" notice (changelog.yml fails a PR with no line, so none
+#       waiting should mean no PR since changed anything a user sees). Use Run
 #       workflow, not "Re-run jobs": a re-run checks out the commit before the release.
 #
 # The release commit is pushed with GITHUB_TOKEN, so test.yml doesn't run on it; the suite
@@ -97,8 +97,9 @@ jobs:
             sha=''
             if [ -n "$newest" ]; then sha=$(deno run -A .github/scripts/release.js --commit "$newest"); fi
             if [ "$pending" = "[]" ] && { [ -z "$newest" ] || [ "$live" = "$sha" ]; }; then
-              # Every merged PR's description passed the changelog check, so nothing waiting
-              # means nothing a user would notice changed since $newest. Not a failure.
+              # No merged PR since $newest has a Changelog entry: nothing user-facing to ship,
+              # not a failure. changelog.yml fails a PR with no line, and --collect above still
+              # warns on this run's summary about any merged PR without one.
               echo "::notice::nothing to release: no merged PR since $newest has a Changelog entry, and $newest is live"; exit 0
             fi
             echo "nothing unreleased; finishing $newest"; exit 0
