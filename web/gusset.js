@@ -41,6 +41,9 @@ import { loftExtrude } from './solids.js';
 import { markSupportRole, separateSupportRoles } from './support-roles.js';
 import { SWAY } from './sway.js';
 
+// Existing side-kiss overlap, independent of PROP's configurable top-tine offset.
+const SIDE_CONTACT_OFFSET = -0.01;
+
 export const GUSSET = {
   angle: 50,          // deg from level, the underside's climb: steeper than the 45 a printer holds
   minAngle: 45,       // ...and a setting may not go flatter than this
@@ -199,14 +202,14 @@ export function gussetAt(w, o, side, tris, opts) {
   for (const bot of sideTineLevels(zLo, zHi, layerH)) {
     const tp = bot + layerH;
     const e = kissEnds(topo, rot, offset, ox, oy, ax, ay, bot, tp,
-                       { half: tw, back: SWAY.tineOverlap, reach: u0 + SWAY.tineReach });
+                       { half: tw, back: SWAY.tineOverlap, reach: u0 + SWAY.tineReach, contactOffset: SIDE_CONTACT_OFFSET });
     if (Math.max(...e.bot, ...e.top) > u0 + SWAY.tineSpanMax) continue;   // a bridge, not a tine
     const P = (a, b, zz) => [ox + ax * a - ay * b, oy + ay * a + ax * b, zz];
     const outline = (h) => [[-SWAY.tineOverlap, -tw], [e[h][0], -tw], [e[h][1], tw], [-SWAY.tineOverlap, tw]];
     const local = [];
     loftExtrude(outline('bot'), outline('top'), bot, tp, P, local);
     // a side tine is a tine: it prints in the tine material, as sway.js's do
-    if (separateSupportRoles()) markSupportRole(local, 0, 'tine', { direction: [ax, ay, 0], footprint: [
+    if (separateSupportRoles()) markSupportRole(local, 0, 'tine', { direction: [ax, ay, 0], surfaceOffset: SIDE_CONTACT_OFFSET, footprint: [
       P(e.bot[0], -tw, bot), P(e.bot[1], tw, bot), P(e.top[1], tw, tp), P(e.top[0], -tw, tp),
     ] });
     pushOutward(local, out);
