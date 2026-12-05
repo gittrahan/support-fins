@@ -141,9 +141,10 @@ export function seatedSweep(top, floor, route, minH, tris, details = {}) {
  * only when at least 90% of the bottom probes exceed the ordinary foot's reach;
  * this does not retune the existing permissible tilt of a partially seated foot.
  */
-export function seatPartWall(mold, tris, layer = PROP.tineH, minH = PROP.minHeight, keepClear = null) {
+export function seatPartWall(mold, tris, layer = PROP.tineH, minH = PROP.minHeight, keepClear = null, construction = null) {
   const ordinary = [], details = {};
-  if (!sweepBetween(mold.top, mold.floor, ordinary, minH, null, null, tris, details)) return { ok: false };
+  if (!sweepBetween(mold.top, mold.floor, ordinary, minH, null, null, tris, details, construction)) return { ok: false };
+  if (construction) construction.seat = { top: mold.top, floor: mold.floor, route: null };
   const unchanged = { ok: true, triangles: ordinary, ...mold, bodyEnd: details.bodyEnd, anchorsSkipped: details.anchorsSkipped ?? 0 };
   const fallback = reason => ({ ...unchanged, seatingSkipped: 1, seatingReason: reason });
   if (!(PROP.footGap > 0) || PROP.tineDir === 'vertical' || !(layer > 0)) return unchanged;
@@ -224,6 +225,7 @@ export function seatPartWall(mold, tris, layer = PROP.tineH, minH = PROP.minHeig
     } catch (_) { continue; } // open/inconsistent sections cannot certify a route
     const seated = {};
     const withAnchors = PROP.bottomAnchors ? seatedSweep(dense, floor, route, minH, tris, seated) : null;
+    if (construction) construction.seat = { top: dense, floor, route, requiresRoutedValidation: true };
     return { ok: true, triangles: withAnchors ?? triangles, bodyEnd: seated.bodyEnd ?? triangles.length,
       anchorsSkipped: withAnchors ? seated.anchorsSkipped : 0, top: dense, floor, route };
   }

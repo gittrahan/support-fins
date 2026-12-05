@@ -7,20 +7,22 @@
  * Contacts are in the same print space as the vertices; placement moves both.
  */
 import { PROP } from './prop/config.js';
+import { recordRoofSupportEmission, copyRoofSupportVertex } from './fins/roof/support-ownership.js';
 
 export const separateSupportRoles = () => PROP.tineDir !== 'vertical'
   && (PROP.iface === 'tines' || PROP.separateTines === true);
 
 export function recordSupportSolid(out, from = 0) {
-  if (!separateSupportRoles() || from === out.length) return;
+  if (!separateSupportRoles() || from === out.length) { recordRoofSupportEmission(out, from); return; }
   // An outer orientation/append helper may receive an already recorded solid.
-  if (out.slice(from).every((p) => p[4])) return;
+  if (out.slice(from).every((p) => p[4])) { recordRoofSupportEmission(out, from); return; }
   const record = { role: 'body' }, vertices = new Map();
   for (let i = from; i < out.length; i++) {
     const p = out[i];
-    if (!vertices.has(p)) vertices.set(p, [p[0], p[1], p[2], p[3] ?? 0, record]);
+    if (!vertices.has(p)) vertices.set(p, copyRoofSupportVertex(p, [p[0], p[1], p[2], p[3] ?? 0, record]));
     out[i] = vertices.get(p);
   }
+  recordRoofSupportEmission(out, from);
 }
 
 /** Contact describes the generated attachment, not a guessed source material. */
@@ -50,6 +52,6 @@ export function moveSupportTriangles(tris, x, y) {
       }
       q[4] = records.get(p[4]);
     }
-    return q;
+    return copyRoofSupportVertex(p, q);
   });
 }

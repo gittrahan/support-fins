@@ -283,3 +283,20 @@ Deno.test('draw: a fill line (under) that crosses a gap between two shelves stil
   const r = drawnWall([-8, 5, 10], [8, 5, 10], topo.pos, 0, { under: true });
   assert(r.ok, `a fill wall across the gap should build: ${r.reason}`);
 });
+
+// The optional candidate context must reach the inner builder on BOTH paths.
+// The ordinary caller still gets exactly the same geometry when observation is on.
+Deno.test('draw: construction context forwards with and without explicit levels', () => {
+  const { topo, y, z } = tiltedBlock();
+  for (const levels of [undefined, [0, 0.3, 0.5, 0.7]]) {
+    const opts = { tines: false, levels };
+    const before = JSON.stringify(opts), construction = { floors: [] };
+    const args = [[-8, y, z], [8, y, z], topo.pos, 0, opts];
+    const ordinary = drawnWall(...args);
+    const observed = drawnWall(...args, construction);
+    assert(ordinary.ok && observed.ok, 'both callers build');
+    assert(construction.floors.length > 0, 'context reached floorLine');
+    assert(JSON.stringify(observed) === JSON.stringify(ordinary), 'observation changed geometry');
+    assert(JSON.stringify(opts) === before, 'caller options changed');
+  }
+});

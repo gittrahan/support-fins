@@ -448,13 +448,13 @@
     <!-- Suggest + Draw mix: place extra walls by hand where auto-placement missed.
          Shown only in Suggest mode (toggled in ui/settings.js). Per-fin removal (Auto only,
          shown via ui/remove.js syncRemoveUI): arm a click-to-remove mode, hover lights a
-         fin red, click drops just that one; Restore all brings every one back. -->
+         fin and its dependent contacts red; clicking removes them. Restore all brings them back. -->
     <button data-tip-pic="add-walls" data-i18n-title class="btn sm" id="augment-toggle" hidden data-search="Add walls by hand"
             data-i18n-title title="Place extra breakaway walls by hand, on top of the auto-placed ones.">+ Add walls by hand</button>
     <div id="remove-fins-controls" hidden>
       <div class="draw-btns">
         <button data-tip-pic="remove-fins" class="btn sm" id="remove-fins-toggle" hidden data-search="Remove fins"
-                data-i18n-title title="Click a fin to remove just that one. Esc or right-click cancels."><span data-i18n="Remove fins">Remove fins</span></button>
+                data-i18n-title title="Click a fin to remove it and any supports resting on it. Esc or right-click cancels."><span data-i18n="Remove fins">Remove fins</span></button>
         <button data-tip-pic="restore-fins" class="btn sm" id="restore-fins" hidden data-i18n-title
                 title="Bring back every fin removed in this orientation."><span data-i18n="Restore all">Restore all</span></button>
       </div>

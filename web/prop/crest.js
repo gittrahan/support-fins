@@ -91,7 +91,7 @@ export function markInterface(out, from = 0) {
  * A wall's crest sections, one per station (null where it has none), as tagged
  * closed solids: one per run of consecutive crest stations.
  */
-export function emitCrest(sections, out) {
+export function emitCrest(sections, out, capture = null) {
   const from = out.length;
   for (let i = 0; i < sections.length; ) {
     let j = i;
@@ -102,6 +102,8 @@ export function emitCrest(sections, out) {
       if (separateSupportRoles()) markSupportRole(out, start, 'interface', { direction: [0, 0, 1], footprint:
         [...run.map((s) => s[1]), ...run.toReversed().map((s) => s[2])]
           .map((p) => [p[0], p[1], p[2] + PROP.gap]) });
+      // Optional observation of the actual emitted run, never an alternate mesh.
+      capture?.({ first: i, sections: run, start, end: out.length });
     }
     i = j + 1;
   }

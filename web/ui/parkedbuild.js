@@ -15,7 +15,8 @@ import * as THREE from 'three';
 import { analyze } from '../overhangs.js';
 import { findIslands } from '../islands.js';
 import { buildFins } from '../fins.js';
-import { assignKeys, matchRemoved } from './finkeys.js';
+import { assignKeys } from './finkeys.js';
+import { filteredTriangles, matchRemoval } from './finfilter.js';
 import { finOpts, workerTopology, buildPending } from './finbuild.js';
 import { sweepDrawn, printTriangles } from './walls.js';
 import { threshold } from './part.js';
@@ -151,11 +152,8 @@ function land(j, built) {
     let gone = new Set();
     if (finMode !== 'draw') {
       const records = assignKeys((built.fins ?? []).map((f) => ({ ...f })));
-      gone = new Set(matchRemoved(records, new Set(s.state.removedSigs)).keys());
-      for (const r of records) {
-        if (gone.has(r.id)) continue;
-        for (const [lo, hi] of r.triRanges ?? []) for (let t = lo; t < hi; t++) tris.push(built.triangles[t]);
-      }
+      gone = matchRemoval(records, new Set(s.state.removedSigs)).ids;
+      for (const vertex of filteredTriangles(built.triangles, records, gone).tris) tris.push(vertex);
     }
     // its hand-placed supports where walls.js drawShown would show them
     const walls = s.state.walls;

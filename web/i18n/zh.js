@@ -134,7 +134,7 @@ export default {
   "Where the pad meets the part's underside. Positive bites in to hold harder; 0 is flush; negative leaves a gap that snaps off cleaner.": "底板垫与零件底面相接的位置。正值＝咬入零件，固定更牢；0＝齐平；负值＝留出间隙，折断时更干净。",
   "How far the pad spreads past the part's contact with the plate. More spread = more plate grip.": "底板垫向外超出零件与热床接触区的范围。外扩越大＝在热床上粘得越牢。",
   "Place extra breakaway walls by hand, on top of the auto-placed ones, to hold a spot you care about or stiffen a tall part. Drag along the underside to draw a wall.": "在自动放置的支撑之外，手动添加额外的易拆墙，用来托住你关心的部位或加固高瘦的零件。沿底面拖动即可画出一堵墙。",
-  "Click a fin to remove just that one. Esc or right-click cancels.": "点击某片鳍片即可只删除它。按 Esc 或右键取消。",
+  "Click a fin to remove it and any supports resting on it. Esc or right-click cancels.": "点击某片鳍片即可删除它及其承托的支撑。按 Esc 或右键取消。",
   "Sideways clearance between the pad and the part's first layer. 0.12mm lets first-layer squish just close it, the way a slicer brim holds; bigger comes off easier and holds less. Under 0.1mm most slicers merge the gap and the pad welds on. 0 = no gap (Pad grip decides).": "底板垫与零件首层之间的侧向间隙。0.12 mm 时首层的挤压刚好把缝隙填上，就像切片软件的贴边（Brim）那样固定零件；间隙更大则更容易拆除，但固定效果更弱。小于 0.1 mm 时多数切片软件会把缝隙合并，垫子会焊死在零件上。0 = 不留间隙（由「底板垫咬入」决定）。",
   "Click this, then click a face to set it flat on the bed. Off by default so a stray click can't re-lay the part.": "先点这里，再点击一个面，即可把它平放到热床上。默认关闭，以免误点把零件重新摆位。",
   "The tines grab onto the part and bend away when you snap the supports off.": "齿会咬住零件，在折断支撑时随之弯开。",

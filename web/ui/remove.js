@@ -1,6 +1,6 @@
 import { t } from './i18n.js';
 /**
- * Per-fin removal (Auto): click a fin to drop just that one.
+ * Per-fin removal (Auto): click a fin to drop it and contacts that rely on it.
  *
  * The fin mesh lives in finbuild.js and the modes in settings.js. Everything
  * the removal feature itself owns -- records, signatures, the hover overlay,
@@ -17,7 +17,8 @@ import { lastBuilt, finMesh, setFinTris } from './finbuild.js';
 import { clearPreview, syncDrawControls } from './walls.js';
 import { updateReadout } from './readout.js';
 import { histPush } from './history.js';
-import { assignKeys, matchRemoved } from './finkeys.js';
+import { assignKeys } from './finkeys.js';
+import { filteredTriangles, matchRemoval, removalPreviewTriangles } from './finfilter.js';
 import { setMove } from './move.js';
 import { onLockChange } from './lock.js';
 
@@ -32,7 +33,7 @@ import { onLockChange } from './lock.js';
 // (ui/finkeys.js), so the filter never has to track an id across rebuilds.
 let finRecords = [];        // [{id, kind, triRanges, line, height, sig}], one per auto fin
 export let removedSigs = new Set(); // spatial signatures of fins the user clicked away
-export let removedIds = new Set();  // ids removed in the CURRENT build (derived in applyBuilt)
+export let removedIds = new Set();  // explicit and dependent ids hidden in the CURRENT build
 let removedBy = new Map();          // id -> the removed sig it matched (ui/finkeys.js), for Restore
 export let removeMode = false;      // armed: hover highlights a fin red, click removes it
 let hoverFinMesh = null;     // red translucent overlay of the fin under the pointer
@@ -47,30 +48,11 @@ const hoverFinMaterial = new THREE.MeshStandardMaterial({
   polygonOffsetFactor: -4, polygonOffsetUnits: -4, clippingPlanes: clip,
 });
 
-/** Flatten the KEPT fin records' triangle segments into one vertex array, tagging
- *  each triangle with its owning record so a pick can map faceIndex → fin. */
-function filteredTriangles(allTris, records, removed) {
-  const tris = [];
-  const map = [];   // triangle index → record index
-  for (let i = 0; i < records.length; i++) {
-    if (removed.has(records[i].id)) continue;
-    for (const [lo, hi] of (records[i].triRanges ?? [])) {
-      for (let t = lo; t < hi; t += 3) {
-        tris.push(allTris[t], allTris[t + 1], allTris[t + 2]);
-        map.push(i);
-      }
-    }
-  }
-  return { tris, map };
-}
-
-/** The original (unfiltered) triangles of one fin record, for the hover overlay. */
+/** The original triangles that a removal click would hide, for the hover overlay. */
 function finTrisForRecord(rec) {
-  const out = [];
-  if (!lastBuilt) return out;
-  for (const [lo, hi] of (rec.triRanges ?? []))
-    for (let t = lo; t < hi; t++) out.push(lastBuilt.triangles[t]);
-  return out;
+  return lastBuilt
+    ? removalPreviewTriangles(lastBuilt.triangles, finRecords, rec.id, removedIds)
+    : [];
 }
 
 /** Re-filter lastBuilt into finMesh with NO worker round-trip. Called on each
@@ -167,7 +149,7 @@ export function hoverRemove(ev) {
   }
 }
 
-/** Remove-fins mode: one click drops just the fin under the pointer. */
+/** Drop the picked fin and any roof contacts that depend on it. */
 export function clickRemove(ev) {
   const rec = pickFin(ev);
   if (!rec || !rec.sig) return;
@@ -198,8 +180,9 @@ export function adoptFins(built) {
  *  an exact sig match, so a removal holds when a gap change moves the wall tops
  *  (ui/finkeys.js). */
 function matchRecords() {
-  removedBy = matchRemoved(finRecords, removedSigs);
-  removedIds = new Set(removedBy.keys());
+  const matched = matchRemoval(finRecords, removedSigs);
+  removedBy = matched.by; // Explicit signatures only: implicit children restore with their root.
+  removedIds = matched.ids;
 }
 
 /** No auto fins on screen (fins off, or Draw mode): no records to pick from. */

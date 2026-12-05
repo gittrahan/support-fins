@@ -258,6 +258,74 @@ export function bareMeasure(topo, result, rot, opts, built) {
 }
 
 /**
+ * Generation-local bareMeasure replay for immutable measurement sessions. Own
+ * the source/settings and sample with the SAME eachRedSample equations/order.
+ * Only reach booleans are reused, never a subtracted area (which would change
+ * floating accumulation order). Non-prefix trials rebuild the mask; a rejected
+ * trial therefore cannot grant reach to a later proposal. No commit authority
+ * or caller-owned line/measurement array is retained here.
+ *
+ * At most 262144 samples (~11 MiB including reach bits), allocated in chunks.
+ * Larger models use ordinary bareMeasure, not partial/truncated sampling.
+ * Ordinary bareMeasure callers and the fill pass are unchanged.
+ */
+export function createBareMeasureSampler(topo, result, rot, opts, maxSamples = 262144) {
+  if (!Number.isInteger(maxSamples) || maxSamples < 0 || maxSamples > 262144) throw new RangeError('Invalid sample cache bound');
+  const topology = { nFaces: topo.nFaces, pos: Float64Array.from(topo.pos), area: Float64Array.from(topo.area) };
+  const analysis = { offset: { ...result.offset }, over: Array.from(result.over),
+    coverageClasses: Array.from(classify(topo, result, rot)),
+    regions: result.regions.map(r => ({ faces: Array.from(r.faces) })) };
+  const rotation = Array.from(rot), options = { coverage: opts.coverage };
+  const settings = [FILL.sample, FILL.denseReach, PROP.maxUnsupportedSpan];
+  const regionOf = new Int32Array(topology.nFaces).fill(-1);
+  analysis.regions.forEach((g, ri) => { for (const f of g.faces) if (regionOf[f] < 0) regionOf[f] = ri; });
+  const regionTotal = new Float64Array(analysis.regions.length), chunks = [], CHUNK = 4096;
+  let count = 0, total = 0, overflow = maxSamples === 0;
+  // Stop the ORIGINAL iterator as soon as the cache overflows. A private
+  // sentinel avoids a redundant unbounded scan without duplicating subdivision
+  // equations or assuming a geometric sample-count bound. Zero opts out early.
+  const full = {};
+  if (!overflow) try {
+    eachRedSample(topology, analysis, rotation, analysis.coverageClasses, null, (x, y, z, a, f) => {
+      if (count === maxSamples) throw full;
+      const ci = Math.floor(count / CHUNK), j = count % CHUNK * 5, ri = regionOf[f];
+      const chunk = chunks[ci] ??= new Float64Array(Math.min(CHUNK, maxSamples - count) * 5);
+      chunk[j] = x; chunk[j + 1] = y; chunk[j + 2] = z; chunk[j + 3] = a; chunk[j + 4] = ri;
+      total += a;
+      if (ri >= 0) regionTotal[ri] += a;
+      count++;
+    });
+  } catch (error) {
+    if (error !== full) throw error;
+    overflow = true;
+    chunks.length = 0;
+  }
+  const held = new Uint8Array(overflow ? 0 : count);
+  let previous = [];
+  return built => {
+    if (overflow || !settings.every((v, i) => v === [FILL.sample, FILL.denseReach, PROP.maxUnsupportedSpan][i]))
+      return bareMeasure(topology, analysis, rotation, options, built);
+    const tops = [];
+    for (const w of built.fins ?? []) if (w.kind !== 'sway') for (const p of w.line ?? []) tops.push(p);
+    const append = tops.length >= previous.length && previous.every((p, i) => p.every((v, k) => Object.is(v, tops[i][k])));
+    if (!append) held.fill(0);
+    const added = append ? tops.slice(previous.length) : tops;
+    const near = reachOf(added, fillReach(Math.max(0, Math.min(1, options.coverage ?? 0.5))));
+    const regionBare = new Float64Array(analysis.regions.length);
+    let area = 0, index = 0;
+    for (const chunk of chunks) for (let j = 0; j < chunk.length && index < count; j += 5, index++) {
+      if (!held[index] && added.length && near(chunk[j], chunk[j + 1], chunk[j + 2])) held[index] = 1;
+      if (held[index]) continue;
+      const a = chunk[j + 3], ri = chunk[j + 4];
+      area += a;
+      if (ri >= 0) regionBare[ri] += a;
+    }
+    previous = tops.map(p => [p[0], p[1], p[2]]);
+    return { area, total, regionTotal: regionTotal.slice(), regionBare, tops: tops.length };
+  };
+}
+
+/**
  * The island starts (findIslands) not yet held, as targets [x, y, z, FILL.islandW, k]
  * -- each start's points merged into FILL.sample cells, k the start's index.
  */

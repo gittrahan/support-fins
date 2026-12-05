@@ -18,6 +18,12 @@ deno test --allow-read tests/
 
 ## What's pinned (and why it exists)
 
+**`roof_*.test.js`** — additional Auto roof contacts: finite source ownership,
+closed supports, saved gaps, protected small holes, existing-fin roots, material
+interfaces, append-only output and dependent removal. `roof_entry.test.js`
+exercises the actual worker, inline generation and material/STL exports; run it
+with `deno test -A`. See [`docs/ROOF-CONTACTS.md`](../docs/ROOF-CONTACTS.md).
+
 **`sweep_slow.test.js`** -- the sweep gate's speed rule (`prototype/sweep/compare.js`):
 a case more than 2x the base's time and over 1 s blocks, even when its output is
 identical; under either threshold it passes; re-timed runs judge each side on its

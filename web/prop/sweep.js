@@ -164,8 +164,9 @@ export function sweep(line, zBed, out, minH = PROP.minHeight, frame = null) {
  * `details` receives bodyEnd (an index into out before optional contacts) and
  * anchorsSkipped (one when the retained wall has no verified line contact).
  */
-export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame = null, solidUntil = null, partTris, details = {}) {
+export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame = null, solidUntil = null, partTris, details = {}, construction = null) {
   if (frame) {
+    if (construction) throw new Error("Supplemental turning is unsupported");
     const local = [], localDetails = {};
     if (!sweepBetween(topLine, botLine, local, minH, null, solidUntil, partTris, localDetails)) return false;
     // Turning refines triangles: the body boundary must index the framed
@@ -176,6 +177,7 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
     for (const p of frameSweep(local.slice(localDetails.bodyEnd), frame)) out.push(p);
     return true;
   }
+  if (construction) topLine = construction.envelopeTop(topLine);
   const welded = PROP.footGap <= 0;
   // only the PART gets the gap: a station whose floor is open plate all across
   // (floorLine's 0, the highest surface under the wall's width) stands on it --
@@ -207,7 +209,7 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
     // headroom check above keeps >= minH - footGap over the plain floor + gap --
     // 1.3 at minHeight, 0.4 for Draw's squat minH)
     const side = (k) => (welded || botLine[i].length < 5 ? bot
-      : Math.min(botLine[i][k] + g, top - 0.5));
+      : Math.min(botLine[i][k] + (construction && botLine.moldedGap && botLine[i][k] > 0 ? PROP.footGap : g), top - 0.5));
     const bN = side(3), bP = side(4);
     const bHi = Math.max(bN, bP);
     const h = top - bHi;
@@ -244,6 +246,8 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
 
   // Anchors are optional contacts. A floor that cannot prove a safe contact
   // retains its ordinary gap-only wall; unexpected geometry errors still escape.
+  const sweepRecord = construction?.prepareSweep(topLine, botLine, wall, st, minH,
+    () => bottomAnchors(st, partTris));
   let anchors = [], anchorsSkipped = 0;
   try { anchors = bottomAnchors(st, partTris); }
   catch (e) {
@@ -251,12 +255,17 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
     anchorsSkipped = 1;
   }
   const from = out.length;
-  if (!cutWall(st, wall, out, PROP)) ribbon(wall, out);
-  if (kinds) { dropCollapsed(out, from); emitCrest(crest, out); }
+  const emit = (captureCrest = null) => {
+    if (!cutWall(st, wall, out, PROP)) ribbon(wall, out);
+    if (kinds) { dropCollapsed(out, from); emitCrest(crest, out, captureCrest); }
+  };
+  if (construction?.captureEmission) construction.captureEmission(emit, out, from, sweepRecord, crest, kinds);
+  else emit();
   // Clearance checks inspect the body, excluding the independently validated
   // contacts which intentionally reach the floor. Count only walls kept by callers.
   Object.assign(details, { bodyEnd: out.length, anchorsSkipped });
   out.push(...anchors);
+  if (sweepRecord) Object.assign(sweepRecord, { triangles: out.slice(from), bodyEnd: details.bodyEnd - from, anchorsSkipped });
   return true;
 }
 

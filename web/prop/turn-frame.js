@@ -1,3 +1,5 @@
+import { refineRoofSupportEmission } from '../fins/roof/support-ownership.js';
+
 /** Height-dependent frames for the ordinary wall sweep. No slicer/runtime dependency. */
 export function turnFrame(
   { center, start, end, degrees, layerHeight, radius, axis = 0, endScale = 1 },
@@ -105,6 +107,7 @@ export function frameSweep(triangles, frame) {
       low = Math.min(...tri.map((p) => p[2])),
       high = Math.max(...tri.map((p) => p[2]));
     const levels = frame.levels.filter((z) => z > low && z < high);
+    const from = out.length;
     let rest = tri;
     for (const z of levels) {
       const poly = clip(rest, z, false);
@@ -116,6 +119,7 @@ export function frameSweep(triangles, frame) {
     for (let j = 1; j + 1 < rest.length; j++) {
       out.push(map(rest[0]), map(rest[j]), map(rest[j + 1]));
     }
+    refineRoofSupportEmission(tri, out, from);
   }
   return out;
 }
