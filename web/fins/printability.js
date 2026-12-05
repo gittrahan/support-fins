@@ -49,6 +49,12 @@ export function supportPrintability(triangles, pieces, model, rawContext) {
     for (let i = 0; i <= Math.max(0, last); i++) {
       layer = layerAt(i, context);
       const next = [], nextNarrow = [], nextRaw = [];
+      // Previous footprints are privately allocated and never mutated. Reuse a
+      // successful union/offset only for the SAME ordered subset in this layer
+      // (and therefore the same height). Keep all slicing, parent/root checks,
+      // differences and findings; failures still occur at their first use.
+      const previousIndices = new Map(previous.map((p, index) => [p, index]));
+      const grownSections = new Map();
       let modelBelow;
       for (const piece of indexed) {
         currentPiece = piece.id;
@@ -128,7 +134,12 @@ export function supportPrintability(triangles, pieces, model, rawContext) {
               // large coordinate range, which needlessly invokes big integers.
               // 45 degrees is a geometric inspection limit, not a slicing rule.
               const nearby = previous.filter((p) => overlaps(footprintBounds, p.bounds, layer.height + EPS));
-              const grown = offset(union(nearby.flatMap((p) => p.footprint)), layer.height);
+              const grownKey = nearby.map(p => previousIndices.get(p)).join(',');
+              let grown = grownSections.get(grownKey);
+              if (!grown) {
+                grown = offset(union(nearby.flatMap((p) => p.footprint)), layer.height);
+                grownSections.set(grownKey, grown);
+              }
               const unsupported = difference(footprint, grown);
               if (unsupported.length) report.growth.push({ ...location, bounds: bounds(unsupported), area: area(unsupported) });
             }

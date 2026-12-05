@@ -93,6 +93,15 @@ const mx = (a) => a.reduce((p, q) => (q > p ? q : p), -Infinity);
  * props carry line/triRanges/height/span like the fill pass's, tagged `traced`.
  */
 export function tracedWalls(topo, result, rot, opts = {}) {
+  return tracedLayout(topo, result, rot, opts);
+}
+
+/** Internal additional-contact construction; the ordinary layout stays separate. */
+export function constructTracedRoofProposals(topo, result, rot, opts, construction) {
+  return tracedLayout(topo, result, rot, opts, construction);
+}
+
+function tracedLayout(topo, result, rot, opts, construction = null) {
   // the Coverage slider sets the spacing: sparse (0) spacingSparse, the default (0.5)
   // `spacing`, dense (1) spacingDense, linear between
   const cov = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
@@ -105,10 +114,13 @@ export function tracedWalls(topo, result, rot, opts = {}) {
   // the outer fins' inset from a surface's edge grows with the nozzle: a wide nozzle's tip
   // and tines must still land under the part, not hang past its side
   const edge = Math.max(TRACED.edgeInset, Math.max(tip0, PROP.tineW) / 2 + 0.25);
-  try { return layout(topo, result, rot, opts, spacing, edge); } finally { PROP.th = th0; PROP.tip = tip0; }
+  try {
+    if (construction) construction.config = Object.freeze({ ...PROP });
+    return layout(topo, result, rot, opts, spacing, edge, construction);
+  } finally { PROP.th = th0; PROP.tip = tip0; }
 }
 
-function layout(topo, result, rot, opts, spacing, edgeInset) {
+function layout(topo, result, rot, opts, spacing, edgeInset, construction) {
   const tris = seatedPartTris(topo, rot, result.offset);
   const nF = topo.nFaces;
   const V = (f, k) => [tris[f * 9 + k * 3], tris[f * 9 + k * 3 + 1], tris[f * 9 + k * 3 + 2]];
@@ -170,6 +182,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
           lv.push((m = { z, zs: 0, ws: 0, xs: 0, ys: 0, n: [0, 0, 0], a: 0, i: ci, j: cj, flush }));
         }
         if (m.flush) continue;
+        if (construction) (m.faces ??= new Set()).add(f);
         m.zs += z * w; m.ws += w; m.z = m.zs / m.ws; m.xs += x * w; m.ys += y * w;
         m.n[0] += nn[0] / L * w; m.n[1] += nn[1] / L * w; m.n[2] += nn[2] / L * w; m.a += w;
       }
@@ -267,7 +280,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     // (Plate only: a wall dropped because part sits under it, counted as Auto counts it)
     if (/Plate only/.test(why)) onPart++;
   };
-  let onPart = 0;
+  let onPart = 0, sourceSheet = null;
   const piece = (kind, at, len, t0, t1, extra, depth = 0) => {
     const lenMm = (t1 - t0) * len;
     if (lenMm < (extra.minLen ?? TRACED.minPiece)) { if (lenMm > 1) refuse('short'); return; }
@@ -277,7 +290,10 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
     // minSpan, no taller than maxShortAspect x its length -- not a toothpick
     if (lenMm < PROP.minSpan && Math.max(A[2], B[2], M[2]) - PROP.gap > PROP.maxShortAspect * lenMm) { refuse('toothpick'); return; }
-    let r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
+    const ownership = construction?.wall(sourceSheet);
+    let r = construction && extra.rimPlate
+      ? construction.rimBody(ownership,A,B,M,extra.rimFaces)
+      : heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M }, ownership);
     // a wall standing on the part keeps the Side clearance from the part beside it at every
     // station, as Auto's do (prop/attached.js clearBetween); Draw's builder checks only its
     // ends, a hand-drawn line being kept as drawn
@@ -299,7 +315,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       restoreTines(r);
       // (the wall's top, a gap under the surface, as Auto's props carry it: fill.js and
       // the wedge veto read it that way)
-      props.push({ line: r.top.map((q) => [q[0], q[1], q[2] - PROP.gap]), triRanges: [[lo, triangles.length]], height: r.height ?? 0, span: r.length ?? lenMm,
+      props.push({ ...(ownership ? { construction: ownership, captures: r.heldTines ?? [] } : {}), line: r.top.map((q) => [q[0], q[1], q[2] - PROP.gap]), triRanges: [[lo, triangles.length]], height: r.height ?? 0, span: r.length ?? lenMm,
                    tines: r.tines ?? 0, seatingSkipped: r.seatingSkipped ?? 0, anchorsSkipped: r.anchorsSkipped ?? 0,
                    partAttached: !!r.partAttached, squat: !!r.squat, traced: kind,
                    // (in a bore: Suggest orientation weighs these, as it does Auto's)
@@ -367,7 +383,24 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     const N = Math.ceil(len * 2), z = [];
     for (let i = 0; i <= N; i++) { const q = at(i / N); z.push(surfAt(q[0], q[1])); }
     const ok = z.map((v, i) => Number.isFinite(v) && v > LOW && !inKeepOut(at(i / N)));
+    const refine = (inside, outside) => {
+      if (!extra.refineEdges || outside < 0 || outside > N ||
+          Number.isFinite(z[outside])) return inside;
+      let lo = inside / N, hi = outside / N;
+      const member = t => {
+        const q = at(t), v = surfAt(q[0], q[1]);
+        return Number.isFinite(v) && v > LOW && !inKeepOut(q) &&
+          Math.abs(v - z[inside]) <= TRACED.jump;
+      };
+      if (!member(lo) || member(hi)) return inside;
+      for (let n = 0; n < 32; n++) {
+        const mid = (lo + hi) / 2;
+        if (member(mid)) lo = mid; else hi = mid;
+      }
+      return lo * N;
+    };
     const emit = (a, b) => {
+      a = refine(a, a - 1); b = refine(b, b + 1);
       const k = Math.max(1, Math.ceil((b - a) / N * len / maxArc));
       for (let j = 0; j < k; j++) piece(kind, at, len, (a + (b - a) * j / k) / N, (a + (b - a) * (j + 1) / k) / N, extra);
     };
@@ -408,7 +441,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     return { u: [sx / g, sy / g], coherence: g / sm, slope: sm / a };
   };
   const c = TRACED.cell, O = TRACED.overrun;
-  const layArea = (S, list, shared) => {
+  const layArea = (S, list, shared, refineEdges = false) => {
     const h = shared?.h ?? heading(list), [ux, uy] = h.u, vx = -uy, vy = ux;
     TARGET = sheetZ(S);
     const A = list.map((m) => (m.i * ux + m.j * uy) * c), C = list.map((m) => (m.i * vx + m.j * vy) * c);
@@ -438,8 +471,9 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       const on = A.filter((_, idx) => Math.abs(C[idx] - off) < 1.5);
       if (!on.length) continue;
       const a0 = mn(on) - O, a1 = mx(on) + O;
-      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0);
+      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0, refineEdges ? { refineEdges: true } : {});
     }
+    if (construction) return; // proposals do not rerun cross/finger/fallback routes
     // in-between fins: half a step between two fins, only along stretches where they run
     // more than infillDeg off downhill -- across a slope the gap along its level line is
     // spacing / cos(off), past what the reach holds
@@ -638,6 +672,38 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     const all = g.flatMap((S) => [...S.own.values()]), h = heading(all), vx = -h.u[1], vy = h.u[0];
     const C = all.map((m) => (m.i * vx + m.j * vy) * c), shared = { h, origin: (mn(C) + mx(C)) / 2 };
     for (const S of g) S.shared = shared;
+  }
+  if (construction) {
+    for (const S of sheets) {
+      const list = [...S.own.values()], h = heading(list), isHoled = holed(S);
+      const eligible = S.kind === 'area' && !S.ring && !isHoled &&
+        h.coherence >= TRACED.coherent && (h.slope ?? 0) >= TRACED.level;
+      sourceSheet = { id: S.id, kind: S.kind, ring: !!S.ring, holed: isHoled, heading: h,
+        faces: [...new Set(list.flatMap(m => [...(m.faces ?? [])]))], eligible };
+      construction.sheets.push(sourceSheet);
+      if (eligible) layArea(S, list, S.shared, true);
+    }
+    // Retain every source sheet even when all ordinary-size candidates fail.
+    // Rim proposals follow all area proposals. Search proves source pairs only;
+    // final emitted solids still require independent validation before use.
+    construction.planRims(spacing);
+    for(const S of sheets) {
+      const plans=construction.rimPlans.filter(p=>p.sheet===S.id);
+      if(!plans.length)continue;
+      sourceSheet=construction.sheets.find(s=>s.id===S.id);TARGET=sheetZ(S);
+      for(const plan of plans) {
+        const rim=construction.rimEndpoints(plan);if(!rim)continue;
+        const start=props.length,dx=rim.B[0]-rim.A[0],dy=rim.B[1]-rim.A[1],span=Math.hypot(dx,dy);
+        run('rim',t=>[rim.A[0]+t*dx,rim.A[1]+t*dy],span,
+          {minLen:rim.minLen,refineEdges:true,shifted:true,rimPlate:true,rimFaces:rim.faces});
+        for(const q of props.slice(start)) {
+          q.roofFaces=rim.faces;q.roofRim={row:rim.row,interval:rim.interval};
+          q.construction.endpointProof=rim.endpointProof;
+        }
+      }
+    }
+    construction.planCaps(spacing,TRACED);
+    return { triangles, props, tines, stats, ringLeft, onPart };
   }
   for (const S of sheets) {
     stats.sheets[S.kind]++;

@@ -37,6 +37,8 @@
  * Each module imports only modules above it in this list and never fins.js.
  */
 import { turnBuilt } from './prop/turn.js';
+import { captureRoofSupports } from './fins/roof/support-ownership.js';
+import { appendRoofContacts } from './fins/roof/apply.js';
 import { floatingPieces } from './pieces.js';
 import { findWallPatches } from './planes.js';
 import { BRACE, buildProps, crestOn, crestPart, noProps, PROP } from './prop.js';
@@ -159,24 +161,44 @@ export function applyTunables(t = {}) {
  *                      Left out (the site): the grid, as before.
  */
 export function buildFins(topo, result, rot, opts = {}) {
-  return withLevels(opts.levels, () => buildFinsLevelled(topo, result, rot, opts));
+  return withLevels(opts.levels, () => {
+    try { return buildFinsLevelled(topo, result, rot, opts); }
+    finally {
+      // Release per-build source references on rejection or exception too. A
+      // long-lived worker or inline fallback must not retain the previous part.
+      crestPart(null);
+      forgetSeated(topo);
+    }
+  });
 }
 
 function buildFinsLevelled(topo, result, rot, opts) {
   // Keep the original analysis for rendering/export callers. Every automatic
   // pass below shares this view; Draw remains an explicit placement decision.
   if (opts.mode !== 'draw') result = automaticTargets(topo, result, rot);
-  const built = buildFinsAndBraces(topo, result, rot, opts);
-  built.smallHoleRegions = result.smallHoleRegions ?? 0;
-  // Face indices stay in the caller's input order. Reuse the generation's mask
-  // for highlighting; rendering must not reclassify during a pose drag. Draw is
-  // an explicit placement decision and has no automatic exclusions.
-  built.smallHoleMask = opts.mode === 'draw' ? null : result.excludedSupportFaces;
-  // Tall walls get face ribs, last, around everything placed (fins/tall.js). Draw
-  // ribs its own walls on the page (draw.js braceTall).
-  if (opts.mode !== 'draw' && opts.tallRibs !== false) braceTallWalls(topo, result, rot, built);
-  if (opts.turning && opts.mode !== 'draw') turnBuilt(topo, result, rot, built, opts.turning);
-  crestPart(null);   // the crest's part is only for this build (a Worker keeps no mesh)
+  const original = () => {
+    const built = buildFinsAndBraces(topo, result, rot, opts);
+    built.smallHoleRegions = result.smallHoleRegions ?? 0;
+    // Face indices stay in the caller's input order. Reuse the generation's mask
+    // for highlighting; rendering must not reclassify during a pose drag. Draw is
+    // an explicit placement decision and has no automatic exclusions.
+    built.smallHoleMask = opts.mode === 'draw' ? null : result.excludedSupportFaces;
+    // Tall walls get face ribs, last, around everything placed (fins/tall.js). Draw
+    // ribs its own walls on the page (draw.js braceTall).
+    if (opts.mode !== 'draw' && opts.tallRibs !== false) braceTallWalls(topo, result, rot, built);
+    if (opts.turning && opts.mode !== 'draw') turnBuilt(topo, result, rot, built, opts.turning);
+    return built;
+  };
+  // Capture the original build once. Resolve material and clearance settings
+  // inside that build before deciding whether the added-contact pass applies.
+  const capture = ['auto', 'stabilize'].includes(opts.mode) &&
+    opts.traced !== false && !opts.turning;
+  const measured = capture
+    ? captureRoofSupports(original, { shareWithParent: true })
+    : { value: original() };
+  const built = capture
+    ? appendRoofContacts(topo, result, rot, opts, measured.value, measured.capture)
+    : measured.value;
   // A piece of the part that starts in mid-air (a cut clean through, a loose
   // body) needs saying no matter what was placed: see floatingPieces.
   built.floating = floatingPieces(topo, result, rot);
@@ -199,7 +221,6 @@ function buildFinsLevelled(topo, result, rot, opts) {
   // Synchronous hosts explicitly opt in. The browser instead calls inspectFins
   // in a second worker message after displaying this build.
   if (opts.diagnostics) Object.assign(built, inspectFins(topo, result, rot, built, opts));
-  forgetSeated(topo);   // nor the seated part: a page building inline would hold it
   return built;
 }
 

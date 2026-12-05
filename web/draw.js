@@ -196,14 +196,14 @@ export function drawnLine(a, b, tris, step = PROP.stationStep, band = Infinity, 
  * that can't be built should say WHY (too short, at the plate) rather than
  * silently doing nothing, the failure mode M5's scoreboard was built on.
  */
-export function drawnWall(a, b, tris, zBed = 0, opts = {}) {
+export function drawnWall(a, b, tris, zBed = 0, opts = {}, construction = null) {
   // `opts.levels`: the print's layer boundaries (prop/levels.js), as buildFins takes
   // them -- the site's First layer field. Left out, whatever is set now (the grid).
-  return opts.levels === undefined ? drawnWallOn(a, b, tris, zBed, opts)
-    : withLevels(opts.levels, () => drawnWallOn(a, b, tris, zBed, opts));
+  return opts.levels === undefined ? drawnWallOn(a, b, tris, zBed, opts, construction)
+    : withLevels(opts.levels, () => drawnWallOn(a, b, tris, zBed, opts, construction));
 }
 
-function drawnWallOn(a, b, tris, zBed, opts) {
+function drawnWallOn(a, b, tris, zBed, opts, construction) {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const chord = Math.hypot(dx, dy);
   if (chord < DRAW_MIN_LEN) {
@@ -257,7 +257,7 @@ function drawnWallOn(a, b, tris, zBed, opts) {
   // inside the part, floor to top (local issue 033: a sphere's top, 296-384
   // vertices in). That line falls through to the plate wall below.
   if (topPA && topPA.length >= PROP.minStations && !onThePart(topPA, tris)) {
-    let floor = floorLine(topPA, tris);
+    let floor = floorLine(topPA, tris, undefined, false, construction);
     let floorMax = 0;
     for (const p of floor) if (p[2] > floorMax) floorMax = p[2];
     // Plate only (#218): part under the overhang refuses the wall outright -- the
@@ -278,9 +278,9 @@ function drawnWallOn(a, b, tris, zBed, opts) {
       topPA = topPA.slice(keep[0], keep[1]);
       floor = floor.slice(keep[0], keep[1]);
     }
-    const mold = floorMax > PROP.gap + 0.5 ? moldLine(topPA, tris) : null;
+    const mold = floorMax > PROP.gap + 0.5 ? moldLine(topPA, tris, construction) : null;
     const before = out.length;
-    const seated = mold && seatPartWall(mold, tris, opts.layerHeight ?? PROP.tineH, PROP.minHeight, opts.keepClear);
+    const seated = mold && seatPartWall(mold, tris, opts.layerHeight ?? PROP.tineH, PROP.minHeight, opts.keepClear, construction);
     if (seated?.ok) {
       for (const p of seated.triangles) out.push(p);
       const cut = cutRefusal(out.slice(before, before + seated.bodyEnd), topPA);

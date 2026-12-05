@@ -26,7 +26,7 @@ import { surfaceZsAt } from './surface.js';
  * part over-bed degrades station-by-station to the plate with nothing special-
  * cased -- the current all-to-plate behaviour is just the everywhere-0 case.
  */
-export function floorLine(topLine, tris, margin = 1.0, mold = false) {
+export function floorLine(topLine, tris, margin = 1.0, mold = false, construction = null) {
   // Across the bottom's REAL width: the welded tip, or -- for a bottom lifted by
   // footGap (sweepBetween) -- the full th plus footGap past each side. Read across
   // the tip only, a th-wide bottom dug into a floor sloping across the wall; read
@@ -34,9 +34,9 @@ export function floorLine(topLine, tris, margin = 1.0, mold = false) {
   // on a steep one (lbracket X30Y60), close enough to fuse the first layer.
   // With `mold`, it also reads along the wall (below), so the bottom sits on the
   // floor offset by footGap in every direction -- the part, dilated.
-  const g = PROP.footGap, w = PROP.th / 2, t = PROP.tip / 2;
-  const offs = g > 0 ? [-w - g, -w, -t, 0, t, w, w + g] : [-t, 0, t];
-  const bot = [];
+  const g = construction?.flankFootprint ? Math.max(PROP.footGap, PROP.sideClear) : PROP.footGap, w = PROP.th / 2, t = PROP.tip / 2;
+  const offs = g > 0 ? [-w - PROP.footGap, -w, -t, 0, t, w, w + PROP.footGap] : [-t, 0, t];
+  const bot = [], queries = construction ? [] : null;
   for (let i = 0; i < topLine.length; i++) {
     const a = topLine[Math.max(0, i - 1)];
     const b = topLine[Math.min(topLine.length - 1, i + 1)];
@@ -56,7 +56,9 @@ export function floorLine(topLine, tris, margin = 1.0, mold = false) {
       let z0 = 0, zm = 0;                    // plate fallback
       for (const d of along) {
         const x = topLine[i][0] + sx * o + ax * d, y = topLine[i][1] + sy * o + ay * d;
-        for (const zz of surfaceZsAt(tris, x, y)) {
+        const readings = surfaceZsAt(tris, x, y);
+        queries?.push({ station: i, across: o, along: d, point: [x, y], ceiling: ceil, readings });
+        for (const zz of readings) {
           if (zz >= ceil) continue;          // highest surface below the overhang
           if (zz > zm) zm = zz;
           if (d === 0 && zz > z0) z0 = zz;
@@ -69,6 +71,10 @@ export function floorLine(topLine, tris, margin = 1.0, mold = false) {
     const z = Math.max(...f0);
     if (!(g > 0)) { bot.push([topLine[i][0], topLine[i][1], z]); continue; }
     bot.push([topLine[i][0], topLine[i][1], z, ...sideFloors(fm, offs, Math.max(...fm), w)]);
+  }
+  if (construction) {
+    bot.moldedGap = construction.flankFootprint && mold;
+    construction.floors.push({ top: topLine, floor: bot, mold, probeGap: g, margin, queries });
   }
   return bot;
 }
@@ -144,9 +150,9 @@ function sideFloors(f, offs, z, w) {
  * @returns { top, floor } for sweepBetween
  */
 const MOLD_STEP = 0.25, MOLD_MIN = 0.1;
-export function moldLine(top, tris) {
-  if (!(PROP.footGap > 0)) return { top, floor: floorLine(top, tris) };
-  let floor = floorLine(top, tris, undefined, true);
+export function moldLine(top, tris, construction = null) {
+  if (!(PROP.footGap > 0)) return { top, floor: floorLine(top, tris, undefined, false, construction) };
+  let floor = floorLine(top, tris, undefined, true, construction);
   const jump = (a, b) => Math.max(...[2, 3, 4].map((k) => Math.abs(a[k] - b[k])));
   for (let pass = 0; pass < 8; pass++) {
     const next = [];
@@ -162,7 +168,28 @@ export function moldLine(top, tris) {
     }
     if (!added) break;
     top = next;
-    floor = floorLine(top, tris, undefined, true);
+    floor = floorLine(top, tris, undefined, true, construction);
   }
+  let floorCarry = null;
+  if (construction?.flankFootprint) {
+    const sampled = floor, carried = carryFloorEnvelope(sampled);
+    floor = carried.floor;
+    floorCarry = { sampled, contributors: carried.contributors };
+  }
+  if (construction) construction.mold = { top, floor, floorCarry, reading: construction.floors.at(-1) };
   return { top, floor };
+}
+
+// Exact adjacent-station ancestry for supplemental molded floors only.
+export function carryFloorEnvelope(sampled) {
+  const contributors = [];
+  const floor = sampled.map((f, i) => f.map((z, k) => {
+    if (k < 3) { (contributors[i] ??= [])[k] = [i]; return z; }
+    const candidates = [i, ...[i - 1, i + 1].filter(j => sampled[j] && sampled[j][k] - z > MOLD_STEP)];
+    const value = Math.max(...candidates.map(j => sampled[j][k]));
+    (contributors[i] ??= [])[k] = candidates.filter(j => sampled[j][k] === value);
+    return value;
+  }));
+  floor.moldedGap = true;
+  return {floor, contributors};
 }

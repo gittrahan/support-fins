@@ -17,11 +17,11 @@
 import { drawnWall } from '../draw.js';
 
 /** drawnWall, its tines held out of the capture until `restoreTines(r)`. */
-export function heldDrawnWall(a, b, tris, zBed, opts) {
+export function heldDrawnWall(a, b, tris, zBed, opts, construction) {
   const cap = globalThis.__TINECAP;
-  if (!cap) return drawnWall(a, b, tris, zBed, opts);
+  if (!cap) return drawnWall(a, b, tris, zBed, opts, construction);
   const from = cap.length;
-  const r = drawnWall(a, b, tris, zBed, opts);
+  const r = drawnWall(a, b, tris, zBed, opts, construction);
   r.heldTines = cap.splice(from);
   return r;
 }
@@ -31,12 +31,16 @@ export function heldDrawnWall(a, b, tris, zBed, opts) {
  * itself untouched. For a pass built more than once with one build kept (the fill's
  * rows vs patch lines); `keepTines` puts the kept build's tines back.
  */
-export function heldCapture(run) {
+export function heldCapture(run, required = false) {
+  const hadCapture = Object.hasOwn(globalThis, '__TINECAP');
   const outer = globalThis.__TINECAP;
-  if (!outer) return { value: run(), tines: [] };
+  if (!outer && !required) return { value: run(), tines: [] };
   const mine = [];
   globalThis.__TINECAP = mine;
-  try { return { value: run(), tines: mine }; } finally { globalThis.__TINECAP = outer; }
+  try { return { value: run(), tines: mine }; } finally {
+    if (hadCapture) globalThis.__TINECAP = outer;
+    else delete globalThis.__TINECAP;
+  }
 }
 
 /** The kept build's tines (a heldCapture result) into the capture. */
