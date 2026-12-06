@@ -223,9 +223,6 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
     const taper = Math.min(PROP.tipH, welded ? h / 2 : h - 0.1);
     const zBotTip = welded ? bot + taper : bHi;
     const P = (o, z) => [p[0] + sx * o, p[1] + sy * o, z];
-    // where the interface crest runs, the wall stops at the crest's cut
-    // no wider than the top neck can climb from (stemHalf; the welded bottom taper is
-    // the same height, so it holds there too)
     if (PROP.widenBedFeet && partTris && PROP.tineDir !== 'vertical') {
       const foot = footFor(h), roof = Math.min(PROP.baseH, h / 2);
       let clear = botLine[i][2] === 0 && bP === 0 && bN === 0;
@@ -240,6 +237,9 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
       if (clear) run.push(flangeSection(P, foot, 0, roof));
       else if (run.length) { flanges.push(run); run = []; }
     }
+    // where the interface crest runs, the wall stops at the crest's cut
+    // no wider than the top neck can climb from (stemHalf; the welded bottom taper is
+    // the same height, so it holds there too)
     const sh = stemHalf(taper);
     const c = crestCut(top, top - taper, zBotTip, kinds?.[i], 2 * sh);
     crest.push(c?.ring(P) ?? null);
