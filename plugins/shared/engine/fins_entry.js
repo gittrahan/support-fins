@@ -71,6 +71,7 @@ export const ENGINE_DEFAULTS = Object.freeze({
   // ring has no fins under it then, so only a host that takes the steps off may ask
   // for it (options.json lists those hosts).
   bridgeCounterbores: false,
+  widenBedFeet: false,
   // How the host's slicer prints a layer whose middle is exactly on a counterbore's
   // ceiling (web/counterbore.js boundaryAbove): 'empty' (PrusaSlicer, Orca, Bambu
   // Studio: the ceiling's layer is the next one) or 'solid' (CuraEngine). Not a

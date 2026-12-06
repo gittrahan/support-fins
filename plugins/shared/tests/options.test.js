@@ -4,7 +4,7 @@
 // no dialog control the math ignores).
 //
 //   deno test --allow-read plugins/shared/tests/
-import { computeFins, ENGINE_DEFAULTS, optionsFromDialog, optionVisible } from '../engine/fins_entry.js';
+import { computeFins, ENGINE_DEFAULTS, optionsFromDialog, optionVisible, schemaFor } from '../engine/fins_entry.js';
 import { DEFAULT_THRESHOLD } from '../../../web/overhangs.js';
 import { readSTL, MODELS, rotX, rotY, assert, block } from '../../../tests/_util.js';
 import { CUTOUT_PATTERNS } from '../../../web/cutout.js';
@@ -94,6 +94,14 @@ Deno.test('options.json is well formed', () => {
 
 Deno.test('every default, range and choice is the website\'s', () => {
   for (const o of OPTS) {
+    if (o.key === 'widenBedFeet') {
+      assert(!o.site && o.type === 'bool' && o.default === false, 'fin feet is an opt-in plugin checkbox');
+      assert(o.hosts?.join() === 'orca', 'only Orca offers fin feet');
+      const offeredBy = (host) => schemaFor(host).options.some((option) => option.key === o.key);
+      assert(offeredBy('orca') && !offeredBy('cli'),
+        'fin feet must appear in the Orca dialog only');
+      continue;
+    }
     const site = siteControl(o.site);
     if (o.key in SITE_AUTO_CHECKBOX) {
       assert(site.type === 'checkbox' && !site.checked, `${o.key}: #${o.site} is not an unticked checkbox`);
@@ -262,6 +270,7 @@ Deno.test('every option reaches the geometry (no dead dialog control)', () => {
   try {
     const plain = computeFins(lbracket, {}).triangles;
     const portal = posed('portal', 90), rowed = posed('cylinder', 40, rotX), sphere = posed('sphere', 0);
+    const mixed = posed('portal', 60, rotX);  // the same wall reaches the part and the plate
     const braced = computeFins(bar, { sway: { on: true } }).triangles;
     const bored = Float64Array.from(readSTL(Deno.readFileSync(new URL('../../../tests/fixtures/counterbore_down.stl', import.meta.url))));
     for (const o of OPTS) {
@@ -284,6 +293,9 @@ Deno.test('every option reaches the geometry (no dead dialog control)', () => {
           : o.key === 'bridgeCounterbores'   // a downward counterbore's ring: Full fins it (Auto leaves it bare)
             ? changesFins(bored, o, computeFins(bored, { mode: 'full', bridgeCounterbores: true }).triangles,
                 (v) => computeFins(bored, { mode: 'full', bridgeCounterbores: v }))
+          : o.key === 'widenBedFeet'
+            ? changesFins(mixed, o, computeFins(mixed, {}).triangles,
+                (v) => computeFins(mixed, optionsFromDialog({ widenBedFeet: v }, 'orca')))
           : o.key === 'plateOnly'
             ? changesFins(portal, o, computeFins(portal, {}).triangles, (v) => computeFins(portal, { plateOnly: v }))
           : changesFins(lbracket, o, plain, (v) => computeFins(lbracket, { [o.key]: v }));
