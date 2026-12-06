@@ -33,6 +33,7 @@ function values(o) {
 }
 
 function flag(o) {
+  if (o.hosts && !o.hosts.includes('cli')) return '—';
   const f = flagOf(o.key);
   if (o.type === 'bool') return o.default ? `\`--no-${f}\`` : `\`--${f}\``;
   return `\`--${f}\``;

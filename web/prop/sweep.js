@@ -9,6 +9,7 @@
 import { frameSweep } from './turn-frame.js';
 import { cutWall } from '../cutout.js';
 import { ribbon, roundedFlange } from '../solids.js';
+import { surfaceZAt } from './surface.js';
 import { PROP } from './config.js';
 import { crestCut, crestKinds, dropCollapsed, emitCrest } from './crest.js';
 import { windowedFlange } from './resinfoot.js';
@@ -71,6 +72,10 @@ export function stemHalf(rise) {
   return Math.max(PROP.tip / 2, Math.min(PROP.th / 2, PROP.tip / 2 + Math.max(0, rise) * k + slack));
 }
 
+function flangeSection(P, foot, bed, top) {
+  return [P(+foot, bed), P(+foot, top), P(-foot, top), P(-foot, bed)];
+}
+
 /**
  * Sweep the prop along `line`, emitting an upside-down T: a straight thin wall
  * standing on a flat base flange. They are TWO overlapping closed solids, not
@@ -120,9 +125,7 @@ export function sweep(line, zBed, out, minH = PROP.minHeight, frame = null) {
       P(-wTop, zTop), P(-sh, zt), P(-sh, zBed),
     ]);
     // the foot: a flat slab, its own closed solid overlapping the wall's base
-    flange.push([
-      P(+foot, zBed), P(+foot, baseTop), P(-foot, baseTop), P(-foot, zBed),
-    ]);
+    flange.push(flangeSection(P, foot, zBed, baseTop));
     feet.push({ p, sx, sy, foot, sh, zBed, baseTop });
     st.push({ p, sx, sy, top: zTop, ztip: zt, holeTop: ztip, tipHalf: wTop, sh, bot: zBed, botTip: baseTop, taperBot: false });
   }
@@ -184,6 +187,9 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
   // both sides together: sideFloors' tilt assumes one gap added to both, and a
   // plate side left down under a chamfer's toe ran 0.07 mm off the part
   const wall = [], st = [], crest = [];
+  const flanges = [];
+  let run = [];
+
   const kinds = crestKinds(topLine);       // the interface crest's plan, null when off
   for (let i = 0; i < topLine.length; i++) {
     const p = topLine[i];
@@ -220,6 +226,20 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
     // where the interface crest runs, the wall stops at the crest's cut
     // no wider than the top neck can climb from (stemHalf; the welded bottom taper is
     // the same height, so it holds there too)
+    if (PROP.widenBedFeet && partTris && PROP.tineDir !== 'vertical') {
+      const foot = footFor(h), roof = Math.min(PROP.baseH, h / 2);
+      let clear = botLine[i][2] === 0 && bP === 0 && bN === 0;
+      // Use the same underside probe as a wedge foot, across the full width.
+      const reach = foot + PROP.sideClear;
+      const probes = Math.ceil(2 * reach / 0.1);
+      for (let k = 0; clear && k <= probes; k++) {
+        const [x, y] = P(-reach + 2 * reach * k / probes, 0);
+        const low = surfaceZAt(partTris, x, y);
+        clear = low === null || low >= roof + PROP.gap;
+      }
+      if (clear) run.push(flangeSection(P, foot, 0, roof));
+      else if (run.length) { flanges.push(run); run = []; }
+    }
     const sh = stemHalf(taper);
     const c = crestCut(top, top - taper, zBotTip, kinds?.[i], 2 * sh);
     crest.push(c?.ring(P) ?? null);
@@ -252,6 +272,9 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
   }
   const from = out.length;
   if (!cutWall(st, wall, out, PROP)) ribbon(wall, out);
+  for (const sections of [...flanges, run]) {
+    if (sections.length >= 2) (PROP.roundFeet ? roundedFlange : ribbon)(sections, out);
+  }
   if (kinds) { dropCollapsed(out, from); emitCrest(crest, out); }
   // Clearance checks inspect the body, excluding the independently validated
   // contacts which intentionally reach the floor. Count only walls kept by callers.

@@ -97,6 +97,7 @@ function coverPitch(coverage) {
 const FOOT_GAP = PROP.footGap;
 
 export function applyTunables(t = {}) {
+  PROP.widenBedFeet = t?.widenBedFeet === true;
   FIN.roundFeet = PROP.roundFeet = PERP.roundFeet = t?.roundFeet === true;
   if (!t) return;
   const set = (obj, key, v) => { if (Number.isFinite(v)) obj[key] = v; };

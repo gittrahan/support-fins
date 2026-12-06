@@ -54,6 +54,7 @@ export function clearances(opts) {
     padH: MATERIAL.pla.padH, padGrab: MATERIAL.pla.padGrab, propGap: gapOf(opts.gap),
     sideClearance: clearance(opts.sideClearance, 0.35, 0.2, 1, 'sideClearance'),
     bottomGap: clearance(opts.bottomGap, 0.2, 0, 0.4, 'bottomGap'),
+    widenBedFeet: opts.widenBedFeet === true,
     bottomAnchors: opts.bottomAnchors === true,
     // Off builds no pad, so which style it carries doesn't matter; Auto keeps it valid.
     padStyle: pick('padStyle', opts.padStyle, PAD_STYLES) === 'off' ? 'auto' : opts.padStyle,
