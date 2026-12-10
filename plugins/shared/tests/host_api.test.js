@@ -63,6 +63,36 @@ Deno.test('iface: the crest is tagged, never on the pad, and \'all\' adds the ti
   assert(ones(computeFins(part).iface) === 0, 'the crest mode leaked into the next call');
 });
 
+// Project material capture must not replace the public crest option on ordinary
+// calls, even after another host used this same engine instance for an export.
+for (const mode of ['auto', 'full']) Deno.test(`iface: ${mode} public option survives internal material selection and reset`, () => {
+  const part = LBRACKET_10();
+  const ordinary = new Map([false, 'flat', 'all'].map((iface) => [iface, computeFins(part, { mode, iface })]));
+  assert(ones(ordinary.get(false).iface) === 0, 'default crest should be off');
+  for (const iface of ['flat', 'all']) assert(ones(ordinary.get(iface).iface) > 0, `${iface}: fixture needs a crest`);
+  for (const iface of [false, 'flat', 'all']) for (const internalIface of [false, 'flat', 'all']) {
+    // Omitting interfaceMode while enabling material capture deliberately means
+    // no crest, regardless of the public option. Otherwise the internal mode wins.
+    const selection = { supportMaterials: true, ...(internalIface ? { interfaceMode: internalIface } : {}) };
+    for (const disabled of [undefined, {}, { supportMaterials: false, interfaceMode: 'all' }]) {
+      const tagged = computeFins(part, { mode, iface }, selection);
+      assert(Array.isArray(tagged.supportSolids) && tagged.supportSolids.length > 0, 'material provenance missing');
+      assert(PROP.separateTines && PROP.iface === internalIface, 'internal material mode not applied');
+      assert(same(tagged.triangles, ordinary.get(internalIface).triangles), 'material capture changed geometry');
+      const reset = computeFins(part, { mode, iface }, disabled), expected = ordinary.get(iface);
+      assert(!('supportSolids' in reset), 'ordinary host received internal provenance');
+      assert(!PROP.separateTines && PROP.iface === iface, 'material state leaked into public options');
+      assert(same(reset.triangles, expected.triangles), 'material state moved ordinary fins');
+      assert(same(reset.iface, expected.iface), 'public interface mask was overridden or leaked');
+    }
+  }
+  computeFins(part, { mode }, { supportMaterials: true, interfaceMode: 'all' });
+  const reset = computeFins(part, { mode });
+  assert(same(reset.triangles, ordinary.get(false).triangles) && same(reset.iface, ordinary.get(false).iface),
+         'omitted public and internal options did not reset to the default build');
+  assert(!PROP.separateTines && PROP.iface === false, 'default build retained material state');
+});
+
 Deno.test('iface: a mode the engine has no crest for fails the call by name', () => {
   let msg = '';
   try { computeFins(LBRACKET(), { iface: 'tines' }); } catch (e) { msg = e.message; }
