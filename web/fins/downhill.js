@@ -11,7 +11,7 @@
  */
 import { PROP } from '../prop.js';
 import { gripRise } from '../prop/raster.js';
-import { classify, HOLE, PLATE_Z, reachOf } from './coverage.js';
+import { classify, HOLE, BARE, PLATE_Z, reachOf } from './coverage.js';
 
 /**
  * Overhang area (mm2) a build's wall tops reach (coverage.js's rule): MUST and the
@@ -25,7 +25,7 @@ export function heldArea(topo, result, rot, built, cls = classify(topo, result, 
   const { pos, nFaces, area } = topo, off = result.offset;
   let held = 0;
   for (let f = 0; f < nFaces; f++) {
-    if (!result.over[f] || cls[f] === HOLE) continue;
+    if (!result.over[f] || cls[f] === HOLE || cls[f] === BARE) continue;
     const c = [0, 0, 0];
     for (let i = 0; i < 3; i++) {
       const o = f * 9 + i * 3;

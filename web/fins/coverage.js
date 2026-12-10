@@ -83,6 +83,9 @@ export function reachOf(tops, R) {
 }
 
 export const MUST = 0, HOLE = 1, LOW = 2;
+// BARE: overhang the user marked Leave bare (fins/leavebare.js, `res.leaveBare`).
+// Excluded like a small hole's ceiling, but said apart: the user chose it.
+export const BARE = 3;
 // A TINY HOLE is a horizontal bore this wide or less (Matthew 2026-10-05: ~6 mm;
 // the DRO housing's top-plate holes are 3 mm). Its ceiling's overhang band (normal
 // past 45deg) is a chord of 0.71 x the diameter, so a patch narrower than that,
@@ -217,6 +220,7 @@ export function classify(topo, res, rot) {
       hole = floor;
     }
     for (const f of faces) {
+      if (res.leaveBare?.[f]) { cls[f] = BARE; continue; }
       if (hole) { cls[f] = HOLE; continue; }
       let cz = 0;
       for (let i = 0; i < 3; i++) cz += seat(f * 9 + i * 3)[2] / 3;
@@ -235,8 +239,10 @@ export function classify(topo, res, rot) {
  */
 export function automaticTargets(topo, result, rot) {
   const coverageClasses = classify(topo, result, rot);
-  const excludedSupportFaces = Uint8Array.from(coverageClasses, (c) => c === HOLE ? 1 : 0);
+  const excludedSupportFaces = Uint8Array.from(coverageClasses, (c) => c === HOLE || c === BARE ? 1 : 0);
   const regions = result.regions.filter((r) => !excludedSupportFaces[r.faces[0]]);
+  // (a patch is classed as a whole, so its first face names its class)
+  const leftBareRegions = result.regions.filter((r) => coverageClasses[r.faces[0]] === BARE).length;
   const excludedSupportTris = [], excludedSupportVolumes = [];
   if (excludedSupportFaces.some(Boolean)) {
     const tris = seatedPartTris(topo, rot, result.offset);
@@ -262,7 +268,7 @@ export function automaticTargets(topo, result, rot) {
   }
   return {
     ...result, regions, coverageClasses, excludedSupportFaces, excludedSupportTris, excludedSupportVolumes,
-    smallHoleRegions: result.regions.length - regions.length,
+    smallHoleRegions: result.regions.length - regions.length - leftBareRegions, leftBareRegions,
   };
 }
 
