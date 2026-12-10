@@ -17,9 +17,13 @@
  * taper, so the contact, the gap and the tines are untouched. New print numbers: rise
  * and minReach (docs/FIN-SPEC.md, Braces).
  *
- * A rib is built only from a station whose floor is the plate (v1: no ribs landing on
- * the part -- they would mark it), only where the part stays sideClear off it, and
- * only if `clear(tris)` (the caller's check against supports already built) passes.
+ * A rib is built only from a station whose floor is the plate, only where the part
+ * stays sideClear off it, and only if `clear(tris)` (the caller's check against
+ * supports already built) passes. With `kinds.onPart` a station standing on the part
+ * may take one too (GitHub #530: 92 mm walls on a tube's inner lip swayed off it on an
+ * A1): the rib stands footGap over the part, as its wall does, with no plate flange
+ * (nothing to grip, and a narrower mark), and only where the part's surface runs flat
+ * under its whole footprint -- a rib never steps off a ledge into the air.
  * Each rib is judged alone: a wall tucked against a thigh still gets its open sides.
  *
  * A wall taller than BRACE.tallH (local issue 046: "fins taller than 10 cm wobble") gets
@@ -28,6 +32,8 @@
  * wall is stiff along its line; across it, it is a 1 mm sheet. tallH is the reporter's
  * 10 cm. Those face pairs rise BRACE.tallRise, not rise: on the wobble coupon (A1,
  * fast) a 120 mm wall ribbed to half its height went bad near the top, above the rib.
+ * A wall need not be that tall to sway if it is short as well: one over BRACE.slimH and
+ * over BRACE.aspect x its length takes the same face pair (#530's were 92 mm on 9-13).
  */
 import { boxExtrude } from '../solids.js';
 import { PROP } from './config.js';
@@ -42,7 +48,27 @@ export const BRACE = {
   tallH: 100,                  // mm: a wall taller than this gets face ribs at any length (kinds.tall; tall/ coupon)
   tallRise: 0.85,              // the tall rule's face ribs rise this share instead (wobble coupon: 0.5 left the top half bare)
   faceStep: 30,                // mm: one pair of face ribs per this much wall length
+  slimH: 50,                   // mm: kinds.tall also braces a wall over this AND over aspect x its length (#530)
+  seatTol: 0.05,               // mm: a rib on the part needs its surface this level under it (kinds.onPart)
 };
+
+/** Does the part's surface run level at `floor` (within seatTol) under the whole box
+ *  u0..u1 x -w..w (rib frame, as ribHitsPart), with nothing between it and `zBase`?
+ *  A rib standing on the part must not hang over a step or a hole. */
+function seatedOnPart(tris, o, d, u0, u1, w, floor, zBase) {
+  const nu = Math.ceil((u1 - u0) / BRACE.step), nv = Math.ceil(2 * w / BRACE.step);
+  for (let i = 0; i <= nu; i++) {
+    const u = u0 + (u1 - u0) * i / nu;
+    for (let k = 0; k <= nv; k++) {
+      const v = -w + 2 * w * k / nv;
+      const x = o[0] + d[0] * u + d[1] * v, y = o[1] + d[1] * u - d[0] * v;
+      let top = -Infinity;
+      for (const z of surfaceZsAt(tris, x, y)) if (z < zBase && z > top) top = z;
+      if (Math.abs(top - floor) > BRACE.seatTol) return false;
+    }
+  }
+  return true;
+}
 
 /** Does part surface come within sideClear of the box u0..u1 x -w..w x z0..z1(u)
  *  (rib frame: u out from the stem, v across it)? */
@@ -62,7 +88,7 @@ function ribHitsPart(tris, o, d, u0, u1, w, z0, z1) {
 /** One rib from station point `o` (on the plate, at the stem's centre) in unit plan
  *  direction `d`: `stem` is the rib's height there, `reach` how far out it lands.
  *  Its triangles, or null when the part is in the way. */
-function rib(tris, o, d, zBed, stem, reach, th = PROP.th) {
+function rib(tris, o, d, zBed, stem, reach, th = PROP.th, floor = null) {
   const u0 = -th / 2;                               // starts inside the stem: overlapping solids
   const fw = PROP.footMin + (th - PROP.th) / 2;      // keep the flange's margin past the body
   const z1 = (u) => zBed + stem * Math.max(0, 1 - Math.max(0, u) / reach);
@@ -73,13 +99,16 @@ function rib(tris, o, d, zBed, stem, reach, th = PROP.th) {
   // right-hand wall (it stands 0.6 mm off the boot at the plate)
   const lo = 0, hi = reach + PROP.sideClear;
   if (ribHitsPart(tris, o, d, lo, hi, th / 2 + PROP.sideClear, zBed, z1)) return null;
-  if (ribHitsPart(tris, o, d, lo, hi, fw + PROP.sideClear, zBed, () => zBed + PROP.baseH)) return null;
+  if (floor !== null) {
+    // on the part: seated level under the rib itself, and no flange
+    if (!seatedOnPart(tris, o, d, lo, reach, th / 2, floor, zBed)) return null;
+  } else if (ribHitsPart(tris, o, d, lo, hi, fw + PROP.sideClear, zBed, () => zBed + PROP.baseH)) return null;
   const out = [];
   // the rib: (u, z) triangle, extruded across. Frame (u, z, v) right-handed: v = u x z.
   boxExtrude([[u0, zBed], [reach, zBed], [u0, zBed + stem]], -th / 2, th / 2,
     (a, b, c) => [o[0] + d[0] * a + d[1] * c, o[1] + d[1] * a - d[0] * c, b], out);
   // its flange: (u, v') rectangle, extruded up. Frame (u, v', z): v' = z x u.
-  boxExtrude([[u0, -fw], [reach, -fw], [reach, fw], [u0, fw]], zBed, zBed + PROP.baseH,
+  if (floor === null) boxExtrude([[u0, -fw], [reach, -fw], [reach, fw], [u0, fw]], zBed, zBed + PROP.baseH,
     (a, b, c) => [o[0] + d[0] * a - d[1] * b, o[1] + d[1] * a + d[0] * b, c], out);
   return out;
 }
@@ -139,7 +168,8 @@ export function braceCrossRib(out, tris, o, d, zBed, height, maxReach, lean, cle
  * and whose bottom at station i is `floorZ(i)`. Appends the ribs' triangles to `out`
  * and returns how many were built (0 when the wall is stocky enough or nothing fits).
  * `kinds`: which rules may fire -- `slim` (over BRACE.aspect x its length: ends and a
- * face pair) and `tall` (over BRACE.tallH: face pairs along it).
+ * face pair), `tall` (over BRACE.tallH, or over BRACE.slimH and aspect x its length:
+ * face pairs along it) and `onPart` (stations standing on the part take ribs too).
  */
 export function braceWall(top, floorZ, tris, zBed, out, clear = () => true, kinds = { slim: true }) {
   const n = top.length;
@@ -149,7 +179,8 @@ export function braceWall(top, floorZ, tris, zBed, out, clear = () => true, kind
   if (len < 1e-6) return 0;
   let height = 0;
   for (let i = 0; i < n; i++) height = Math.max(height, top[i][2] - PROP.gap - floorZ(i));
-  const slim = !!kinds.slim && height > BRACE.aspect * len, tall = !!kinds.tall && height > BRACE.tallH;
+  const slim = !!kinds.slim && height > BRACE.aspect * len;
+  const tall = !!kinds.tall && (height > BRACE.tallH || (height > BRACE.slimH && height > BRACE.aspect * len));
   if (!slim && !tall) return 0;
   const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
   const reach0 = tall ? Math.max(BRACE.minReach, PROP.footRatio * height) : PROP.footRatio * height;
@@ -165,12 +196,15 @@ export function braceWall(top, floorZ, tris, zBed, out, clear = () => true, kind
   }
   let built = 0;
   for (const [i, d, rise] of ribs) {
-    if (floorZ(i) > zBed + BRACE.onPlate) continue;
+    const fz = floorZ(i), onPart = fz > zBed + BRACE.onPlate;
+    if (onPart && !kinds.onPart) continue;
+    // on the part the rib stands footGap over it, as its wall's bottom does (sweep.js)
+    const base = onPart ? fz + PROP.footGap : zBed;
     // under the tip taper: the contact and its breakaway stay exactly as they were
-    const stem = Math.min(rise * (top[i][2] - PROP.gap - zBed), top[i][2] - PROP.gap - PROP.tipH - 1 - zBed);
+    const stem = Math.min(rise * (top[i][2] - PROP.gap - base), top[i][2] - PROP.gap - PROP.tipH - 1 - base);
     if (stem < PROP.baseH + 1) continue;
     for (let reach = reach0; reach >= BRACE.minReach; reach /= 2) {
-      const r = rib(tris, [top[i][0], top[i][1]], d, zBed, stem, reach);
+      const r = rib(tris, [top[i][0], top[i][1]], d, base, stem, reach, PROP.th, onPart ? fz : null);
       if (r && clear(r)) { out.push(...r); built++; break; }
     }
   }

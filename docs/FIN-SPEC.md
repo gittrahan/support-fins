@@ -420,12 +420,13 @@ set the numbers.
 
 | feature | value | rationale |
 |---|---|---|
-| when | plate walls over `BRACE.tallH` (**100 mm**), Auto, Full and Draw; the **Brace tall walls** box, on by default | the reporter's 10 cm; the wobble coupon recorded no failure height to move it to |
+| when | walls over `BRACE.tallH` (**100 mm**), or over `BRACE.slimH` (**50 mm**) and `BRACE.aspect` (6) × their length, Auto, Full and Draw; the **Brace tall walls** box, on by default | the reporter's 10 cm; the wobble coupon recorded no failure height to move it to. Slim: GitHub #530, 92 mm walls 9–13 mm long swayed off a tube's floor on an A1; a short wall gets nothing along its line either |
+| on the part | Auto's traced spokes and arcs and tall.js's walls: a station standing on the part takes ribs too, footGap over it as its wall's bottom, no flange, only where the part runs level (± `BRACE.seatTol` **0.05 mm**) under the whole rib. Traced spokes rib themselves as arcs do (they get no cross fins) | #530: no rib can mean no bracing at all inside a cup; the seat check keeps a rib from hanging off a ledge |
 | where | a pair, one off each face, every `BRACE.faceStep` (**30 mm**) of wall length, at the middle of each share; never off the ends | a long wall is stiff along its line; across it, it is a sheet |
 | reach / flange | the Wall ribs': `footRatio` × height (halved while blocked, ≥ 1.5 mm), `footMin` flange | one rib shape |
 | rise | `BRACE.tallRise` **85 %** of the height (the Wall ribs and sway cross ribs keep `rise` 50 %), still stopping 1 mm under the tip taper | wobble coupon (eight free-standing 120 mm walls, Bambu A1, fast run, one printer): a 120 mm wall ribbed to 50 % went bad near the top, above its rib. 85 % is from a beam estimate (resonance ~4×, top sway ~10× less than 50 %, rib plastic +49 % vs +29 % of the wall), not printed; height helps, reach doesn't |
 | order | last: after every wall, wedge, fill wall and sway brace | ribs built as walls went in took plate the next walls needed (the fill pass's lesson) |
-| clearance | `sideClear` off the part (only at stations whose floor is the plate) and off every other support below the rib's top, in plan, ~1 mm pieces | no rib fuses two pieces; a 3D box grid was exact but cost 4 s on bigplate Y35, this ~0.2 s |
+| clearance | `sideClear` off the part (at stations on the plate, or seated level on the part) and off every other support below the rib's top, in plan, ~1 mm pieces | no rib fuses two pieces; a 3D box grid was exact but cost 4 s on bigplate Y35, this ~0.2 s |
 | skipped | a wall the fill pass already ribbed (the slim rule) | no doubled ribs |
 
 ## Gussets (Draw only) — `web/gusset.js`
