@@ -189,7 +189,9 @@ export function drawnLine(a, b, tris, step = PROP.stationStep, band = Infinity, 
  * `opts.plateOnly`: never stand on the part; a line with part under it is refused (#218).
  * `opts.brace`: a wall that stands on the plate over BRACE.aspect x its length gets
  *   ribs at the plate (prop/brace.js; `braces` counts them). `opts.braceTall`: one
- *   over BRACE.tallH gets face ribs along it (the Brace tall walls box), each kept
+ *   over BRACE.tallH, or over BRACE.slimH and aspect x its length, gets face ribs
+ *   along it (the Brace tall walls box; `opts.braceOnPart` lets a station standing on
+ *   the part take them too, #530), each kept
  *   clear of other supports by `opts.braceClear(tris)` when given. `floors`: each station's
  *   bottom z, for a caller that braces later (the fill pass, once every wall is in).
  * or `{ ok: false, reason }` with a message the UI can show -- a hand-drawn wall
@@ -231,7 +233,7 @@ function drawnWallOn(a, b, tris, zBed, opts) {
                 tineStepFor(opts.tineDensity), minTop, opts.layerHeight ?? PROP.tineH)
     : 0;
   const withBraces = (line, floorZ) => opts.brace || opts.braceTall
-    ? braceWall(line, floorZ, tris, zBed, out, opts.braceClear, { slim: !!opts.brace, tall: !!opts.braceTall })
+    ? braceWall(line, floorZ, tris, zBed, out, opts.braceClear, { slim: !!opts.brace, tall: !!opts.braceTall, onPart: !!opts.braceOnPart })
     : 0;
   // A built body that runs inside the part (prop/bodycut.js) is refused, saying where and
   // over which stations, so a caller that may build two walls can part it there

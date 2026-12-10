@@ -505,7 +505,9 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     for (let k = 0; k < N; k++) {
       const start = Math.max(r0 - O, rFull / 2 ** tz(k)), t = 2 * Math.PI * k / N, ux = Math.cos(t), uy = Math.sin(t);
       if (start >= r1 - TRACED.minSpoke) continue;   // an umbrella rib this short is a stub
-      run('spoke', (s) => { const r = start + (r1 - start) * s; return [ctr.cx + r * ux, ctr.cy + r * uy]; }, r1 - start, { minLen: TRACED.minSpoke });
+      run('spoke', (s) => { const r = start + (r1 - start) * s; return [ctr.cx + r * ux, ctr.cy + r * uy]; }, r1 - start,
+        // spokes get no cross fins: they rib themselves as arcs do (#530)
+        { minLen: TRACED.minSpoke, braceTall: opts.tallRibs !== false, braceOnPart: true });
     }
   };
   // ---- 5. bands: the centreline (geodesic distance bins from one end), arcs along it, a loop broken
@@ -613,7 +615,8 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     };
     TARGET = sheetZ(S);
     const n0 = props.length;
-    run(kind, at, len, { braceTall: opts.tallRibs !== false }, TRACED.maxArc);
+    // arcs rib themselves, on the part too (#530: a tube's inner lip)
+    run(kind, at, len, { braceTall: opts.tallRibs !== false, braceOnPart: true }, TRACED.maxArc);
     return props.length > n0;
   };
 
@@ -726,7 +729,7 @@ function meshVolume(tris) {
  *  left mostly bare (a lattice's struts, a surface no line fitted), then Auto's angled
  *  wedges on the broad leaning faces no wall serves -- the two fallbacks at the normal
  *  wall width. Parallel and cross fins carry no face ribs (the cross fins tie them); arcs
- *  rib themselves (drawnWall braceTall) and fill walls get tall.js's ribs as in Full.
+ *  and spokes rib themselves (drawnWall braceTall, on the part too) and fill walls get tall.js's ribs as in Full.
  *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
  *  fill pass merged onto `built`. */
 export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) {

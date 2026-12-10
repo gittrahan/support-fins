@@ -6,8 +6,9 @@
  *
  * Runs LAST, after every wall, wedge, fill wall and sway brace is on the plate (ribs
  * built as walls went in took plate the next walls needed -- the fill pass's lesson).
- * Each wall standing on the plate over BRACE.tallH gets face ribs along it
- * (prop/brace.js, `kinds.tall`): only at stations whose floor is the plate, each kept
+ * Each wall over BRACE.tallH, or over BRACE.slimH and BRACE.aspect x its length,
+ * gets face ribs along it (prop/brace.js, `kinds.tall`): at stations whose floor is the
+ * plate, or level part it can stand on (`kinds.onPart`, GitHub #530), each kept
  * sideClear off the part and off every other support (its own wall and tines aside),
  * so no rib fuses two pieces. A wall the fill pass already braced is left as it is.
  * `opts.tallRibs: false` (the Brace tall walls box unticked) skips it.
@@ -99,7 +100,9 @@ function floorAt(tris, p, zBed) {
  */
 export function braceTallWalls(topo, result, rot, built) {
   const fins = built.fins ?? [];
-  const tall = fins.filter((f) => f.kind === 'prop' && !f.braces && (f.height ?? 0) > BRACE.tallH
+  // tall, or tall enough AND slim (#530): braceWall decides which from the line itself
+  const tall = fins.filter((f) => f.kind === 'prop' && !f.braces
+    && (f.height ?? 0) > Math.min(BRACE.tallH, BRACE.slimH)
     && Array.isArray(f.line) && f.line.length >= 2);
   built.tallRibs = 0;
   if (!tall.length) return built;
@@ -123,7 +126,7 @@ export function braceTallWalls(topo, result, rot, built) {
       if (grid.hits(t, k)) return false;
       grid.add(t, k);              // the next wall's ribs keep clear of these
       return true;
-    }, { tall: true });
+    }, { tall: true, onPart: true });
     if (!n) continue;
     const at = triangles.length;
     for (const v of out) triangles.push(v);
