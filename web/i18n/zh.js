@@ -438,7 +438,7 @@ export default {
   "sparse": "稀疏",
   "dense": "密集",
   "+ Add a fin": "+ 添加鳍片",
-  "Done adding fins": "添加鳍片完成",
+  "Done adding fins": "完成添加鳍片",
   "Remove fins": "移除鳍片",
   "Restore all": "全部恢复",
   "Highlight small overhangs": "高亮细小悬垂",
