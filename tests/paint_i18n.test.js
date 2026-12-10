@@ -10,6 +10,7 @@ const KEYS = {
   ],
   'web/ui/walls.js': [
     'Brush over the overhangs you want held. Walls are laid under what you paint and stop short of anything in the way. Right-drag erases walls. Press off the part to orbit; Ctrl-Z takes a stroke back.',
+    'walls already stand there — nothing new to add',
     'nothing there needs holding — paint the downward-facing surfaces (red)',
     'couldn’t place a wall under that paint: {reason}',
     'every stretch runs into the part or is too short',

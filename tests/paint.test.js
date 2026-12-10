@@ -55,3 +55,36 @@ Deno.test('paint: two separate patches each get their own walls', () => {
   const { lines } = paintedLines(tris, [0, 1, 2, 3], topo, () => true);
   assert(lines.length === 2, `walls: ${lines.length}`);
 });
+Deno.test('paint: with a brush, rows are cut to its footprint, not the whole triangle', () => {
+  // one big face (two triangles) 100 x 100, a dab of radius 4 in its middle
+  const tris = plate(0, 100, 0, 100, 8);
+  const { lines } = paintedLines(tris, [0, 1], adjacent, () => true, { dabs: [[50, 50, 8]], radius: 4 });
+  assert(lines.length === 1, `one row for one dab: ${lines.length}`);
+  const [l] = lines;
+  assert(lengthOf(l) <= 8 + 1e-6 && lengthOf(l) > 7, `row is the brush's width: ${lengthOf(l)}`);
+  for (const p of [l.a, l.b]) assert(Math.hypot(p[0] - 50, p[1] - 50) <= 4 + 1e-6, `end inside the brush: ${p}`);
+});
+Deno.test('paint: a stroke clipped to one arm of a face leaves the other arm bare', () => {
+  const tris = plate(0, 100, 0, 10, 8);   // both arms' undersides as one face
+  const dabs = [10, 14, 18, 22].map((x) => [x, 5, 8]);
+  const { lines } = paintedLines(tris, [0, 1], adjacent, () => true, { dabs, radius: 4 });
+  assert(lines.length >= 1, 'a wall');
+  for (const { a, b } of lines) assert(Math.max(a[0], b[0]) <= 26 + 1e-6, `wall reaches past the stroke: ${a} ${b}`);
+});
+Deno.test('paint: dabs far apart across a face each get a row, even a small brush', () => {
+  const tris = plate(0, 60, 0, 60, 8);
+  const { lines } = paintedLines(tris, [0, 1], adjacent, () => true, { dabs: [[10, 5, 8], [10, 45, 8]], radius: 1 });
+  assert(lines.length === 2, `rows: ${lines.length}`);
+});
+Deno.test('paint: stretches a wall already holds are left out, the rest kept', () => {
+  const tris = plate(0, 40, 0, 6, 8);
+  const held = (x) => x >= 10 && x <= 20;   // a wall stands over x 10..20
+  const r = paintedLines(tris, [0, 1], adjacent, () => true, { occupied: (x) => held(x) });
+  assert(r.covered >= 1, 'counted');
+  for (const l of r.lines) {
+    for (const x of [l.a[0], l.b[0]]) assert(!held(x), `a wall ends inside the held stretch: ${x}`);
+  }
+  assert(r.lines.length === 2, `pieces either side: ${r.lines.length}`);
+  const all = paintedLines(tris, [0, 1], adjacent, () => true, { occupied: () => true });
+  assert(all.lines.length === 0 && all.covered >= 1, 'everything already held');
+});

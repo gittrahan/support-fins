@@ -595,4 +595,5 @@ export default {
   "Brush over an overhang to lay walls under what you paint": "Verf over een overhang om wanden onder het geverfde te plaatsen",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "geverfd: {n} wand geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen", "other": "geverfd: {n} wanden geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "geverfd: {n} wand geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen", "other": "geverfd: {n} wanden geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen"},
+  "walls already stand there — nothing new to add": "daar staan al wanden — niets nieuws toe te voegen",
 };

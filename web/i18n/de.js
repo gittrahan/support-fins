@@ -691,4 +691,5 @@ export default {
   "Brush over an overhang to lay walls under what you paint": "Über einen Überhang malen, um Wände unter das Bemalte zu setzen",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "gemalt: {n} Wand gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen", "other": "gemalt: {n} Wände gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "gemalt: {n} Wand gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen", "other": "gemalt: {n} Wände gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen"},
+  "walls already stand there — nothing new to add": "dort stehen schon Wände – nichts Neues hinzuzufügen",
 };

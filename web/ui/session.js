@@ -61,7 +61,7 @@ export function sessionOf(partTris, model = liveModel()) {
     form: model.form,
     walls: model.walls.map((d) => d.kind === 'sway' ? { kind: 'sway', a: at(d.a), ...(d.capped ? { capped: true } : {}), ...(d.anchor ? { anchor: true } : {}) }
                                     : d.kind === 'gusset' ? { kind: 'gusset', a: at(d.a), b: at(d.b), n: dir(d.n) }
-                                    : { a: at(d.a), b: at(d.b), ...(d.m ? { m: at(d.m) } : {}) }),
+                                    : { a: at(d.a), b: at(d.b), ...(d.m ? { m: at(d.m) } : {}), ...(d.under ? { under: true } : {}) }),
     removed: [...model.removed],
   };
 }
@@ -150,7 +150,7 @@ export function restoreSession(s, beside = false) {
       // near a point on the side's top edge (the part comes back unturned, so print
       // space is the part's own)
       walls.push({ kind: 'gusset', n: [...w.n], a: vec(w.a), b: vec(w.b), ok: false, info: null });
-    } else walls.push({ a: vec(w.a), b: vec(w.b), ...(w.m ? { m: vec(w.m) } : {}), ok: false, info: null });
+    } else walls.push({ a: vec(w.a), b: vec(w.b), ...(w.m ? { m: vec(w.m) } : {}), ...(w.under === true ? { under: true } : {}), ok: false, info: null });
   }
   restoreState({
     quat: [0, 0, 0, 1], walls, load: null, removedSigs: s.removed ?? [],
