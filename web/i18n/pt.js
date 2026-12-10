@@ -684,4 +684,11 @@ export default {
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "pintado: {n} parede colocada; {skipped} trechos apertados demais ou no caminho foram ignorados", "other": "pintado: {n} paredes colocadas; {skipped} trechos apertados demais ou no caminho foram ignorados"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "pintado: {n} parede colocada; {skipped} trechos apertados demais ou no caminho foram ignorados", "other": "pintado: {n} paredes colocadas; {skipped} trechos apertados demais ou no caminho foram ignorados"},
   "walls already stand there — nothing new to add": "já há paredes ali — nada novo a adicionar",
+  "Leave bare": "Deixar sem suporte",
+  "Click an overhang — Esc done": "Clique numa saliência — Esc conclui",
+  "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "Clique numa saliência que imprime bem sem suporte: o Auto não coloca nada por baixo dela e constrói o resto à volta. Clique de novo para a suportar. Esc ou clique direito cancela.",
+  "Lavender: overhangs you marked Leave bare": "Lilás: saliências que marcou para deixar sem suporte",
+  "{n} left bare": {"one": "{n} deixada sem suporte", "many": "{n} deixadas sem suporte", "other": "{n} deixadas sem suporte"},
+  "none: every overhang is marked Leave bare": "nenhum: todas as saliências estão marcadas para ficar sem suporte",
+  "{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it": {"one": "{n} saliência marcada para ficar sem suporte imprime sem suporte ({area} mm²) — clique nela de novo com Deixar sem suporte para a suportar", "many": "{n} saliências marcadas para ficar sem suporte imprimem sem suporte ({area} mm²) — clique numa de novo com Deixar sem suporte para a suportar", "other": "{n} saliências marcadas para ficar sem suporte imprimem sem suporte ({area} mm²) — clique numa de novo com Deixar sem suporte para a suportar"},
 };

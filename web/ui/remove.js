@@ -20,6 +20,7 @@ import { histPush } from './history.js';
 import { assignKeys, matchRemoved } from './finkeys.js';
 import { setMove } from './move.js';
 import { onLockChange } from './lock.js';
+import { syncBareUI, cancelBare } from './leavebare.js';
 
 // Auto fins are a flat triangle soup in ONE mesh, but each fin record now carries
 // its triangle segment(s) (built.fins[i].triRanges, vertex-indexed into
@@ -103,6 +104,7 @@ function pickFin(ev) {
 
 /** Show the Remove/Restore buttons only in Auto mode with fins on screen. */
 export function syncRemoveUI() {
+  syncBareUI();      // Leave bare shares the row (ui/leavebare.js)
   const show = finsVisible && autoLike();
   el('remove-fins-controls').hidden = !show;
   el('remove-fins-toggle').hidden = !show;
@@ -123,6 +125,7 @@ function beginRemove() {
   if (!part) return;
   if (drawAugment) { setDrawAugment(false); syncAugmentUI(); syncDrawControls(); }
   setMove(false);      // its press would take the fin click
+  cancelBare();        // the pointer modes are exclusive
   removeMode = true;
   clearPreview();
   setGizmo();

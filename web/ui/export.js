@@ -112,7 +112,7 @@ function parkedGeometry(m, plate, shown) {
     mesh, topology: s.part.topology, rot, offset: mesh.position, name: s.part.name, added: s.added,
     layerHeight: shown ? el('layer-height').valueAsNumber : Number(st.form['layer-height']),
     model: { rot, offset: mesh.position, finMode: st.finMode, finsVisible: st.finsVisible, form,
-             walls: s.state.walls, removed: s.state.removedSigs },
+             walls: s.state.walls, removed: s.state.removedSigs, bare: s.state.bareMarks },
   });
 }
 

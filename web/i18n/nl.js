@@ -596,4 +596,11 @@ export default {
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "geverfd: {n} wand geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen", "other": "geverfd: {n} wanden geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "geverfd: {n} wand geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen", "other": "geverfd: {n} wanden geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen"},
   "walls already stand there — nothing new to add": "daar staan al wanden — niets nieuws toe te voegen",
+  "Leave bare": "Onondersteund laten",
+  "Click an overhang — Esc done": "Klik op een overhang — Esc klaar",
+  "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "Klik op een overhang die zonder steun goed print: Auto plaatst er niets onder en bouwt de rest eromheen. Klik er opnieuw op om hem toch te ondersteunen. Esc of rechtsklik annuleert.",
+  "Lavender: overhangs you marked Leave bare": "Lavendel: overhangen die je onondersteund hebt gemarkeerd",
+  "{n} left bare": {"one": "{n} onondersteund gelaten", "other": "{n} onondersteund gelaten"},
+  "none: every overhang is marked Leave bare": "geen: elke overhang is gemarkeerd als onondersteund",
+  "{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it": {"one": "{n} overhang gemarkeerd als onondersteund print zonder steun ({area} mm²) — klik er opnieuw op met Onondersteund laten om hem te ondersteunen", "other": "{n} overhangen gemarkeerd als onondersteund printen zonder steun ({area} mm²) — klik er een opnieuw op met Onondersteund laten om hem te ondersteunen"},
 };

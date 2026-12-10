@@ -17,6 +17,7 @@ import { findIslands } from '../islands.js';
 import { buildFins } from '../fins.js';
 import { assignKeys, matchRemoved } from './finkeys.js';
 import { finOpts, workerTopology, buildPending } from './finbuild.js';
+import { bareOpt } from './leavebare.js';
 import { sweepDrawn, printTriangles } from './walls.js';
 import { threshold } from './part.js';
 import { finMode, finsVisible, autoLike } from './settings.js';
@@ -97,7 +98,9 @@ async function build(m, key) {
   const topo = s.part.topology;
   if (!finsVisible) { land({ m, s, key }, null); return; }
   const res = analyze(topo, threshold, rot);
-  const opts = finOpts(finMode === 'full' ? findIslands(topo, res, rot) : undefined);
+  // its own Leave bare marks, not the live model's
+  const opts = { ...finOpts(finMode === 'full' ? findIslands(topo, res, rot) : undefined),
+                 leaveBare: autoLike() ? bareOpt(s.state.bareMarks) : undefined };
   job = { id: ++gen, m, s, key, topo, res, rot, mesh, opts };
   const w = getWorker();
   if (w) {

@@ -22,6 +22,7 @@ import { part, topology, rotM3, lastResult } from './part.js';
 import { drawnWalls } from './walls.js';
 import { finMode, finsVisible } from './settings.js';
 import { removedSigs } from './remove.js';
+import { bareMarks } from './leavebare.js';
 import { sessionForm, restoreState, resetHistory, VIEWER_IDS } from './history.js';
 
 const SIZE_TOL = 0.05;   // mm: the part read back must be the part saved (float32 round trip)
@@ -36,12 +37,12 @@ const round = (v) => Math.round(v * 1e5) / 1e5;
 /** The model on screen, as sessionOf reads one. */
 const liveModel = () => (part && lastResult ? {
   rot: rotM3.elements, offset: lastResult.offset, finMode, finsVisible, form: sessionForm(),
-  walls: drawnWalls, removed: removedSigs,
+  walls: drawnWalls, removed: removedSigs, bare: bareMarks,
 } : null);
 
 /** The session for an export: `partTris` is the part in print space, as written;
  *  `model` the one written, by default the one on screen (ui/export.js passes a
- *  parked one's: { rot, offset, finMode, finsVisible, form, walls, removed }). */
+ *  parked one's: { rot, offset, finMode, finsVisible, form, walls, removed, bare }). */
 export function sessionOf(partTris, model = liveModel()) {
   if (!model) return null;
   const { centre, size } = boxOf(partTris);
@@ -63,6 +64,8 @@ export function sessionOf(partTris, model = liveModel()) {
                                     : d.kind === 'gusset' ? { kind: 'gusset', a: at(d.a), b: at(d.b), n: dir(d.n) }
                                     : { a: at(d.a), b: at(d.b), ...(d.m ? { m: at(d.m) } : {}), ...(d.under ? { under: true } : {}) }),
     removed: [...model.removed],
+    // Leave bare's marks (ui/leavebare.js): points on the part, as a wall's ends are
+    ...(model.bare?.length ? { bare: model.bare.map((p) => at({ x: p[0], y: p[1], z: p[2] })) } : {}),
   };
 }
 
@@ -106,6 +109,7 @@ function readable(s) {
   if (s.finMode !== undefined && ![...el('fin-mode').options].some((o) => o.value === s.finMode)) return false;
   if (s.finsVisible !== undefined && typeof s.finsVisible !== 'boolean') return false;
   if (s.removed !== undefined && !(Array.isArray(s.removed) && s.removed.every((x) => typeof x === 'string'))) return false;
+  if (s.bare !== undefined && !(Array.isArray(s.bare) && s.bare.every(point))) return false;
   return Array.isArray(s.walls ?? []) && (s.walls ?? []).every((w) =>
     w && point(w.a) && (w.kind === 'sway' || (w.kind === 'gusset' && point(w.b) && point(w.n)) || (w.kind === undefined && point(w.b) && (w.m === undefined || point(w.m)))));
 }
@@ -153,7 +157,7 @@ export function restoreSession(s, beside = false) {
     } else walls.push({ a: vec(w.a), b: vec(w.b), ...(w.m ? { m: vec(w.m) } : {}), ...(w.under === true ? { under: true } : {}), ok: false, info: null });
   }
   restoreState({
-    quat: [0, 0, 0, 1], walls, load: null, removedSigs: s.removed ?? [],
+    quat: [0, 0, 0, 1], walls, load: null, removedSigs: s.removed ?? [], bareMarks: s.bare ?? [],
     finMode: beside ? finMode : s.finMode ?? finMode,
     finsVisible: beside ? finsVisible : s.finsVisible ?? true, drawAugment: false,
     form: beside ? {} : formOf(s.form),

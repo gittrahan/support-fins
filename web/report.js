@@ -114,6 +114,7 @@ export function reportCoverage(built, res) {
     islandsBare: fl?.islandsBare,
     unserved: built.unserved || undefined,
     smallHoles: built.smallHoleRegions || undefined,
+    leftBare: built.leftBare?.regions || undefined,   // marked Leave bare by hand
     floating: built.floating?.length || undefined,
     pad: built.pad ? (built.pad.style ?? 'on') : 'off',
   };

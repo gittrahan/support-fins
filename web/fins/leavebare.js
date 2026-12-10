@@ -104,15 +104,11 @@ export const validMarks = (marks) => Array.isArray(marks)
   && marks.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite));
 
 /**
- * The overhang faces `marks` leave bare in this pose (`result`, from analyze): a
- * Uint8Array over the faces, or null when they mark nothing.
+ * Each overhang face's patch (the faces joined to it by shared edges, the same joins
+ * analyze makes its regions of), as a root face index; -1 off the overhang.
  */
-export function bareMask(topo, result, marks) {
-  if (!marks?.length) return null;
-  const { nFaces, adjA, adjB } = topo, over = result.over;
-  const seeds = markFaces(topo, marks).filter((f) => f >= 0 && over[f]);
-  if (!seeds.length) return null;
-  // the overhang patch round each seed: the same joins analyze makes its regions of
+export function overhangPatches(topo, over) {
+  const { nFaces, adjA, adjB } = topo;
   const parent = new Int32Array(nFaces);
   for (let f = 0; f < nFaces; f++) parent[f] = f;
   const find = (x) => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x; };
@@ -120,9 +116,24 @@ export function bareMask(topo, result, marks) {
     const a = adjA[e], b = adjB[e];
     if (over[a] && over[b]) { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; }
   }
-  const roots = new Set(seeds.map(find));
-  const mask = new Uint8Array(nFaces);
-  for (let f = 0; f < nFaces; f++) if (over[f] && roots.has(find(f))) mask[f] = 1;
+  for (let f = 0; f < nFaces; f++) parent[f] = over[f] ? find(f) : -1;
+  return parent;
+}
+
+/**
+ * The overhang faces `marks` leave bare in this pose (`result`, from analyze): a
+ * Uint8Array over the faces, or null when they mark nothing. `patches`
+ * (overhangPatches of result.over) when the caller already has them.
+ */
+export function bareMask(topo, result, marks, patches = null) {
+  if (!marks?.length) return null;
+  const over = result.over;
+  const seeds = markFaces(topo, marks).filter((f) => f >= 0 && over[f]);
+  if (!seeds.length) return null;
+  const root = patches ?? overhangPatches(topo, over);
+  const roots = new Set(seeds.map((f) => root[f]));
+  const mask = new Uint8Array(topo.nFaces);
+  for (let f = 0; f < topo.nFaces; f++) if (root[f] >= 0 && roots.has(root[f])) mask[f] = 1;
   return mask;
 }
 
