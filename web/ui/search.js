@@ -45,7 +45,7 @@ const GATES = [
 
 const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // The name as shown plus the English it came from. A button whose label code rewrites
-// (Remove fins, + Add walls by hand) keeps its English in data-search; Placement's
+// (Remove fins, + Add a fin) keeps its English in data-search; Placement's
 // note under the buttons is a description, not its name, and its hidden <select>
 // isn't shown at all.
 function nameOf(r) {

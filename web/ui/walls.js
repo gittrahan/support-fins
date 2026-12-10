@@ -104,7 +104,7 @@ for (const o of [drawDot, drawDot2, drawCursor, drawBand]) {
 export const drawActive = () => finsVisible && (finMode === 'draw' || drawAugment);
 // Auto / Full with Sway braces or Anchor fins on: the pointer stands braces on upright
 // sides, or anchors on a back that faces up (hover previews, a click stands one)
-// without "+ Add walls by hand". Every other click still just orbits -- the ghost
+// without "+ Add a fin". Every other click still just orbits -- the ghost
 // shows before the click, and Ctrl-Z takes a brace back, so a stray click is never a
 // silent change.
 export const braceActive = () => finsVisible && autoLike() && !drawAugment && braceTool();

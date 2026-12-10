@@ -62,12 +62,12 @@ export function syncCoverageUI() {
 // drawn walls themselves stay shown/exported after placing until Clear all.
 export let drawAugment = false;
 export function setDrawAugment(v) { drawAugment = v; }
-/** The "+ Add walls by hand" toggle, shown only in Suggest mode. */
+/** The "+ Add a fin" toggle, shown only in Suggest mode. */
 export function syncAugmentUI() {
   const show = finsVisible && autoLike();
   el('augment-toggle').hidden = !show;
   el('augment-toggle').classList.toggle('primary', drawAugment);
-  el('augment-toggle').textContent = drawAugment ? t('Done adding walls') : t('+ Add walls by hand');
+  el('augment-toggle').textContent = drawAugment ? t('Done adding fins') : t('+ Add a fin');
 }
 
 // The Placement buttons drive the hidden #fin-mode select (the one place the mode
@@ -543,4 +543,4 @@ export function initSettings() {
   fitWallLines();
 }
 
-window.addEventListener('languagechange', () => { syncCoverageUI(); if (typeof syncSectionSums === "function") syncSectionSums(); el('fins-toggle').textContent = finsVisible ? t('Fins on') : t('Add fins'); el('augment-toggle').textContent = drawAugment ? t('Done adding walls') : t('+ Add walls by hand'); });
+window.addEventListener('languagechange', () => { syncCoverageUI(); if (typeof syncSectionSums === "function") syncSectionSums(); el('fins-toggle').textContent = finsVisible ? t('Fins on') : t('Add fins'); el('augment-toggle').textContent = drawAugment ? t('Done adding fins') : t('+ Add a fin'); });
