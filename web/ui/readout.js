@@ -111,9 +111,11 @@ function explainNoFins(b) {
 
 // An intentional empty result is different from a failed placement. Do not let
 // a hole beside another target, or an unsafe part, hide the real failure.
+// The overhangs the user marked Leave bare (built.leftBare) are as intentional.
 function onlySmallHoles(b) {
-  return b.mode !== 'draw' && b.smallHoleRegions > 0
-    && b.smallHoleRegions === lastResult?.regions.length
+  const left = b.smallHoleRegions + (b.leftBare?.regions ?? 0);
+  return b.mode !== 'draw' && left > 0
+    && left === lastResult?.regions.length
     && !b.unserved && !b.skipped?.onPart && !b.floating?.length
     && !b.sway?.reason
     && !(b.seating?.kind === 'point' && !b.pad);
@@ -391,7 +393,9 @@ function updateFinReadout(built, ms) {
     && lastResult?.regions.length === 0 && !built.unserved && !built.floating?.length
     && !(built.seating?.kind === 'point' && !built.pad);
   box.textContent = (autoTxt + ribTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded
-    ? tn('none needed: small hole left for bridging', 'none needed: small holes left for bridging', built.smallHoleRegions)
+    ? (built.leftBare?.regions
+      ? t('none: every overhang is marked Leave bare')
+      : tn('none needed: small hole left for bridging', 'none needed: small holes left for bridging', built.smallHoleRegions))
     : bridgedOnly ? tn('none needed: counterbore bridged in steps', 'none needed: counterbores bridged in steps', bridged)
       : t('none possible'));
   box.classList.toggle('warn', n === 0 && !drawnOk && !sw?.count && !noneNeeded && !bridgedOnly);
@@ -501,7 +505,9 @@ function updateFinReadout(built, ms) {
   // one the line can only overstate what is bare.
   let ba = built.bare;
   if (ba && removedIds.size && topology && lastResult) {
-    ba = bareArea(topology, lastResult, rotM3.elements, ba,
+    // (less what was marked Leave bare, as the build measured it)
+    const res = built.leftBare ? { ...lastResult, leaveBare: built.leftBare.mask } : lastResult;
+    ba = bareArea(topology, res, rotM3.elements, ba,
                   { fins: built.fins.filter((f) => !removedIds.has(f.id)) });
   }
   const pct = ba?.total ? Math.max(1, Math.round(100 * ba.area / ba.total)) : 0;
@@ -566,6 +572,12 @@ function updateFinReadout(built, ms) {
                  + 'follow it (try Suggest orientation), or add a wall by hand.',
                  '{n} overhangs are too shallow for a fin this way up. Tilt the part steeper so a fin can '
                  + 'follow it (try Suggest orientation), or add a wall by hand.', built.unserved));
+  }
+  // Leave bare (ui/leavebare.js): the user's choice, said apart from what no wall reached
+  if (built.leftBare?.regions) {
+    lead.push(tn('{n} overhang marked Leave bare prints with no support ({area} mm²) — click it again with Leave bare to support it',
+                 '{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it',
+                 built.leftBare.regions, { area: Math.round(built.leftBare.area) }));
   }
   if (built.smallHoleRegions) {
     lead.push(tn('{n} small-hole ceiling left unsupported for bridging — check the slicer preview and print settings.',

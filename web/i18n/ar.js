@@ -614,4 +614,11 @@ export default {
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "تم الطلاء: وُضع {n} جدار؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق", "other": "تم الطلاء: وُضع {n} جدران؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "تم الطلاء: وُضع {n} جدار؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق", "other": "تم الطلاء: وُضع {n} جدران؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق"},
   "walls already stand there — nothing new to add": "توجد جدران هناك بالفعل — لا شيء جديد لإضافته",
+  "Leave bare": "اتركه بلا دعم",
+  "Click an overhang — Esc done": "انقر على بروز — Esc للإنهاء",
+  "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "انقر على بروز يُطبع جيدًا بلا دعم: لن يضع الوضع التلقائي شيئًا تحته وسيبني الباقي حوله. انقر عليه مجددًا لدعمه. Esc أو النقر بالزر الأيمن للإلغاء.",
+  "Lavender: overhangs you marked Leave bare": "البنفسجي الفاتح: بروزات وسمتَها لتُترك بلا دعم",
+  "{n} left bare": {"zero": "{n} متروكة بلا دعم", "one": "{n} متروك بلا دعم", "two": "{n} متروكان بلا دعم", "few": "{n} متروكة بلا دعم", "many": "{n} متروكًا بلا دعم", "other": "{n} متروكة بلا دعم"},
+  "none: every overhang is marked Leave bare": "لا شيء: كل بروز موسوم ليُترك بلا دعم",
+  "{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it": {"zero": "{n} بروزات موسومة لتُترك بلا دعم تُطبع دون دعم ({area} مم²) — انقر على أحدها مجددًا بـ«اتركه بلا دعم» لدعمه", "one": "بروز واحد موسوم ليُترك بلا دعم يُطبع دون دعم ({area} مم²) — انقر عليه مجددًا بـ«اتركه بلا دعم» لدعمه", "two": "بروزان موسومان ليُتركا بلا دعم يُطبعان دون دعم ({area} مم²) — انقر على أحدهما مجددًا بـ«اتركه بلا دعم» لدعمه", "few": "{n} بروزات موسومة لتُترك بلا دعم تُطبع دون دعم ({area} مم²) — انقر على أحدها مجددًا بـ«اتركه بلا دعم» لدعمه", "many": "{n} بروزًا موسومًا ليُترك بلا دعم يُطبع دون دعم ({area} مم²) — انقر على أحدها مجددًا بـ«اتركه بلا دعم» لدعمه", "other": "{n} بروز موسوم ليُترك بلا دعم يُطبع دون دعم ({area} مم²) — انقر على أحدها مجددًا بـ«اتركه بلا دعم» لدعمه"},
 };

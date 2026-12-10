@@ -42,7 +42,8 @@ import {
   drawnWalls, drawnTris, drawStart, selectedWall, drawActive, sizeMarkers, clearPreview,
   selectWall, removeSelected, drawHover, drawClick, braceActive, braceHover, braceClick, dropBracePreview, undoDrawPoint,
 } from './ui/walls.js';
-import { finTris, padTris, lastBuilt } from './ui/finbuild.js';
+import { finTris, padTris, lastBuilt, refreshFins } from './ui/finbuild.js';
+import { bareActive, cancelBare, hoverBare, clickBare, clearBareHover, setBareRefresh, setBareExclusive } from './ui/leavebare.js';
 import { initSettings } from './ui/settings.js';
 import './ui/search.js';
 import './ui/tips.js';
@@ -52,6 +53,10 @@ import { planeBusy, renderGhost } from './ui/section.js';
 import { moveActive } from './ui/move.js';
 import './ui/paint.js';
 import { watchTaps } from './ui/tap.js';
+
+// Leave bare rebuilds the fins on a mark, and is exclusive with Remove fins
+setBareRefresh(refreshFins);
+setBareExclusive(cancelRemove);
 
 // ------------------------------------------------------------------ keyboard
 
@@ -101,6 +106,12 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
     clearFinHover();
     return;
   }
+  // Leave bare (ui/leavebare.js): hover lights the overhang a click would mark.
+  if (bareActive()) {
+    hoverFace.visible = false;
+    hoverBare(ev);
+    return;
+  }
   // Remove-fins mode: hover lights the fin a click would drop, in red.
   if (removeActive()) {
     hoverFace.visible = false;
@@ -140,6 +151,7 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
 renderer.domElement.addEventListener('pointerleave', () => {
   hoverFace.visible = false;
   clearFinHover();
+  clearBareHover();
 });
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -177,6 +189,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     clickRemove(e);
     return;
   }
+  // Leave bare: one click marks (or unmarks) the overhang under the pointer.
+  if (bareActive()) {
+    clickBare(e);
+    return;
+  }
 
   // Draw / Suggest "+ Add": first click sets the start of a wall on the overhang,
   // second commits it. A breakaway wall sweeps under the line between the two
@@ -203,6 +220,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (removeActive()) { cancelRemove(); return; }
+  if (bareActive()) { cancelBare(); return; }
   if (layActive()) { cancelLay(); return; }
   if (drawActive() && drawStart) {
     clearPreview();
@@ -214,13 +232,14 @@ addEventListener('keydown', (e) => {
 /** Right-click (pointerup above): the same cancel as Escape for an armed mode. */
 function cancelArmed() {
   if (removeActive()) { cancelRemove(); return; }
+  if (bareActive()) { cancelBare(); return; }
   if (layActive()) { cancelLay(); return; }
   if (drawActive() && drawStart) { clearPreview(); updateReadout(lastBuilt); }
 }
 // No browser menu over the viewport while a mode is armed (the orbit controls
 // suppress it too, but not while a ring drag has them disabled).
 renderer.domElement.addEventListener('contextmenu', (e) => {
-  if (removeActive() || layActive() || drawActive()) e.preventDefault();
+  if (removeActive() || bareActive() || layActive() || drawActive()) e.preventDefault();
 });
 
 // ----------------------------------------------------------------- main loop

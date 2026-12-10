@@ -11,6 +11,7 @@ import { addBadge } from './toolbar.js';
 import { renderer, scene, camera, controls, raycaster, pointer, clip } from './scene.js';
 import { keptHit, planeHandleShown } from './section.js';
 import { removeActive } from './remove.js';
+import { bareActive } from './leavebare.js';
 import { histPush, beginGesture, commitGesture } from './history.js';
 import { hideSuggestions, clearSuggestionMark } from './suggest.js';
 import { initRingFade } from './ringfade.js';
@@ -186,7 +187,7 @@ el('show-rings').addEventListener('change', (e) => {
  *  only while "Show rotate rings" is on. The section plane's handle takes
  *  its place while that is up: two sets of handles on one part is a misclick. */
 export function setGizmo() {
-  const on = showRings && !!part && !drawActive() && !layActive() && !removeActive()
+  const on = showRings && !!part && !drawActive() && !layActive() && !removeActive() && !bareActive()
     && !planeHandleShown() && !moveActive() && !uiLocked();
   gizmo.enabled = on;
   // A disabled gizmo stops tracking hover, so a ring hovered last would stay

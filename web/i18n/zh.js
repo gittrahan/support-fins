@@ -707,4 +707,11 @@ export default {
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）", "other": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）", "other": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）"},
   "walls already stand there — nothing new to add": "那里已经有墙了——没有需要新增的",
+  "Leave bare": "不加支撑",
+  "Click an overhang — Esc done": "点击悬垂 — Esc 完成",
+  "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "点击一个无需支撑也能打印好的悬垂：Auto 不会在其下方放置任何东西，并围绕它构建其余支撑。再次点击即可重新为它添加支撑。按 Esc 或右键取消。",
+  "Lavender: overhangs you marked Leave bare": "淡紫色：你标记为不加支撑的悬垂",
+  "{n} left bare": {"other": "{n} 个不加支撑"},
+  "none: every overhang is marked Leave bare": "无：每个悬垂都已标记为不加支撑",
+  "{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it": {"other": "{n} 个标记为不加支撑的悬垂将在无支撑下打印（{area} mm²）— 用“不加支撑”再次点击即可为其添加支撑"},
 };

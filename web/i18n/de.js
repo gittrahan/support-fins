@@ -692,4 +692,11 @@ export default {
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "gemalt: {n} Wand gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen", "other": "gemalt: {n} Wände gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "gemalt: {n} Wand gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen", "other": "gemalt: {n} Wände gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen"},
   "walls already stand there — nothing new to add": "dort stehen schon Wände – nichts Neues hinzuzufügen",
+  "Leave bare": "Ungestützt lassen",
+  "Click an overhang — Esc done": "Überhang anklicken — Esc fertig",
+  "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "Einen Überhang anklicken, der ohne Stütze gut druckt: Auto setzt nichts darunter und baut den Rest drumherum. Erneut anklicken, um ihn doch zu stützen. Esc oder Rechtsklick bricht ab.",
+  "Lavender: overhangs you marked Leave bare": "Lavendel: Überhänge, die Sie als ungestützt markiert haben",
+  "{n} left bare": {"one": "{n} ungestützt gelassen", "other": "{n} ungestützt gelassen"},
+  "none: every overhang is marked Leave bare": "keine: jeder Überhang ist als ungestützt markiert",
+  "{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it": {"one": "{n} als ungestützt markierter Überhang wird ohne Stütze gedruckt ({area} mm²) — mit „Ungestützt lassen“ erneut anklicken, um ihn zu stützen", "other": "{n} als ungestützt markierte Überhänge werden ohne Stütze gedruckt ({area} mm²) — einen mit „Ungestützt lassen“ erneut anklicken, um ihn zu stützen"},
 };

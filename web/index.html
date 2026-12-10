@@ -457,6 +457,10 @@
                 data-i18n-title title="Place extra breakaway walls by hand, on top of the auto-placed ones.">+ Add a fin</button>
         <button data-tip-pic="remove-fins" class="btn sm" id="remove-fins-toggle" hidden data-search="Remove fins"
                 data-i18n-title title="Click a fin to remove just that one. Esc or right-click cancels."><span data-i18n="Remove fins">Remove fins</span></button>
+        <!-- Leave bare (local issue 084, ui/leavebare.js): click an overhang that prints
+             fine unsupported; Auto and Full build around it. Shown with Remove fins. -->
+        <button class="btn sm" id="leave-bare-toggle" hidden data-search="Leave bare, exclude zone, no supports here"
+                data-i18n-title title="Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.">Leave bare</button>
       </div>
       <div class="draw-btns">
         <button data-tip-pic="restore-fins" class="btn sm" id="restore-fins" hidden data-i18n-title

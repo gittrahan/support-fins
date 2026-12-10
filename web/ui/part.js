@@ -11,6 +11,7 @@ import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
 import { setSection, followPart } from './section.js';
 import { showToolbar } from './toolbar.js';
 import { removeMode, cancelRemove, resetRemovals } from './remove.js';
+import { pageBareMask, resetBare } from './leavebare.js';
 import { resetHistory } from './history.js';
 import { importNote, renderImportNote, forgetImport } from './io.js';
 import { currentVolume } from './volume.js';
@@ -56,9 +57,11 @@ const SHADE = {
   // it prints unsupported, so it must still show in amber.
   small: new THREE.Color().setHex(0xffb454, THREE.SRGBColorSpace),
   bed: new THREE.Color().setHex(0x3f7fd0, THREE.SRGBColorSpace),
+  // overhang the user marked Leave bare (ui/leavebare.js): no support, by choice
+  bare: new THREE.Color().setHex(0x8f86c9, THREE.SRGBColorSpace),
 };
 // paintOverhangs' record of what each face shows, as an index into SHADES
-const SHADES = [null, SHADE.plain, SHADE.over, SHADE.small, SHADE.bed];
+const SHADES = [null, SHADE.plain, SHADE.over, SHADE.small, SHADE.bed, SHADE.bare];
 let painted = null, paintedAttr = null;
 let smallHoleHighlight = null;
 
@@ -142,6 +145,7 @@ function resetPartState() {
   // match a different model's fins, so they must NOT carry across parts -- clear
   // them here alongside the walls, or loading a new STL silently drops fins.
   resetRemovals();
+  resetBare();       // nor do Leave bare's marks (ui/leavebare.js)
   // Nor does an armed remove mode: it hides the rotate rings and turns every click
   // on the new part into a fin pick, so the part looked stuck until Esc.
   if (removeMode) cancelRemove();
@@ -270,6 +274,7 @@ function computeFlatBaseline() {
 export function paintOverhangs(res = lastResult) {
   if (!part || !topology || !res) return;
   const holes = smallHoleHighlight?.result === res ? smallHoleHighlight : null;
+  const bare = pageBareMask(res);
   const colors = part.geometry.getAttribute('color');
   const arr = colors.array;
   // Write only the faces whose colour changed since the last paint, and upload
@@ -283,7 +288,7 @@ export function paintOverhangs(res = lastResult) {
   }
   let lo = n, hi = -1;
   for (let f = 0; f < n; f++) {
-    const k = holes?.mask[f] ? (highlightSmall ? 3 : 1)
+    const k = bare?.[f] ? 5 : holes?.mask[f] ? (highlightSmall ? 3 : 1)
       : res.kept[f] ? 2 : res.over[f] && highlightSmall ? 3 : res.onBed[f] ? 4 : 1;
     if (painted[f] === k) continue;
     painted[f] = k;
@@ -323,6 +328,14 @@ export function paintOverhangs(res = lastResult) {
     sw.className = 'sw sw-small';
     sw.title = t('Amber after generation: small-hole ceilings left for bridging');
     sOver.append(' (', sw, tn('{n} small hole left for bridging', '{n} small holes left for bridging', holes.count), ')');
+  }
+  // the overhangs left bare by hand, by the swatch they paint in
+  const leftBare = bare ? res.regions.filter((g) => bare[g.faces[0]]).length : 0;
+  if (leftBare) {
+    const sw = document.createElement('i');
+    sw.className = 'sw sw-bare';
+    sw.title = t('Lavender: overhangs you marked Leave bare');
+    sOver.append(' (', sw, tn('{n} left bare', '{n} left bare', leftBare), ')');
   }
   sOver.classList.toggle('good', res.regions.length === 0 && !dropped);
   renderIslandText();
