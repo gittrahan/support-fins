@@ -26,8 +26,9 @@
  *   pad.js        PAD and the bed pad (conforming oval, or the brim-style one)
  *   wedges.js     angled wedges where no wall reaches; gripPatches for Draw
  *   shortwalls.js the last resort: short, stocky walls where nothing else reached
- *   coverage.js   which red must be held (MUST / tiny HOLE / near-plate LOW) and the
- *                 reach rule that holds it -- shared with the coverage scoreboard
+ *   coverage.js   which red must be held (MUST / tiny HOLE / near-plate LOW / user BARE)
+ *                 and the reach rule that holds it -- shared with the coverage scoreboard
+ *   leavebare.js  Leave bare: the overhangs the user's marks (opts.leaveBare) name
  *   heldtines.js a built wall's tines held out of the tine capture until the pass keeps it
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
@@ -52,7 +53,8 @@ import { findIslands } from './islands.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch, unservedAfterWedges, wedgeVeto } from './fins/wedges.js';
 import { judgeDownhill } from './fins/downhill.js';
 import { tracedBuild } from './fins/traced.js';
-import { automaticTargets } from './fins/coverage.js';
+import { automaticTargets, HOLE } from './fins/coverage.js';
+import { bareMask, maskArea } from './fins/leavebare.js';
 import { bends, CURVED } from './prop/curved.js';
 import { applyNozzle, applyWallLines } from './nozzle.js';
 import { supportPrintability } from './fins/printability.js';
@@ -158,6 +160,9 @@ export function applyTunables(t = {}) {
  *                      (a slicer plugin). Tines, the crest and the bed pad then sit
  *                      on those layers instead of the uniform layerHeight grid.
  *                      Left out (the site): the grid, as before.
+ * @param opts.leaveBare points on the part ([x, y, z], the topology's frame) whose
+ *                      overhang is to print unsupported (fins/leavebare.js): Auto and
+ *                      Full place nothing there. built.leftBare says what they marked.
  */
 export function buildFins(topo, result, rot, opts = {}) {
   return withLevels(opts.levels, () => buildFinsLevelled(topo, result, rot, opts));
@@ -166,13 +171,19 @@ export function buildFins(topo, result, rot, opts = {}) {
 function buildFinsLevelled(topo, result, rot, opts) {
   // Keep the original analysis for rendering/export callers. Every automatic
   // pass below shares this view; Draw remains an explicit placement decision.
-  if (opts.mode !== 'draw') result = automaticTargets(topo, result, rot);
+  // Leave bare (fins/leavebare.js): the overhangs the user marked, as a face mask
+  // the classes below see. Draw places only what is drawn, so it has none.
+  const leaveBare = opts.mode !== 'draw' ? bareMask(topo, result, opts.leaveBare) : null;
+  if (opts.mode !== 'draw') result = automaticTargets(topo, leaveBare ? { ...result, leaveBare } : result, rot);
   const built = buildFinsAndBraces(topo, result, rot, opts);
   built.smallHoleRegions = result.smallHoleRegions ?? 0;
   // Face indices stay in the caller's input order. Reuse the generation's mask
   // for highlighting; rendering must not reclassify during a pose drag. Draw is
   // an explicit placement decision and has no automatic exclusions.
-  built.smallHoleMask = opts.mode === 'draw' ? null : result.excludedSupportFaces;
+  built.smallHoleMask = opts.mode === 'draw' ? null
+    : leaveBare ? result.coverageClasses.map((c) => (c === HOLE ? 1 : 0)) : result.excludedSupportFaces;
+  // what the user left bare, said apart from what no wall could reach (ui/readout.js)
+  built.leftBare = leaveBare ? { regions: result.leftBareRegions, area: maskArea(topo, leaveBare), mask: leaveBare } : null;
   // Tall walls get face ribs, last, around everything placed (fins/tall.js). Draw
   // ribs its own walls on the page (draw.js braceTall).
   if (opts.mode !== 'draw' && opts.tallRibs !== false) braceTallWalls(topo, result, rot, built);
