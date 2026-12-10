@@ -11,7 +11,7 @@ import { addBadge } from './toolbar.js';
 import { renderer, scene, camera, controls, raycaster, pointer, clip } from './scene.js';
 import { keptHit, planeHandleShown } from './section.js';
 import { removeActive } from './remove.js';
-import { bareActive } from './leavebare.js';
+import { bareActive, cancelBare } from './leavebare.js';
 import { histPush, beginGesture, commitGesture } from './history.js';
 import { hideSuggestions, clearSuggestionMark } from './suggest.js';
 import { initRingFade } from './ringfade.js';
@@ -204,6 +204,7 @@ export function setGizmo() {
 function beginLay() {
   if (!part || !topology) return;
   setMove(false);      // its press would take the face click
+  cancelBare();        // and so would Leave bare's (ui/leavebare.js)
   layPlacing = true;
   clearPreview();
   setGizmo();          // hides the rotate rings so they don't eat the pick

@@ -100,3 +100,16 @@ Deno.test('leave bare: classify gives marked faces BARE; Draw ignores marks', ()
   const drawn = buildFins(topo, res, IDENTITY3, { mode: 'draw', bedPad: true, leaveBare: [ROOF_B] });
   assertEquals(drawn.leftBare, null);
 });
+
+Deno.test('leave bare: the support diagnostics leave the marked roof out of the red', async () => {
+  const { inspectFins } = await import('../web/fins.js');
+  const { nominalContext } = await import('../web/fins/printability.js');
+  const topo = topology(twoLedges());
+  const res = analyze(topo, 45, IDENTITY3);
+  const opts = { mode: 'auto', bedPad: true, diagnostics: nominalContext(0.2, 0.4, 0.2) };
+  const plain = inspectFins(topo, res, IDENTITY3, buildFins(topo, res, IDENTITY3, opts), opts).coverage;
+  const marked = { ...opts, leaveBare: [ROOF_B] };
+  const cov = inspectFins(topo, res, IDENTITY3, buildFins(topo, res, IDENTITY3, marked), marked).coverage;
+  assert(cov.total < plain.total - 500, `${cov.total} vs ${plain.total}`);
+  assert(cov.area <= plain.area, 'the marked roof counted as unserved');
+});
