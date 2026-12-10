@@ -18,7 +18,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { renderer, camera, raycaster, pointer, clip } from './scene.js';
 import { keptHit } from './section.js';
-import { setGizmo } from './pose.js';
+import { setGizmo, layActive, cancelLay } from './pose.js';
 import { part, topology, lastResult, paintOverhangs } from './part.js';
 import { finsVisible, autoLike, drawAugment, setDrawAugment, syncAugmentUI } from './settings.js';
 import { clearPreview, syncDrawControls } from './walls.js';
@@ -77,8 +77,11 @@ function pickOverhang(ev) {
   raycaster.setFromCamera(pointer, camera);
   const hit = keptHit(raycaster.intersectObject(part, false));
   if (!hit || hit.faceIndex == null || !lastResult.over[hit.faceIndex]) return null;
-  const p = part.worldToLocal(hit.point.clone());
-  return { face: hit.faceIndex, point: [p.x, p.y, p.z] };
+  // The mark is pulled into its face: a hit on an edge it shares with a face that
+  // isn't overhang would otherwise find that face nearest, and mark nothing.
+  const p = part.worldToLocal(hit.point.clone()), P = topology.pos, o = hit.faceIndex * 9;
+  const c = [0, 1, 2].map((k) => (P[o + k] + P[o + 3 + k] + P[o + 6 + k]) / 3);
+  return { face: hit.faceIndex, point: [p.x, p.y, p.z].map((v, k) => 0.3 * v + 0.7 * c[k]) };
 }
 
 /** Pointer move while armed: light the overhang a click would mark. */
@@ -136,6 +139,7 @@ function beginBare() {
   if (!part) return;
   if (drawAugment) { setDrawAugment(false); syncAugmentUI(); syncDrawControls(); }
   setMove(false);
+  if (layActive()) cancelLay();
   cancelOthers();
   bareMode = true;
   clearPreview();

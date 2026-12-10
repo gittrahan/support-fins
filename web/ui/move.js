@@ -28,6 +28,7 @@ import { currentVolume } from './volume.js';
 import { planeBusy } from './section.js';
 import { cancelLay, layActive } from './pose.js';
 import { cancelRemove, removeActive } from './remove.js';
+import { cancelBare } from './leavebare.js';
 import { checkOverlap, clashAt } from './arrange.js';
 import { onLockChange } from './lock.js';
 import { dragStep } from './footprint.js';
@@ -43,6 +44,7 @@ export function setMove(v) {
   // the armed pickers wait on a click Move would take: one pointer mode at a time
   if (moving && layActive()) cancelLay();
   if (moving && removeActive()) cancelRemove();
+  if (moving) cancelBare();
   renderer.domElement.style.cursor = '';
   setGizmo();          // the rotate rings would take the press
   syncBadge();

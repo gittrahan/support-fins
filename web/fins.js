@@ -181,7 +181,7 @@ function buildFinsLevelled(topo, result, rot, opts) {
   // for highlighting; rendering must not reclassify during a pose drag. Draw is
   // an explicit placement decision and has no automatic exclusions.
   built.smallHoleMask = opts.mode === 'draw' ? null
-    : leaveBare ? result.coverageClasses.map((c) => (c === HOLE ? 1 : 0)) : result.excludedSupportFaces;
+    : leaveBare ? Uint8Array.from(result.coverageClasses, (c) => (c === HOLE ? 1 : 0)) : result.excludedSupportFaces;
   // what the user left bare, said apart from what no wall could reach (ui/readout.js)
   built.leftBare = leaveBare ? { regions: result.leftBareRegions, area: maskArea(topo, leaveBare), mask: leaveBare } : null;
   // Tall walls get face ribs, last, around everything placed (fins/tall.js). Draw
@@ -223,7 +223,10 @@ export function inspectFins(topo, result, rot, built, opts) {
   applyTunables(opts.tunables);
   // The build's small-hole mask already identifies its automatic targets. Avoid
   // reclassifying geometry or constructing exclusion solids for a report.
-  result = { ...result, regions: result.regions.filter((r) => !built.smallHoleMask?.[r.faces[0]]) };
+  // Leave bare's marks (built.leftBare) are excluded the same way, and measured so.
+  const bare = built.leftBare?.mask;
+  result = { ...result, ...(bare ? { leaveBare: bare } : {}),
+             regions: result.regions.filter((r) => !built.smallHoleMask?.[r.faces[0]] && !bare?.[r.faces[0]]) };
   try {
     const flat = typeof built.triangles[0] === 'number', per = flat ? 9 : 3;
     // Engine vertices may carry interface colours and material/solid identity.
