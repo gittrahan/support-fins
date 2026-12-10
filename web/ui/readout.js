@@ -253,7 +253,9 @@ function updateDrawReadout(built, ms) {
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
     'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors).replace(/[.。]$/, ''));
   if (!drawnWalls.length && !drawMsg) {
-    lead.push(drawShapeNow() === 'gusset'
+    lead.push(drawShapeNow() === 'paint'
+      ? t('Brush over an overhang to lay walls under what you paint')
+      : drawShapeNow() === 'gusset'
       ? t('Click a side of the part under an overhang, then the overhang itself, '
         + 'to stand a gusset off the side')
       : drawShapeNow() === 'curve'

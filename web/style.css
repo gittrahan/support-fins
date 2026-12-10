@@ -721,6 +721,7 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
   border-top: 1px solid var(--line);
 }
 #draw-controls[hidden] { display: none; }
+#paint-size-fld[hidden] { display: none; }
 .draw-hint {
   margin: 0;
   max-width: 22ch;
