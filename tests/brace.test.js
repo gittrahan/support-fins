@@ -100,3 +100,19 @@ Deno.test('brace: over tallH a long wall gets face pairs every faceStep, none at
     assert(braceWall(long(60, 70), () => 0, NONE, 0, [], undefined, TALL) === 0, 'under tallH is left alone');
   } finally { BRACE.tallH = tallH; }
 });
+
+Deno.test('brace: on the part a rib needs level part under all of it -- none hangs off a ledge (#530)', () => {
+  // a ledge 10 mm up, y 0..20; the wall runs along x at y 2, 2 mm in from its edge
+  const t = [];
+  const v = [[-10, 0, 0], [10, 0, 0], [10, 20, 0], [-10, 20, 0], [-10, 0, 10], [10, 0, 10], [10, 20, 10], [-10, 20, 10]];
+  for (const [a, b, c] of [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]]) t.push(...v[a], ...v[b], ...v[c]);
+  const ledge = new Float32Array(t);
+  const top = [0, 1, 2, 3].map((k) => [-1.5 + k, 2, 80]);
+  assert(braceWall(top, () => 10, ledge, 0, [], () => true, { tall: true }) === 0, 'without onPart: none');
+  const out = [];
+  const n = braceWall(top, () => 10, ledge, 0, out, () => true, { tall: true, onPart: true });
+  assert(n === 1, `one rib, onto the ledge; the one toward its edge refused: ${n}`);
+  const b = box(out);
+  assert(b[1] > 2 - PROP.th, `nothing past the wall toward the edge: y ${b[1].toFixed(2)}`);
+  assert(Math.abs(b[2] - (10 + PROP.footGap)) < 1e-6, `it stands footGap over the ledge: z ${b[2].toFixed(3)}`);
+});
