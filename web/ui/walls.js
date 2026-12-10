@@ -6,7 +6,8 @@ import { t, tn } from './i18n.js';
  * dispatch calls drawHover / drawClick while drawActive().
  */
 import * as THREE from 'three';
-import { drawnWall } from '../draw.js';
+import { drawnWall, DRAW_MIN_LEN } from '../draw.js';
+import { paintedLines } from '../paintwalls.js';
 import { GUSSET, gussetAt, gussetDir, sideNormal } from '../gusset.js';
 import { arcThrough, arcStations } from '../drawarc.js';
 import { planGrid } from '../fins/tall.js';
@@ -135,7 +136,7 @@ export function sizeMarkers() {
 /** The whole part in PRINT space (rotated + seated), rebuilt only when the
  *  orientation changes. This is the surface a drawn wall's contact line samples,
  *  the same transform export bakes in. */
-function partPrintTriangles() {
+export function partPrintTriangles() {
   if (printTris && !printTrisDirty) return printTris;
   printTris = printTriangles(topology, rotM3.elements, lastResult.offset);
   printTrisDirty = false;
@@ -710,7 +711,10 @@ export function syncDrawControls() {
   el('draw-controls').hidden = !drawShown();
   el('draw-hint').hidden = el('draw-shape').hidden = !drawActive();
   for (const b of el('draw-shape').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.shape === drawShape));
-  el('draw-hint').innerHTML = drawShape === 'gusset'
+  el('paint-size-fld').hidden = !(drawActive() && drawShape === 'paint');
+  el('draw-hint').innerHTML = drawShape === 'paint'
+    ? t('Brush over the overhangs you want held. Walls are laid under what you paint and stop short of anything in the way. Right-drag erases walls. Press off the part to orbit; Ctrl-Z takes a stroke back.')
+    : drawShape === 'gusset'
     ? t('Click a side of the part under an overhang, then the point on the overhang the gusset should reach out to. It runs square off the side, its underside climbing at {angle}° so nothing under it touches the plate. Backspace takes back the side; Esc or right-click cancels.', { angle: GUSSET.angle })
     : drawShape === 'curve'
     ? t('Click the two ends of a curved wall on the red faces, then a point it runs through — out past the ends for a bigger arc. Ends snap to another wall’s end, so two curves close a ring. Backspace takes back a point; Esc or right-click cancels.')
@@ -749,6 +753,91 @@ el('draw-clear').addEventListener('click', () => {
 el('draw-remove').addEventListener('click', removeSelected);
 
 export function setDrawMsg(v) { drawMsg = v; }
+/**
+ * The eraser (right-drag in Paint): take away the stretch of every hand-drawn wall that
+ * runs within `r` mm of any of `centers` (world points on the surface the brush crossed).
+ * A straight wall is cut there and its ends kept, so a stroke across the middle of a long
+ * wall leaves the two ends standing; a curved wall, a gusset or a brace goes whole or not
+ * at all (a brace and a gusset are left alone). One undo step. Returns how many walls it touched.
+ */
+export function eraseWalls(centers, r) {
+  if (!part || !centers.length || !drawnWalls.length) return 0;
+  const near = (p) => centers.some((c) => (p[0] - c.x) ** 2 + (p[1] - c.y) ** 2 + (p[2] - c.z) ** 2 <= r * r);
+  const out = [];
+  let touched = 0;
+  const plan = drawnWalls.map((w) => {
+    const top = w.info?.top;
+    if (w.kind === 'sway' || w.kind === 'gusset' || !w.ok || !top?.length) return { w, keep: [w] };
+    const hit = top.map(near);
+    if (!hit.some(Boolean)) return { w, keep: [w] };
+    touched++;
+    if (w.m) return { w, keep: [] };
+    // the runs of stations the brush missed, each a wall of its own
+    const keep = [];
+    for (let i = 0; i < top.length; ) {
+      if (hit[i]) { i++; continue; }
+      let j = i;
+      while (j + 1 < top.length && !hit[j + 1]) j++;
+      const a = top[i], b = top[j];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= DRAW_MIN_LEN) {
+        keep.push({ a: part.worldToLocal(new THREE.Vector3(a[0], a[1], a[2])),
+                    b: part.worldToLocal(new THREE.Vector3(b[0], b[1], b[2])) });
+      }
+      i = j + 1;
+    }
+    return { w, keep };
+  });
+  if (!touched) return 0;
+  histPush();
+  for (const { keep } of plan) out.push(...keep);
+  drawnWalls = out;
+  if (selectedWall && !drawnWalls.includes(selectedWall)) { selectedWall = null; syncSelection(); }
+  drawMsg = '';
+  rebuildDrawn();
+  updateReadout(lastBuilt);
+  updateFit();
+  return touched;
+}
+/**
+ * A brush stroke ends: lay walls under the faces it painted (paintwalls.js picks the
+ * rows; drawnWall decides whether each stretch can stand, and a stretch it refuses is
+ * halved). One undo step. Returns { added, refused, held }.
+ */
+export function commitPaint(faces) {
+  if (!part || !topology || !lastResult || !faces.length) return { added: 0, refused: 0, held: 0 };
+  part.updateMatrixWorld();
+  const tris = partPrintTriangles();
+  const opts = { topo: topology, rot: rotM3.elements, offset: lastResult.offset, under: true,
+                 plateOnly: el('plate-only').checked };
+  const { lines, refused, held } = paintedLines(tris, faces, topology, (a, b) => drawnWall(a, b, tris, 0, opts).ok);
+  if (!lines.length) {
+    drawMsg = held
+      ? t('couldn’t place a wall under that paint: {reason}', { reason: t('every stretch runs into the part or is too short') })
+      : t('nothing there needs holding — paint the downward-facing surfaces (red)');
+    updateReadout(lastBuilt);
+    return { added: 0, refused, held };
+  }
+  histPush();
+  const fresh = lines.map(({ a, b }) => ({ a: part.worldToLocal(new THREE.Vector3(...a)),
+                                           b: part.worldToLocal(new THREE.Vector3(...b)) }));
+  drawnWalls.push(...fresh);
+  rebuildDrawn();
+  // the full sweep (tines, ribs, the other walls) can refuse one the quick check passed
+  const failed = fresh.filter((w) => w.ok === false);
+  if (failed.length) {
+    drawnWalls = drawnWalls.filter((w) => !failed.includes(w));
+    rebuildDrawn();
+  }
+  const added = fresh.length - failed.length;
+  drawMsg = refused || failed.length
+    ? tn('painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped',
+         'painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped', added,
+         { skipped: refused + failed.length })
+    : '';
+  updateReadout(lastBuilt);
+  updateFit();
+  return { added, refused, held };
+}
 /** The part turned or changed: the cached print-space triangles are stale. */
 export function markPrintTrisDirty() { printTrisDirty = true; }
 
@@ -756,6 +845,7 @@ export function markPrintTrisDirty() { printTrisDirty = true; }
 
 /** Pointer move: the cursor, band and ghost wall track the surface under it. */
 export function drawHover(ev) {
+  if (drawShape === 'paint') { renderer.domElement.style.cursor = ''; return; }   // the brush is ui/paint.js's
   const hit = pickFace(ev);
   if (hit && swayHit(hit)) {
     updateBracePreview(hit, ev);
@@ -834,11 +924,12 @@ export function braceClick(e) {
 
 /** With Sway braces on, a click on an UPRIGHT side (no wall half-drawn) stands a brace;
  *  with Anchor fins on, a click on an upright side or an up-facing back stands an anchor. */
-const swayHit = (hit) => !drawStart && braceTool() && !(drawActive() && drawShape === 'gusset')
+const swayHit = (hit) => !drawStart && braceTool() && !(drawActive() && (drawShape === 'gusset' || drawShape === 'paint'))
   && (el('anchor').checked ? faceTakesAnchor : faceIsUpright)(topology, rotM3.elements, hit.faceIndex);
 
 /** A click: select a placed support, stand a sway brace, or set / commit a wall end. */
 export function drawClick(e) {
+  if (drawShape === 'paint') return;   // a dab, laid on the press (ui/paint.js)
   // A click on a support you placed selects it (for Delete / Remove selected),
   // unless a wall is half-drawn -- then the click is its second point.
   if (!drawStart) {

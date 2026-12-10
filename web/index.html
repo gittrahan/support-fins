@@ -475,7 +475,12 @@
       <button type="button" class="btn sm" data-shape="line" aria-pressed="true" data-i18n="Line">Line</button>
       <button type="button" class="btn sm" data-shape="curve" aria-pressed="false" data-i18n="Curve">Curve</button>
       <button type="button" class="btn sm" data-shape="gusset" aria-pressed="false" data-i18n="Gusset" data-i18n-title title="A fin off a side of the part, up under an overhang: click the side, then the overhang">Gusset</button>
+      <button type="button" class="btn sm" data-shape="paint" aria-pressed="false" data-i18n="Paint" data-i18n-title title="Brush over the overhangs you want held, as in Orca or Bambu Studio's support paint: walls are laid under the painted surface, stopping short of anything in the way">Paint</button>
     </div>
+    <label class="field" id="paint-size-fld" hidden>
+      <span data-i18n="Brush size">Brush size</span>
+      <input type="range" id="paint-size" min="1" max="20" step="0.5" value="4" aria-label="Brush radius in millimetres">
+    </label>
     <p class="draw-hint" id="draw-hint" data-i18n-html="Click two points across an overhang — straight onto the red faces — to lay a breakaway wall along that line. Hover an upright side to preview a sway brace: its top follows the cursor, and near the top of the side it runs full height. Click to stand it. Esc or right-click cancels.">Click two points across an overhang — straight onto the red faces — to lay a breakaway wall along that line. Hover an upright side to preview a sway brace: its top follows the cursor, and near the top of the side it runs full height. Click to stand it. Esc or right-click cancels.</p>
     <div class="draw-btns">
       <button class="btn sm" id="draw-back" hidden data-i18n-title
