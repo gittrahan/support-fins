@@ -44,17 +44,40 @@ function neighbours() {
   nbr = { for: topology, start, list };
   return nbr;
 }
+/** Squared distance from point (px, py, pz) to triangle `f` of the part (closest-point test, Ericson). */
+function triDist2(f, px, py, pz) {
+  const q = topology.pos, o = f * 9;
+  const ax = q[o], ay = q[o + 1], az = q[o + 2];
+  const abx = q[o + 3] - ax, aby = q[o + 4] - ay, abz = q[o + 5] - az;
+  const acx = q[o + 6] - ax, acy = q[o + 7] - ay, acz = q[o + 8] - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az;
+  const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz;
+  let u, v;
+  if (d1 <= 0 && d2 <= 0) { u = 0; v = 0; }
+  else {
+    const bpx = px - q[o + 3], bpy = py - q[o + 4], bpz = pz - q[o + 5];
+    const d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+    const cpx = px - q[o + 6], cpy = py - q[o + 7], cpz = pz - q[o + 8];
+    const d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+    const vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+    if (d3 >= 0 && d4 <= d3) { u = 1; v = 0; }
+    else if (vc <= 0 && d1 >= 0 && d3 <= 0) { u = d1 / (d1 - d3); v = 0; }
+    else if (d6 >= 0 && d5 <= d6) { u = 0; v = 1; }
+    else if (vb <= 0 && d2 >= 0 && d6 <= 0) { u = 0; v = d2 / (d2 - d6); }
+    else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); u = 1 - w; v = w; }
+    else { const den = 1 / (va + vb + vc); u = vb * den; v = vc * den; }
+  }
+  const dx = px - (ax + abx * u + acx * v), dy = py - (ay + aby * u + acy * v), dz = pz - (az + abz * u + acz * v);
+  return dx * dx + dy * dy + dz * dz;
+}
 /** The part's faces within `r` (the part's own units) of local point `c`, reached from `face` over shared edges. */
 function nearFaces(face, c, r) {
   const { start, list } = neighbours();
-  const pos = topology.pos, seen = new Set([face]), out = [], todo = [face];
+  const seen = new Set([face]), out = [], todo = [face];
   while (todo.length) {
     const f = todo.pop();
-    const o = f * 9;
-    const dx = (pos[o] + pos[o + 3] + pos[o + 6]) / 3 - c.x;
-    const dy = (pos[o + 1] + pos[o + 4] + pos[o + 7]) / 3 - c.y;
-    const dz = (pos[o + 2] + pos[o + 5] + pos[o + 8]) / 3 - c.z;
-    if (f !== face && dx * dx + dy * dy + dz * dz > r * r) continue;
+    // by the face's nearest point, not its centre: a big face with the brush on its edge is under it
+    if (f !== face && triDist2(f, c.x, c.y, c.z) > r * r) continue;
     out.push(f);
     for (let i = start[f]; i < start[f + 1]; i++) {
       const g = list[i];
@@ -114,7 +137,7 @@ function show(mesh, faces) {
   requestRender();
 }
 // ---- the stroke ------------------------------------------------------------------
-let stroke = null;   // { id, faces: Set, erase, centers: world points the eraser crossed }
+let stroke = null;   // { id, faces: Set, erase, dabs: the world points the brush went down on }
 let hover = null;    // the brush's faces now (a Set), or null
 function endStroke(commit) {
   const s = stroke;
@@ -122,14 +145,20 @@ function endStroke(commit) {
   controls.enabled = true;
   try { renderer.domElement.releasePointerCapture(s?.id); } catch { /* already released */ }
   strokeMesh.visible = false;
-  if (s && commit && s.erase) eraseWalls(s.centers, Number(size.value));
-  else if (s && commit && s.faces.size) commitPaint([...s.faces]);
+  const r = Number(size.value);
+  if (s && commit && s.erase) eraseWalls(s.dabs.map((d) => ({ x: d[0], y: d[1], z: d[2] })), r);
+  else if (s && commit && s.faces.size) commitPaint([...s.faces], s.dabs, r);
   requestRender();
 }
 function dab(ev) {
   const hit = pickFace(ev);
   if (!hit) return false;
-  if (stroke.erase) stroke.centers.push(hit.point.clone());
+  // the points the brush went down on, thinned to a third of its radius apart: the walls
+  // are cut to these (a big triangle is painted whole, the brush is only what it touched)
+  const last = stroke.dabs[stroke.dabs.length - 1], gap = Number(size.value) / 3;
+  if (!last || Math.hypot(hit.point.x - last[0], hit.point.y - last[1], hit.point.z - last[2]) >= gap) {
+    stroke.dabs.push([hit.point.x, hit.point.y, hit.point.z]);
+  }
   let grew = false;
   for (const f of brushAt(hit)) if (!stroke.faces.has(f)) { stroke.faces.add(f); grew = true; }
   return grew;
@@ -140,7 +169,7 @@ viewport.addEventListener('pointerdown', (e) => {
   if (stroke || (e.button !== 0 && e.button !== 2) || e.ctrlKey || e.target !== renderer.domElement
       || !paintOn() || uiLocked() || planeBusy()) return;
   if (!pickFace(e)) return;
-  stroke = { id: e.pointerId, faces: new Set(), erase: e.button === 2, centers: [] };
+  stroke = { id: e.pointerId, faces: new Set(), erase: e.button === 2, dabs: [] };
   strokeMesh.material.color.set(stroke.erase ? 0xff5a4a : 0x4aa3ff);
   controls.enabled = false;
   renderer.domElement.setPointerCapture(e.pointerId);

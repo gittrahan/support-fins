@@ -613,4 +613,5 @@ export default {
   "Brush over an overhang to lay walls under what you paint": "ارسم بالفرشاة فوق نتوء لوضع جدران تحت ما طليته",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "تم الطلاء: وُضع {n} جدار؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق", "other": "تم الطلاء: وُضع {n} جدران؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "تم الطلاء: وُضع {n} جدار؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق", "other": "تم الطلاء: وُضع {n} جدران؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق"},
+  "walls already stand there — nothing new to add": "توجد جدران هناك بالفعل — لا شيء جديد لإضافته",
 };

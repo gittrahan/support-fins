@@ -683,4 +683,5 @@ export default {
   "Brush over an overhang to lay walls under what you paint": "Pinte sobre uma saliência para colocar paredes sob o que foi pintado",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "pintado: {n} parede colocada; {skipped} trechos apertados demais ou no caminho foram ignorados", "other": "pintado: {n} paredes colocadas; {skipped} trechos apertados demais ou no caminho foram ignorados"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "pintado: {n} parede colocada; {skipped} trechos apertados demais ou no caminho foram ignorados", "other": "pintado: {n} paredes colocadas; {skipped} trechos apertados demais ou no caminho foram ignorados"},
+  "walls already stand there — nothing new to add": "já há paredes ali — nada novo a adicionar",
 };

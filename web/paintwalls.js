@@ -20,6 +20,9 @@ export const PAINT = {
   maxDepth: 3,       // halvings of one stretch
   snapDeg: 12,       // a patch axis this close to X or Y is taken as X or Y
   roundRatio: 1.3,   // a patch no longer than this x its width has no axis of its own: along X
+  clearance: 3,      // mm in plan: a stretch this close to a wall already standing is left out (it would fuse)
+  clearZ: 4,         // mm: ...when also within this much of its height
+  sample: 1,         // mm between the points a stretch is checked against standing walls at
 };
 const EPS = 1e-9;
 /** Is face `f` (print-space triangles, 9 numbers a face) one a wall can hold? */
@@ -100,17 +103,48 @@ function crossing(p, c) {
   for (const q of pts) { if (q[0] < lo[0]) lo = q; if (q[0] > hi[0]) hi = q; }
   return hi[0] - lo[0] > EPS ? [lo[0], lo[1], hi[0], hi[1]] : null;
 }
+/** The part of the span [u0, z0, u1, z1] (on the row v = c) that lies within `r` of a dab, as spans. */
+function clipToBrush([u0, z0, u1, z1], c, ux, uy, vx, vy, dabs, r) {
+  const px = u0 * ux + c * vx, py = u0 * uy + c * vy;
+  const ex = (u1 - u0) * ux, ey = (u1 - u0) * uy, ez = z1 - z0;
+  const a = ex * ex + ey * ey + ez * ez;
+  if (a < EPS) return [];
+  const cuts = [];
+  for (const d of dabs) {
+    const dx = px - d[0], dy = py - d[1], dz = z0 - d[2];
+    const b = 2 * (dx * ex + dy * ey + dz * ez), k = dx * dx + dy * dy + dz * dz - r * r;
+    const disc = b * b - 4 * a * k;
+    if (disc < 0) continue;
+    const root = Math.sqrt(disc);
+    const t0 = Math.max(0, (-b - root) / (2 * a)), t1 = Math.min(1, (-b + root) / (2 * a));
+    if (t1 - t0 > 1e-9) cuts.push([t0, t1]);
+  }
+  cuts.sort((p, q) => p[0] - q[0]);
+  const out = [];
+  for (const [t0, t1] of cuts) {
+    const last = out[out.length - 1];
+    if (last && t0 <= last[1]) last[1] = Math.max(last[1], t1);
+    else out.push([t0, t1]);
+  }
+  return out.map(([t0, t1]) => [u0 + (u1 - u0) * t0, z0 + ez * t0, u0 + (u1 - u0) * t1, z0 + ez * t1]);
+}
 /**
  * The walls that hold `faces` (indices into `tris`, the part in print space, 9 numbers
  * a face). `build([x, y, z], [x, y, z])` says whether a wall between two surface points
  * can stand and, if it can, stands it (the caller keeps it); a stretch it refuses is
  * halved. Returns `{ lines: [{ a, b }], held, refused }`: the walls kept, the faces that
- * were holdable, and how many stretches nothing could be stood on.
+ * were holdable, how many stretches nothing could be stood on (`refused`), and how many
+ * were left out because a wall already stands there (`covered`).
+ *
+ * `options.dabs` ([x, y, z] points, print space) and `options.radius`: the brush. A big
+ * triangle (a CAD face) is painted whole by one dab, so with them every row is cut to the
+ * brush's footprint, and rows are placed through the dabs, not across the triangles.
+ * `options.occupied(x, y, z)`: is a wall already standing at this point?
  */
 export function paintedLines(tris, faces, topo, build, options = {}) {
   const cfg = { ...PAINT, ...options };
   const lines = [];
-  let held = 0, refused = 0;
+  let held = 0, refused = 0, covered = 0;
   const offer = (a, b, depth) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < cfg.minLen) { refused++; return; }
@@ -121,6 +155,26 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
     offer(a, at(t - g), depth + 1);
     offer(at(t + g), b, depth + 1);
   };
+  // a stretch, less what a wall already holds: each uncovered run goes on to be built
+  const stretch = (a, b) => {
+    if (!cfg.occupied) { offer(a, b, 0); return; }
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.ceil(len / cfg.sample));
+    const at = (i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, a[2] + ((b[2] - a[2]) * i) / n];
+    let from = -1, any = false;
+    for (let i = 0; i <= n + 1; i++) {
+      const free = i <= n && !cfg.occupied(...at(i));
+      if (!free && i <= n) any = true;
+      if (free && from < 0) from = i;
+      if (!free && from >= 0) {
+        const p = at(from), q = at(i - 1);
+        if (Math.hypot(q[0] - p[0], q[1] - p[1]) >= cfg.minLen) offer(p, q, 0);
+        from = -1;
+      }
+    }
+    if (any) covered++;
+  };
+  const r = cfg.radius ?? 0, dabs = cfg.dabs ?? null;
   for (const group of patches(tris, faces, topo, cfg)) {
     held += group.length;
     const [ux, uy] = axisOf(tris, group, cfg);
@@ -132,12 +186,35 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
         return [x * ux + y * uy, x * vx + y * vy, tris[o + i * 3 + 2]];
       });
     });
-    let v0 = Infinity, v1 = -Infinity;
+    let v0 = Infinity, v1 = -Infinity, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const f of group) for (let i = 0; i < 3; i++) {
+      const x = tris[f * 9 + i * 3], y = tris[f * 9 + i * 3 + 1];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
     for (const p of tri) for (const q of p) { if (q[1] < v0) v0 = q[1]; if (q[1] > v1) v1 = q[1]; }
-    const rows = Math.max(1, Math.ceil((v1 - v0) / cfg.pitch));
-    for (let r = 0; r < rows; r++) {
-      const c = v0 + ((r + 0.5) * (v1 - v0)) / rows;
-      const spans = tri.map((p) => crossing(p, c)).filter(Boolean).sort((p, q) => p[0] - q[0]);
+    let centres = [];
+    let mine = null;
+    if (dabs) {
+      // the brush's dabs on this patch; a row goes through a dab not yet within reach of one
+      mine = dabs.filter((d) => d[0] >= x0 - r && d[0] <= x1 + r && d[1] >= y0 - r && d[1] <= y1 + r);
+      if (!mine.length) continue;
+      const reach = Math.min(Math.max(r, cfg.pitch / 2), cfg.pitch);
+      for (const v of mine.map((d) => d[0] * vx + d[1] * vy).sort((p, q) => p - q)) {
+        if (centres.every((c) => Math.abs(c - v) > reach)) centres.push(v);
+      }
+    } else {
+      const rows = Math.max(1, Math.ceil((v1 - v0) / cfg.pitch));
+      for (let k = 0; k < rows; k++) centres.push(v0 + ((k + 0.5) * (v1 - v0)) / rows);
+    }
+    for (const c of centres) {
+      const spans = [];
+      for (const p of tri) {
+        const x = crossing(p, c);
+        if (!x) continue;
+        if (!mine) { spans.push(x); continue; }
+        spans.push(...clipToBrush(x, c, ux, uy, vx, vy, mine, r));
+      }
+      spans.sort((p, q) => p[0] - q[0]);
       const runs = [];
       for (const s of spans) {
         const last = runs[runs.length - 1];
@@ -146,9 +223,9 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
         } else runs.push(s.slice());
       }
       for (const [u0, z0, u1, z1] of runs) {
-        offer([u0 * ux + c * vx, u0 * uy + c * vy, z0], [u1 * ux + c * vx, u1 * uy + c * vy, z1], 0);
+        stretch([u0 * ux + c * vx, u0 * uy + c * vy, z0], [u1 * ux + c * vx, u1 * uy + c * vy, z1]);
       }
     }
   }
-  return { lines, held, refused };
+  return { lines, held, refused, covered };
 }

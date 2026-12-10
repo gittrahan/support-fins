@@ -7,7 +7,7 @@ import { t, tn } from './i18n.js';
  */
 import * as THREE from 'three';
 import { drawnWall, DRAW_MIN_LEN } from '../draw.js';
-import { paintedLines } from '../paintwalls.js';
+import { paintedLines, PAINT } from '../paintwalls.js';
 import { GUSSET, gussetAt, gussetDir, sideNormal } from '../gusset.js';
 import { arcThrough, arcStations } from '../drawarc.js';
 import { planGrid } from '../fins/tall.js';
@@ -356,8 +356,10 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
     }
     toWorld(w.a, wa);
     toWorld(w.b, wb);
+    // a painted wall was checked following down-facing surfaces only (`under`): re-stood the same way
+    const wallOpts = w.under ? { ...drawOpts, under: true } : drawOpts;
     const r = drawnWall([wa.x, wa.y, wa.z], [wb.x, wb.y, wb.z], tris, 0,
-                        w.m ? { ...drawOpts, through: toArr(toWorld(w.m, wm)) } : drawOpts);
+                        w.m ? { ...wallOpts, through: toArr(toWorld(w.m, wm)) } : wallOpts);
     w.ok = r.ok;
     w.info = r;
     if (r.ok) for (const t of r.tris) out.push(t);
@@ -754,6 +756,44 @@ el('draw-remove').addEventListener('click', removeSelected);
 
 export function setDrawMsg(v) { drawMsg = v; }
 /**
+ * Is a hand-drawn wall already standing at a point (print space)? Built from the contact
+ * lines the sweep left on each wall, densified, in a grid; a point is held when one is
+ * within PAINT.clearance in plan and PAINT.clearZ in height -- a second wall there would
+ * fuse with it and not break away.
+ */
+function standingAt() {
+  const cell = PAINT.clearance, grid = new Map();
+  const key = (i, j) => i * 73856093 ^ j * 19349663;
+  const put = (x, y, z) => {
+    const k = key(Math.floor(x / cell), Math.floor(y / cell));
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push([x, y, z]);
+  };
+  for (const w of drawnWalls) {
+    const top = w.info?.top;
+    if (!w.ok || !top?.length) continue;
+    for (let i = 0; i < top.length; i++) {
+      const a = top[i], b = top[Math.min(i + 1, top.length - 1)];
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (cell / 2)));
+      for (let k = 0; k < n; k++) {
+        put(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, a[2] + ((b[2] - a[2]) * k) / n);
+      }
+    }
+  }
+  if (!grid.size) return null;
+  return (x, y, z) => {
+    const ci = Math.floor(x / cell), cj = Math.floor(y / cell);
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      for (let j = cj - 1; j <= cj + 1; j++) {
+        for (const p of grid.get(key(i, j)) ?? []) {
+          if ((p[0] - x) ** 2 + (p[1] - y) ** 2 <= cell * cell && Math.abs(p[2] - z) <= PAINT.clearZ) return true;
+        }
+      }
+    }
+    return false;
+  };
+}
+/**
  * The eraser (right-drag in Paint): take away the stretch of every hand-drawn wall that
  * runs within `r` mm of any of `centers` (world points on the surface the brush crossed).
  * A straight wall is cut there and its ends kept, so a stroke across the middle of a long
@@ -761,6 +801,7 @@ export function setDrawMsg(v) { drawMsg = v; }
  * at all (a brace and a gusset are left alone). One undo step. Returns how many walls it touched.
  */
 export function eraseWalls(centers, r) {
+  centers = centers.map((c) => (Array.isArray(c) ? { x: c[0], y: c[1], z: c[2] } : c));
   if (!part || !centers.length || !drawnWalls.length) return 0;
   const near = (p) => centers.some((c) => (p[0] - c.x) ** 2 + (p[1] - c.y) ** 2 + (p[2] - c.z) ** 2 <= r * r);
   const out = [];
@@ -781,7 +822,8 @@ export function eraseWalls(centers, r) {
       const a = top[i], b = top[j];
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= DRAW_MIN_LEN) {
         keep.push({ a: part.worldToLocal(new THREE.Vector3(a[0], a[1], a[2])),
-                    b: part.worldToLocal(new THREE.Vector3(b[0], b[1], b[2])) });
+                    b: part.worldToLocal(new THREE.Vector3(b[0], b[1], b[2])),
+                    ...(w.under ? { under: true } : {}) });
       }
       i = j + 1;
     }
@@ -803,15 +845,19 @@ export function eraseWalls(centers, r) {
  * rows; drawnWall decides whether each stretch can stand, and a stretch it refuses is
  * halved). One undo step. Returns { added, refused, held }.
  */
-export function commitPaint(faces) {
+export function commitPaint(faces, dabs = null, radius = 0) {
   if (!part || !topology || !lastResult || !faces.length) return { added: 0, refused: 0, held: 0 };
   part.updateMatrixWorld();
   const tris = partPrintTriangles();
   const opts = { topo: topology, rot: rotM3.elements, offset: lastResult.offset, under: true,
                  plateOnly: el('plate-only').checked };
-  const { lines, refused, held } = paintedLines(tris, faces, topology, (a, b) => drawnWall(a, b, tris, 0, opts).ok);
+  const { lines, refused, held, covered } = paintedLines(tris, faces, topology,
+    (a, b) => drawnWall(a, b, tris, 0, opts).ok,
+    { occupied: standingAt(), ...(dabs ? { dabs, radius } : {}) });
   if (!lines.length) {
-    drawMsg = held
+    drawMsg = covered && !refused
+      ? t('walls already stand there — nothing new to add')
+      : held
       ? t('couldn’t place a wall under that paint: {reason}', { reason: t('every stretch runs into the part or is too short') })
       : t('nothing there needs holding — paint the downward-facing surfaces (red)');
     updateReadout(lastBuilt);
@@ -819,7 +865,7 @@ export function commitPaint(faces) {
   }
   histPush();
   const fresh = lines.map(({ a, b }) => ({ a: part.worldToLocal(new THREE.Vector3(...a)),
-                                           b: part.worldToLocal(new THREE.Vector3(...b)) }));
+                                           b: part.worldToLocal(new THREE.Vector3(...b)), under: true }));
   drawnWalls.push(...fresh);
   rebuildDrawn();
   // the full sweep (tines, ribs, the other walls) can refuse one the quick check passed

@@ -706,4 +706,5 @@ export default {
   "Brush over an overhang to lay walls under what you paint": "在悬垂处涂抹，即可在涂抹处下方生成墙",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）", "other": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）", "other": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）"},
+  "walls already stand there — nothing new to add": "那里已经有墙了——没有需要新增的",
 };
