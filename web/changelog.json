@@ -447,6 +447,36 @@
           "text": "OrcaSlicer can now add standard feet where fins supported partly by the model reach the build plate."
         }
       ]
+    },
+    {
+      "version": "1.0.17",
+      "date": "2026-12-12",
+      "entries": [
+        {
+          "pr": 533,
+          "date": "2026-12-10",
+          "check": "easy",
+          "text": "In Auto, \"+ Add a fin\" now sits next to Remove fins, so adding a fin by hand is as easy to find as removing one."
+        },
+        {
+          "pr": 532,
+          "date": "2026-12-11",
+          "check": "held",
+          "text": "Draw has a new Paint shape: brush over an overhang and walls are laid under what you paint, stopping short of anything in the way; right-drag erases them."
+        },
+        {
+          "pr": 534,
+          "date": "2026-12-11",
+          "check": "stays",
+          "text": "Tall, short walls now get bracing ribs even when they stand on the part, like walls inside a tube, so they no longer sway loose on bed slingers."
+        },
+        {
+          "pr": 535,
+          "date": "2026-12-12",
+          "check": "easy",
+          "text": "Leave bare: click an overhang that prints fine without support, and Auto and Full build the rest around it instead of leaving a hole where a removed fin was."
+        }
+      ]
     }
   ],
   "unreleased": []

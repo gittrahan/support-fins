@@ -95,7 +95,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.16</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.17</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -842,8 +842,15 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.16</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.17</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>Leave bare: click an overhang that prints fine without support, and Auto and Full build the rest around it instead of leaving a hole where a removed fin was.</li>
+          <li>Tall, short walls now get bracing ribs even when they stand on the part, like walls inside a tube, so they no longer sway loose on bed slingers.</li>
+          <li>Draw has a new Paint shape: brush over an overhang and walls are laid under what you paint, stopping short of anything in the way; right-drag erases them.</li>
+          <li>In Auto, &quot;+ Add a fin&quot; now sits next to Remove fins, so adding a fin by hand is as easy to find as removing one.</li>
+        </ul>
+        <p class="rel">v1.0.16 <span>2026-12-07</span></p>
         <ul>
           <li>OrcaSlicer can now add standard feet where fins supported partly by the model reach the build plate.</li>
         </ul>
