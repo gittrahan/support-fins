@@ -36,7 +36,7 @@ import { kissEnds } from './kiss.js';
 import { braceCrossRib, BRACE } from './prop/brace.js';
 import { PROP } from './prop/config.js';
 import { levelCell, levelsOn, withLevels } from './prop/levels.js';
-import { clip, lowestHit } from './swayhit.js';
+import { clip, lowestHit, maxSInBox } from './swayhit.js';
 import { cropForRib } from './swaycrop.js';
 import { columnPatch, partSlab } from './swaycolumn.js';
 import { loftExtrude, ribbon, roundedPolygon } from './solids.js';
@@ -333,7 +333,13 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
         // a band the strip leaves empty follows the part in the slab there, and past
         // the part the nearest band that has something: the edge holds plumb
         slab ??= partSlab(partTris, p, uc, SWAY.thMax / 2 + SWAY.tineW, H);
-        bands = bands.map((w, i) => w ?? slab.band(half, heights[i], heights[i + 1]));
+        bands = bands.map((w, i) => {
+          const sw = slab.band(half, heights[i], heights[i + 1]);
+          if (w === null) return sw;
+          // a gentle protruding chamfer/fillet just outside the strip pushes the band
+          // out to keep S.gap; real overhangs beyond S.gap fall through to lowestHit
+          return sw !== null && sw > w && sw <= w + S.gap ? sw : w;
+        });
         bands = bands.map((w, i) => {
           for (let d = 1; w === null && d < n; d++) w = bands[i - d] ?? bands[i + d] ?? null;
           return w ?? 0;
@@ -415,19 +421,23 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
       continue;
     }
     hit = Infinity;
+    // Auto stands on flat patches (every patch face sits >= S.gap back), so guard to
+    // S.gap - 0.02 to catch protruding fillets/chamfers outside p; profiled strips
+    // already clear gentle protrusions via slab.band above and keep 0.05 on steep curves.
+    const ribGuard = opts.profile ? 0.05 : Math.max(0.05, S.gap - 0.02);
     for (let i = 0; i < heights.length - 1; i++) {
       const lo = heights[i], hi = heights[i + 1];
       const a = sIn(lo), slope = (sIn(hi) - a) / (hi - lo);
       const outline = [
         (q) => q[2] - (i === 0 ? -0.1 : lo),
         (q) => (i === heights.length - 2 ? H + 0.3 : hi) - q[2],
-        (q) => q[0] - (a + slope * (q[2] - lo) - 0.05),
+        (q) => q[0] - (a + slope * (q[2] - lo) - ribGuard),
         (q) => (sOut(q[2]) + 0.1) - q[0],
       ];
       // s bounds of this band's outline: its inner edge is a straight line, its outer edge
       // piecewise linear between the band heights, so the ends and knots are enough.
       const zA = i === 0 ? -0.1 : lo, zB = i === heights.length - 2 ? H + 0.3 : hi;
-      const inner = (z) => a + slope * (z - lo) - 0.05;
+      const inner = (z) => a + slope * (z - lo) - ribGuard;
       let sHi = Math.max(sOut(zA), sOut(zB));
       for (const z of heights) if (z > zA && z < zB) sHi = Math.max(sHi, sOut(z));
       hit = Math.min(hit, lowestHit(partTris, fr, uc - th / 2 - 0.3, uc + th / 2 + 0.3, outline,
@@ -444,16 +454,15 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
     return { ok: false, reason: 'the part sticks out over that spot, so a brace standing on the plate can’t reach up the face' };
   }
 
-  // The foot has its own, wider footprint on the plate.
+  // The foot has its own, wider footprint on the plate: a concave radius or corner
+  // flare can enter the foot's outer flanks inside S.gap without touching the rib,
+  // so pull the foot's inner edge back to clear it (or refuse if too little remains).
   const sFootOut = sOut(0) + SWAY.footPad;
   const footHalfW = th / 2 + SWAY.footHalf;
-  const footHit = lowestHit(partTris, fr, uc - footHalfW - 0.2, uc + footHalfW + 0.2, [
-    (q) => q[2] + 0.1,
-    (q) => (SWAY.footH + 0.2) - q[2],
-    (q) => q[0] - (sIn(0) - 0.05),
-    (q) => (sFootOut + 0.1) - q[0],
-  ], sIn(0) - 0.05, sFootOut + 0.1, -0.1, SWAY.footH + 0.2);
-  if (footHit !== Infinity) {
+  const footPartS = maxSInBox(partTris, fr, uc - footHalfW - 0.2, uc + footHalfW + 0.2,
+                              sIn(0) - S.gap + 1e-4, sFootOut + 0.1, -0.1, SWAY.footH + 0.2);
+  const sFootIn = footPartS === -Infinity ? sIn(0) : Math.max(sIn(0), footPartS + S.gap);
+  if (sFootIn > sOut(0) - Math.min(SWAY.topDepth, D0 * 0.5) || sFootIn > sIn(0) + D0 * 0.5) {
     return { ok: false, reason: 'the part’s base spreads out under this face, so there is no room on the plate for the brace’s foot' };
   }
 
@@ -468,7 +477,7 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
     prism([[sIn(0), 0], [sOut(0), 0], [sOut(H), H], [sIn(H), H]],
           uc - th / 2, uc + th / 2, P, out);
   }
-  const footPoly = [[sIn(0), uc - footHalfW], [sFootOut, uc - footHalfW], [sFootOut, uc + footHalfW], [sIn(0), uc + footHalfW]];
+  const footPoly = [[sFootIn, uc - footHalfW], [sFootOut, uc - footHalfW], [sFootOut, uc + footHalfW], [sFootIn, uc + footHalfW]];
   prism(S.roundFeet ? roundedPolygon(footPoly, footHalfW) : footPoly,
         0, SWAY.footH, (s, uu, z) => fr.toWorld(s, uu, z), out);
 
@@ -553,7 +562,7 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
     }
   }
 
-  const foot = [fr.toWorld(sIn(0), uc, 0), fr.toWorld(sFootOut, uc, 0)];
+  const foot = [fr.toWorld(sFootIn, uc, 0), fr.toWorld(sFootOut, uc, 0)];
   // The rib's footprint at a ladder of heights, so a clash check can compare two
   // ribs at the SAME z: two ribs on facing walls of a channel reach toward each
   // other, and whether they meet depends on both depths at that height.
