@@ -187,7 +187,10 @@ function comb(line, tris, topo, rot, offset, out, stepArg = PROP.tineStep,
 
   // half the tine's WIDTH across the run -- one nozzle bead (PROP.tineW), NOT the
   // wall thickness. Building it th-wide made a 1mm divot, ~2x Slant3D's spec.
+  // Its overlap into the wall scales with the tip width (0.3 at 0.4 mm nozzle) so
+  // finer nozzles stay inside the narrower tip and larger nozzles widen wall steps.
   const half = PROP.tineW / 2;
+  const overlap = PROP.tineOverlap * (PROP.tip / 0.6);
 
   let count = 0;
   // Place ONE tine at arc length d0 (relative to the body start s0); true if it
@@ -261,8 +264,8 @@ function comb(line, tris, topo, rot, offset, out, stepArg = PROP.tineStep,
     // quad in (along, across): from -overlap (into the wall) to where the tine meets
     // the part, its end leaning with the surface between bottom and top (kissEnds).
     const e = kissEnds(topo, rot, offset, x, y, dirx, diry, tineBot, tineTop,
-                       { half, back: PROP.tineOverlap, reach: reachHere, contactOffset: PROP.tineContactOffset });
-    const ov = -PROP.tineOverlap;
+                       { half, back: overlap, reach: reachHere, contactOffset: PROP.tineContactOffset });
+    const ov = -overlap;
     const outline = (h) => [[ov, -half], [e[h][0], -half], [e[h][1], half], [ov, half]];
     const from = out.length;
     loftExtrude(outline('bot'), outline('top'), tineBot, tineTop, P, out);
@@ -288,8 +291,8 @@ function comb(line, tris, topo, rot, offset, out, stepArg = PROP.tineStep,
     // tie included, a wall top ON the sampled plane -- the step goes in.
     if (tineBot - wallTop >= belowH / 2 - 1e-6) {
       const e = STEP_INSET;
-      const step = [[-PROP.tineOverlap + e, -half + e], [-e, -half + e],
-                    [-e, half - e], [-PROP.tineOverlap + e, half - e]];
+      const step = [[-overlap + e, -half + e], [-e, -half + e],
+                    [-e, half - e], [-overlap + e, half - e]];
       boxExtrude(step, wallTop - belowH / 2, tineBot + layerH / 2, P, out);
     }
     // Capture seam: tests set globalThis.__TINECAP to an array, and so does Auto's
