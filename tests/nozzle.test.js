@@ -5,6 +5,9 @@
 
 import { tiltedBlockTopo, analyze, fins, prop, assert, assertClose, loadModel, rotX, insideCount } from './_util.js';
 import { applyNozzle, applyWallLines, wallLinesFit, WALL_LINES } from '../web/nozzle.js';
+import { drawnWall } from '../web/draw.js';
+import { seatedPartTris } from '../web/fins/seating.js';
+import { sectionMesh, sectionAt, components, bounds } from '../web/fins/sections.js';
 import { SWAY } from '../web/sway.js';
 import { PERP } from '../web/fins/wedges.js';
 
@@ -192,4 +195,38 @@ Deno.test('nozzle: an edge row keeps its tip and tines under the part', () => {
       assert(out < 20, `${nozzle}: an edge tip reaches x ${out.toFixed(2)}, past the cube's side at 20`);
     }
   } finally { globalThis.__TINECAP = undefined; applyNozzle(0.4); }
+});
+
+Deno.test('nozzle: a 0.2 nozzle keeps horizontal tine backs inside its 0.3 mm contact tip', () => {
+  try {
+    const topo = loadModel('cube'), rot = rotX(40), res = analyze(topo, 45, rot);
+    const partTris = seatedPartTris(topo, rot, res.offset);
+    fins.applyTunables({ nozzle: 0.2, wallLines: 2, propGap: 0.2 });
+    const w = drawnWall([-15, 13, 13], [15, 13, 13], partTris, 0,
+      { tines: true, layerHeight: 0.2, topo, rot, offset: res.offset });
+    assert(w.ok && w.tines > 0, 'no tines built at 0.2');
+    const maxY = Math.max(...w.tris.filter((v) => v[2] > 12.1).map((v) => v[1]));
+    assert(maxY <= 13 + prop.PROP.tip / 2 + 1e-6,
+      `0.2 tine extended past back of 0.3 mm tip at y=13: maxY=${maxY.toFixed(4)}`);
+  } finally { fins.applyTunables({ nozzle: 0.4, wallLines: 2, propGap: 0.2 }); }
+});
+
+Deno.test('nozzle: wall steps under lifted tines scale depth with larger nozzles', () => {
+  try {
+    const topo = loadModel('cube'), rot = rotX(40), res = analyze(topo, 45, rot);
+    const partTris = seatedPartTris(topo, rot, res.offset);
+    for (const [nozzle, minDepth] of [[0.6, 0.40], [1.0, 0.70]]) {
+      fins.applyTunables({ nozzle, wallLines: 2, propGap: 0.3 });
+      const w = drawnWall([-15, 13, 13], [15, 13, 13], partTris, 0,
+        { tines: true, layerHeight: 0.2, topo, rot, offset: res.offset });
+      assert(w.ok && w.tines > 0, `no tines at ${nozzle}`);
+      const mesh = sectionMesh(w.tris);
+      // Sample the layer right below the snapped tines where only the wall steps stand
+      const stepSlice = components(sectionAt(mesh, mesh.maxZ - 0.2));
+      assert(stepSlice.length === w.tines, `expected ${w.tines} step sections at ${nozzle}, got ${stepSlice.length}`);
+      const b = bounds(stepSlice[0]);
+      const depth = b[3] - b[1];
+      assert(depth >= minDepth, `${nozzle} step depth ${depth.toFixed(3)} < ${minDepth}`);
+    }
+  } finally { fins.applyTunables({ nozzle: 0.4, wallLines: 2, propGap: 0.2 }); }
 });

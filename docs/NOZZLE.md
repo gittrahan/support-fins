@@ -32,7 +32,7 @@ Every support width was tuned on a 0.4 mm nozzle: a 1.0 mm wall (two 0.5 mm line
   2 lines; 1.2: up to 4), and the nozzle goes up to 2.0.
 - **Thicker walls fit fewer places.** A big nozzle or 8 lines can leave a tight overhang
   without a wall; the readout lists what's left unsupported.
-- The plugins build 0.4 / 2 lines for now (the PrusaSlicer and Onshape plugins take a nozzle).
+- The plugins scale support widths by nozzle diameter while keeping 2-line walls; see [the plugin config guide](PLUGIN-CONFIG.md).
 
 ## Check in the slicer
 
