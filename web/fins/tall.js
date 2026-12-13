@@ -41,11 +41,12 @@ function pieces(p, q, r, fn, depth = 0) {
 
 /**
  * Where supports stand, in plan: ~1 mm pieces of each support triangle, each with its
- * plan box and its LOWEST point. A rib rises from the plate, and so does every wall,
- * wedge and pad it could meet, so "a piece lower than the rib's top there, within
- * sideClear of it in plan" is a clash; tines high on a wall are not. Coarser than
- * fill.js's 3D boxGrid in height only, on the safe side (a rib is refused under a
- * leaning wedge it might have cleared); that grid cost 4 s on bigplate Y35.
+ * plan box and [zLo, zHi] span. Two pieces clash when they overlap in plan (within
+ * sideClear) AND their height spans meet within sideClear -- so a rib standing on an
+ * upper shelf doesn't see a bed pad or another support far below it, and tines high
+ * on a wall don't block a lower rib. Coarser than fill.js's 3D boxGrid in height
+ * only, on the safe side (a rib is refused under a leaning wedge it might have
+ * cleared); that grid cost 4 s on bigplate Y35.
  */
 export function planGrid() {
   const cells = new Map();
@@ -59,8 +60,8 @@ export function planGrid() {
     add(vs, tag = null, keep = () => true) {
       for (let n = 0; n + 2 < vs.length; n += 3) {
         if (!keep(vs[n], vs[n + 1], vs[n + 2])) continue;
-        pieces(vs[n], vs[n + 1], vs[n + 2], (x0, y0, x1, y1, z) => {
-          const o = [x0, y0, x1, y1, z, tag];
+        pieces(vs[n], vs[n + 1], vs[n + 2], (x0, y0, x1, y1, zLo, zHi) => {
+          const o = [x0, y0, x1, y1, zLo, zHi, tag];
           cellsOf(x0, y0, x1, y1, (k) => { let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(o); });
         });
       }
@@ -70,13 +71,13 @@ export function planGrid() {
       const pad = PROP.sideClear;
       let hit = false;
       for (let n = 0; n + 2 < vs.length && !hit; n += 3) {
-        pieces(vs[n], vs[n + 1], vs[n + 2], (x0, y0, x1, y1, _zLo, zHi) => {
+        pieces(vs[n], vs[n + 1], vs[n + 2], (x0, y0, x1, y1, zLo, zHi) => {
           if (hit) return;
           x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
           cellsOf(x0, y0, x1, y1, (k) => {
             if (hit) return;
             for (const o of cells.get(k) ?? []) {
-              if (o[5] !== own && o[4] <= zHi + pad && o[0] <= x1 && x0 <= o[2] && o[1] <= y1 && y0 <= o[3]) { hit = true; return; }
+              if (o[6] !== own && o[4] <= zHi + pad && zLo <= o[5] + pad && o[0] <= x1 && x0 <= o[2] && o[1] <= y1 && y0 <= o[3]) { hit = true; return; }
             }
           });
         });
@@ -107,22 +108,33 @@ export function braceTallWalls(topo, result, rot, built) {
   built.tallRibs = 0;
   if (!tall.length) return built;
   const tris = seatedPartTris(topo, rot, result.offset);
-  // Only what a rib could meet goes in: under the tallest rib (everything above it
-  // never can). These ribs rise tallRise (prop/brace.js)
-  const zTop = BRACE.tallRise * Math.max(...tall.map((f) => f.height)) + PROP.sideClear;
+  const tops = [], floors = [];
+  let maxRibTop = 0;
+  for (const f of tall) {
+    // braceWall takes the part's surface: Auto's lines sit the gap under it, the fill
+    // pass's (drawnWall's `top`) are the surface itself
+    const top = f.fill ? f.line : f.line.map((p) => [p[0], p[1], p[2] + PROP.gap]);
+    const fl = f.line.map((p) => floorAt(tris, p, 0));
+    tops.push(top);
+    floors.push(fl);
+    for (let i = 0; i < top.length; i++) {
+      const rt = fl[i] + BRACE.tallRise * (top[i][2] - fl[i]);
+      if (rt > maxRibTop) maxRibTop = rt;
+    }
+  }
+  // Only what a rib could meet goes in: under the tallest rib's world top (including
+  // walls standing on an elevated shelf). These ribs rise tallRise (prop/brace.js)
+  const zTop = maxRibTop + PROP.sideClear;
   const low = (p, q, r) => Math.min(p[2], q[2], r[2]) <= zTop;
   const grid = planGrid();
   fins.forEach((f, k) => { for (const [a, b] of f.triRanges ?? []) grid.add(built.triangles.slice(a, b), k, low); });
   if (built.padTriangles?.length) grid.add(built.padTriangles, null, low);
   const triangles = [...built.triangles];
-  for (const f of tall) {
-    const k = fins.indexOf(f);
-    // braceWall takes the part's surface: Auto's lines sit the gap under it, the fill
-    // pass's (drawnWall's `top`) are the surface itself
-    const top = f.fill ? f.line : f.line.map((p) => [p[0], p[1], p[2] + PROP.gap]);
-    const floors = f.line.map((p) => floorAt(tris, p, 0));
+  for (let idx = 0; idx < tall.length; idx++) {
+    const f = tall[idx], k = fins.indexOf(f);
+    const top = tops[idx], fl = floors[idx];
     const out = [];
-    const n = braceWall(top, (i) => floors[i], tris, 0, out, (t) => {
+    const n = braceWall(top, (i) => fl[i], tris, 0, out, (t) => {
       if (grid.hits(t, k)) return false;
       grid.add(t, k);              // the next wall's ribs keep clear of these
       return true;
