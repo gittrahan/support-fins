@@ -477,6 +477,30 @@
           "text": "Leave bare: click an overhang that prints fine without support, and Auto and Full build the rest around it instead of leaving a hole where a removed fin was."
         }
       ]
+    },
+    {
+      "version": "1.0.18",
+      "date": "2026-12-13",
+      "entries": [
+        {
+          "pr": 537,
+          "date": "2026-12-13",
+          "check": "clean",
+          "text": "Sway braces keep full breakaway clearance on curved walls, concave arcs, and protruding fillets (#115)."
+        },
+        {
+          "pr": 537,
+          "date": "2026-12-13",
+          "check": "stays",
+          "text": "Elevated on-part tall-wall ribs no longer clash with lower bed pads or miss neighboring supports on the same shelf (#530)."
+        },
+        {
+          "pr": 537,
+          "date": "2026-12-13",
+          "check": "held",
+          "text": "Horizontal tine overlap and lifted-tine wall steps now scale with nozzle diameter (#536)."
+        }
+      ]
     }
   ],
   "unreleased": []
