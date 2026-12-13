@@ -4,7 +4,8 @@
 // wall over BRACE.tallH, and traced spokes never asked. Pinned: such walls get face
 // ribs standing on the floor at footGap, as the walls do (never lower, never over air);
 // unticked (tallRibs false) builds none; a short cup's walls are left alone.
-import { assert, analyze, buildTopology, fins, prop } from './_util.js';
+import { assert, analyze, buildTopology, fins, prop, block } from './_util.js';
+import { braceTallWalls, planGrid } from '../web/fins/tall.js';
 const { BRACE, PROP } = prop;
 
 /** An octagonal cup `h` tall, revolved from its profile in 8 segments: 25 mm to its
@@ -57,4 +58,43 @@ Deno.test('tall on part: a short cup\'s walls get none', () => {
   const low = cup(44);
   const a = build(low), b = build(low, { tallRibs: false });
   assert(inside(a).length === inside(b).length, `a 40 mm wall gets no ribs: ${inside(a).length} vs ${inside(b).length}`);
+});
+
+Deno.test('tall on part: planGrid separates elevated ribs from pads below while catching same-height clashes', () => {
+  const g = planGrid();
+  const pad = [[0, 0, 0], [10, 0, 0], [10, 10, 0.6], [0, 0, 0], [10, 10, 0.6], [0, 10, 0.6]];
+  g.add(pad, null);
+  const upperRib = [[4, 4, 20], [6, 4, 20], [5, 5, 90]];
+  assert(!g.hits(upperRib, 1), 'an upper-shelf rib clashed with a pad far below it');
+  const neighbor = [[4, 4, 25], [6, 4, 25], [5, 5, 30]];
+  g.add(neighbor, 2);
+  assert(g.hits(upperRib, 1), 'an upper-shelf rib ignored an adjacent support at the same height');
+});
+
+Deno.test('tall on part: elevated slim wall over a bed pad braces and keeps clear of same-shelf supports', () => {
+  // Block representing an upper shelf at z = 0..60 supporting a wall at z = 60..130 (height 70)
+  const pos = block(-20, 20, -20, 20, 0, 60);
+  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
+  const rot = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const res = analyze(topo, 45, rot);
+  const line = [[-4, 0, 130 - PROP.gap], [0, 0, 130 - PROP.gap], [4, 0, 130 - PROP.gap]];
+  // Wall 0 has height 70 (< 60+130? yes: 0.85 * 70 = 59.5 < 60), plus a bed pad under [ -10..10 ]
+  const pad = [[ -10, -10, 0], [10, -10, 0], [10, 10, 0.5], [-10, -10, 0], [10, 10, 0.5], [-10, 10, 0.5]];
+  const built = braceTallWalls(topo, res, rot, {
+    triangles: [], padTriangles: pad,
+    fins: [{ kind: 'prop', height: 70, line, triRanges: [] }],
+  });
+  assert(built.tallRibs > 0, 'elevated wall over a bed pad was blocked by the pad below it');
+
+  // Now place an adjacent support standing on the same z=60 shelf next to the wall's ribs
+  const blocker = [[0, 2, 60], [1, 2, 60], [0, 2, 120], [0, 2, 60], [0, 2, 120], [1, 2, 60]];
+  const blocked = braceTallWalls(topo, res, rot, {
+    triangles: blocker, padTriangles: pad,
+    fins: [
+      { kind: 'prop', height: 70, line, triRanges: [] },
+      { kind: 'prop', height: 60, braces: true, line: [[-2, 2, 120], [2, 2, 120]], triRanges: [[0, blocker.length]] },
+    ],
+  });
+  assert(blocked.tallRibs === built.tallRibs - 1,
+    `expected same-shelf neighbor to block one rib (${built.tallRibs - 1}), got ${blocked.tallRibs}`);
 });
