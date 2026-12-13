@@ -113,3 +113,50 @@ export function lowestHit(tris, fr, uLo, uHi, outline, sLo, sHi, zLo = -Infinity
   });
   return best;
 }
+
+/**
+ * Maximum `s` (distance out of the face) of any part triangle clipped to the box
+ * `u ∈ [uLo, uHi]`, `s ∈ [sLo, sHi]`, `z ∈ [zLo, zHi]`, or -Infinity if none
+ * enters it. Used to keep a brace's foot clear of curves or flares beside it.
+ */
+export function maxSInBox(tris, fr, uLo, uHi, sLo, sHi, zLo, zHi) {
+  const a = fr.nh.x, b = fr.nh.y, c = fr.uDir.x, d = fr.uDir.y;
+  const det = a * d - b * c;
+  if (!Number.isFinite(sLo + sHi) || Math.abs(det) < 1e-9) return -Infinity;
+  let xa = Infinity, xb = -Infinity, ya = Infinity, yb = -Infinity;
+  for (const s of [sLo, sHi]) {
+    for (const u of [uLo, uHi]) {
+      const x = (d * s - b * u) / det, y = (a * u - c * s) / det;
+      if (x < xa) xa = x; if (x > xb) xb = x;
+      if (y < ya) ya = y; if (y > yb) yb = y;
+    }
+  }
+  const pad = 1e-6;
+  const sa = sLo - EPS, sb = sHi + EPS, ua = uLo - EPS, ub = uHi + EPS, za = zLo - EPS, zb = zHi + EPS;
+  const nx = fr.nh.x, ny = fr.nh.y, ux = fr.uDir.x, uy = fr.uDir.y;
+  let best = -Infinity;
+  eachCandidate(triIndex(tris), xa - pad, xb + pad, ya - pad, yb + pad, (t) => {
+    const i = t * 9;
+    const x0 = tris[i], y0 = tris[i + 1], x1 = tris[i + 3], y1 = tris[i + 4], x2 = tris[i + 6], y2 = tris[i + 7];
+    const s0 = x0 * nx + y0 * ny, s1 = x1 * nx + y1 * ny, s2 = x2 * nx + y2 * ny;
+    if ((s0 < sa && s1 < sa && s2 < sa) || (s0 > sb && s1 > sb && s2 > sb)) return;
+    const u0 = x0 * ux + y0 * uy, u1 = x1 * ux + y1 * uy, u2 = x2 * ux + y2 * uy;
+    if ((u0 < ua && u1 < ua && u2 < ua) || (u0 > ub && u1 > ub && u2 > ub)) return;
+    const z0 = tris[i + 2], z1 = tris[i + 5], z2 = tris[i + 8];
+    if ((z0 < za && z1 < za && z2 < za) || (z0 > zb && z1 > zb && z2 > zb)) return;
+    let poly = [
+      [s0, u0, z0],
+      [s1, u1, z1],
+      [s2, u2, z2],
+    ];
+    poly = clip(poly, (q) => q[1] - uLo);
+    poly = clip(poly, (q) => uHi - q[1]);
+    poly = clip(poly, (q) => q[0] - sLo);
+    poly = clip(poly, (q) => sHi - q[0]);
+    poly = clip(poly, (q) => q[2] - zLo);
+    poly = clip(poly, (q) => zHi - q[2]);
+    if (poly.length < 2) return;
+    for (const q of poly) if (q[0] > best) best = q[0];
+  });
+  return best;
+}
