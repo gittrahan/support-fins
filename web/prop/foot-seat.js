@@ -134,6 +134,29 @@ export function seatedSweep(top, floor, route, minH, tris, details = {}) {
   return body.concat(frameSweep(anchors, frame));
 }
 
+// Nearly-vertical walls (steeper than ~78.5 deg) force sideFloors() level and hang the
+// foot across air just past MAX_DROP, even though compound slopes (~75 deg, nz ~ 0.25)
+// keep their calibrated tilt policy.
+function steepWallFoot(top, floor, tris, sx, sy, layer) {
+  if (!floor.every((f) => Math.abs((f[3] ?? f[2]) - (f[4] ?? f[2])) < EPS)) return false;
+  if (bearing(top, floor, tris, sx, sy, layer, false, 2 * layer + .05) > .1) return false;
+  let maxNz = -1, any = false;
+  for (let i = 0; i < top.length; i++) {
+    const p = top[i], f = floor[i];
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8, o = (t - .5) * PROP.th;
+      const base = (f[3] ?? f[2]) * (1 - t) + (f[4] ?? f[2]) * t;
+      const ceil = Math.min(p[2] - 1, base + .01);
+      let bestZ = 0, bestNz = 0;
+      for (const [h, nz] of surfaceHitsAt(tris, p[0] + sx * o, p[1] + sy * o)) {
+        if (h < ceil && h > bestZ) { bestZ = h; bestNz = nz; }
+      }
+      if (bestZ > 0) { any = true; if (bestNz > maxNz) maxNz = bestNz; }
+    }
+  }
+  return any && maxNz < .20;
+}
+
 /** Return an ordinary wall, a corrected wall, or a degenerate verdict.
  * A failed landing search retains the ordinary wall and reports seatingSkipped;
  * this does not certify its landing or bypass the callers' existing clearance checks.
@@ -153,9 +176,10 @@ export function seatPartWall(mold, tris, layer = PROP.tineH, minH = PROP.minHeig
   const sx = (last[1] - first[1]) / length, sy = -(last[0] - first[0]) / length;
   if (top.some(p => Math.abs((p[0] - first[0]) * sx + (p[1] - first[1]) * sy) > EPS)) return unchanged;
   // Continuous steep seats already have a separate, calibrated tilt policy.
-  // Only a drop beyond that policy is evidence of the discrete ledge failure.
-  if (bearing(top, mold.floor, tris, sx, sy, layer, false,
-    Math.max(PART_FOOT_REACH, 2 * layer + .05)) > .1) return unchanged;
+  // Only a drop beyond that policy (or a nearly-vertical wall below a level foot) triggers rerouting.
+  if (!steepWallFoot(top, mold.floor, tris, sx, sy, layer)
+      && bearing(top, mold.floor, tris, sx, sy, layer, false,
+        Math.max(PART_FOOT_REACH, 2 * layer + .05)) > .1) return unchanged;
 
   const oldFloor = Math.max(...mold.floor.map(f => f[2]));
   const dense = [], step = Math.min(layer, PROP.th / 5);
