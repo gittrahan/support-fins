@@ -297,6 +297,25 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
         r = { ok: false, reason: 'too close to the part beside it', blockedAt: r.top[badK] };
       }
     }
+    if (r.ok && r.seatingSkipped > 0 && !extra.shifted) {
+      const p0 = at(t0), p1 = at(t1), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      const nx = -(p1[1] - p0[1]) / L, ny = (p1[0] - p0[0]) / L;
+      for (const d of TRACED.shifts) {
+        const n0 = props.length, m0 = triangles.length, c0 = tines, k0 = globalThis.__TINECAP?.length;
+        const was = JSON.stringify(stats.refused), wasOn = onPart;
+        piece(kind, (t) => { const q = at(t); return [q[0] + nx * d, q[1] + ny * d]; }, len, t0, t1, { ...extra, shifted: true }, depth);
+        const added = props.slice(n0);
+        const got = added.reduce((sum, q) => sum + (q.span ?? 0), 0);
+        if (got >= 0.5 * lenMm && added.every((q) => !(q.seatingSkipped > 0))) return;
+        if (props.length > n0) {
+          if (globalThis.__TINECAP) globalThis.__TINECAP.length = k0;
+          stats.walls -= props.length - n0;
+          for (const q of added) stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[q.traced] ?? 'cross']--;
+          props.length = n0; triangles.length = m0; tines = c0;
+        }
+        stats.refused = JSON.parse(was); onPart = wasOn;
+      }
+    }
     if (r.ok) {
       const lo = triangles.length;
       for (const t of r.tris) triangles.push(t);
