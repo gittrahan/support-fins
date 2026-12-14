@@ -108,22 +108,46 @@ function brushAt(hit) {
   return holdableNow(nearFaces(hit.faceIndex, c, Number(size.value) / k));
 }
 // ---- what shows ------------------------------------------------------------------
-const overlay = (color, opacity, order) => {
-  const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+// A face can be far bigger than the brush (a CAD part's underside is a few triangles), so
+// the overlay is the faces the brush touched cut to the brush itself: a fragment is drawn
+// only within the brush radius of some dab, which on a flat face is a circle, and the
+// stroke is those circles joined. The dabs ride in a float texture, 2048 to a row.
+const ROW = 2048, ROWS = 4, MAX_DABS = ROW * ROWS;
+function overlay(color, opacity, order) {
+  const dabs = new THREE.DataTexture(new Float32Array(MAX_DABS * 4), ROW, ROWS, THREE.RGBAFormat, THREE.FloatType);
+  dabs.minFilter = dabs.magFilter = THREE.NearestFilter;
+  const uniforms = { uDabs: { value: dabs }, uCount: { value: 0 }, uR: { value: 1 } };
+  const mat = new THREE.MeshBasicMaterial({
     color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
-  }));
+  });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = 'varying vec3 vDabPos;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vDabPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = 'varying vec3 vDabPos;\nuniform sampler2D uDabs;\nuniform int uCount;\nuniform float uR;\n'
+      + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  bool inBrush = false;
+  for (int i = 0; i < uCount; i++) {
+    vec3 d = texelFetch(uDabs, ivec2(i & ${ROW - 1}, i >> 11), 0).xyz - vDabPos;
+    if (dot(d, d) <= uR * uR) { inBrush = true; break; }
+  }
+  if (!inBrush) discard;`);
+  };
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+  m.userData.dabs = { tex: dabs, uniforms };
   m.matrixAutoUpdate = false;
   m.renderOrder = order;
   m.visible = false;
   m.frustumCulled = false;
   scene.add(m);
   return m;
-};
+}
 const strokeMesh = overlay(0x4aa3ff, 0.75, 12);   // what this stroke has painted
 const brushMesh = overlay(0xffffff, 0.35, 13);    // what the brush is over
-function show(mesh, faces) {
-  mesh.visible = faces.size > 0;
+/** Show `faces` of the part cut to the brush at `dabs` ([x, y, z] world points). */
+function show(mesh, faces, dabs) {
+  mesh.visible = faces.size > 0 && dabs.length > 0;
   if (!mesh.visible) return;
   const pos = topology.pos, arr = new Float32Array(faces.size * 9);
   let i = 0;
@@ -131,6 +155,12 @@ function show(mesh, faces) {
   mesh.geometry.dispose();
   mesh.geometry = new THREE.BufferGeometry();
   mesh.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const { tex, uniforms } = mesh.userData.dabs;
+  const n = Math.min(dabs.length, MAX_DABS);
+  for (let k = 0; k < n; k++) tex.image.data.set(dabs[k], k * 4);
+  tex.needsUpdate = true;
+  uniforms.uCount.value = n;
+  uniforms.uR.value = Number(size.value);
   part.updateMatrixWorld();
   mesh.matrix.copy(part.matrixWorld);
   mesh.matrixWorldNeedsUpdate = true;
@@ -156,12 +186,10 @@ function dab(ev) {
   // the points the brush went down on, thinned to a third of its radius apart: the walls
   // are cut to these (a big triangle is painted whole, the brush is only what it touched)
   const last = stroke.dabs[stroke.dabs.length - 1], gap = Number(size.value) / 3;
-  if (!last || Math.hypot(hit.point.x - last[0], hit.point.y - last[1], hit.point.z - last[2]) >= gap) {
-    stroke.dabs.push([hit.point.x, hit.point.y, hit.point.z]);
-  }
-  let grew = false;
-  for (const f of brushAt(hit)) if (!stroke.faces.has(f)) { stroke.faces.add(f); grew = true; }
-  return grew;
+  if (last && Math.hypot(hit.point.x - last[0], hit.point.y - last[1], hit.point.z - last[2]) < gap) return false;
+  stroke.dabs.push([hit.point.x, hit.point.y, hit.point.z]);
+  for (const f of brushAt(hit)) stroke.faces.add(f);
+  return true;   // the stroke grew: the overlay is redrawn
 }
 // Before the orbit controls see the press (capture, on an ancestor), as Move does: a
 // press on the part is the brush's, and the controls sit it out.
@@ -169,13 +197,13 @@ viewport.addEventListener('pointerdown', (e) => {
   if (stroke || (e.button !== 0 && e.button !== 2) || e.ctrlKey || e.target !== renderer.domElement
       || !paintOn() || uiLocked() || planeBusy()) return;
   if (!pickFace(e)) return;
-  stroke = { id: e.pointerId, faces: new Set(), erase: e.button === 2, dabs: [] };
+  stroke = { id: e.pointerId, faces: new Set(), erase: e.button === 2, dabs: [], at: { x: e.clientX, y: e.clientY } };
   strokeMesh.material.color.set(stroke.erase ? 0xff5a4a : 0x4aa3ff);
   controls.enabled = false;
   renderer.domElement.setPointerCapture(e.pointerId);
   brushMesh.visible = false;
   dab(e);
-  show(strokeMesh, stroke.faces);
+  show(strokeMesh, stroke.faces, stroke.dabs);
 }, true);
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (stroke) {
@@ -183,15 +211,22 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     if (!paintOn()) { endStroke(false); return; }
     // a fast drag skips points: the browser's coalesced moves fill them in
     let grew = false;
-    for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) grew = dab(c) || grew;
-    if (grew) show(strokeMesh, stroke.faces);
+    for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+      // a quick flick jumps many pixels between events: pick along the way so no gap is left
+      const from = stroke.at, n = from ? Math.ceil(Math.hypot(c.clientX - from.x, c.clientY - from.y) / 6) : 1;
+      for (let k = 1; k <= n; k++) {
+        grew = dab(from ? { clientX: from.x + ((c.clientX - from.x) * k) / n, clientY: from.y + ((c.clientY - from.y) * k) / n } : c) || grew;
+      }
+      stroke.at = { x: c.clientX, y: c.clientY };
+    }
+    if (grew) show(strokeMesh, stroke.faces, stroke.dabs);
     return;
   }
   if (!paintOn() || uiLocked() || planeBusy() || e.buttons) { hover = null; brushMesh.visible = false; return; }
   const hit = pickFace(e);
   hover = hit ? new Set(brushAt(hit)) : null;
   renderer.domElement.style.cursor = hit ? 'crosshair' : '';
-  show(brushMesh, hover ?? new Set());
+  show(brushMesh, hover ?? new Set(), hit ? [[hit.point.x, hit.point.y, hit.point.z]] : []);
 });
 renderer.domElement.addEventListener('pointerleave', () => { if (!stroke) brushMesh.visible = false; requestRender(); });
 renderer.domElement.addEventListener('pointerup', (e) => { if (stroke && e.pointerId === stroke.id) endStroke(paintOn()); });
