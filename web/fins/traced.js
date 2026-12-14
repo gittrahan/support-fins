@@ -274,10 +274,13 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     const P = (t) => { const q = at(t); return [q[0], q[1], surfAt(q[0], q[1])]; };
     const A = P(t0), B = P(t1), M = P((t0 + t1) / 2);
     if (![A, B, M].every((p) => Number.isFinite(p[2]))) { refuse('no surface at an end'); return; }
-    // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
-    // minSpan, no taller than maxShortAspect x its length -- not a toothpick
-    if (lenMm < PROP.minSpan && Math.max(A[2], B[2], M[2]) - PROP.gap > PROP.maxShortAspect * lenMm) { refuse('toothpick'); return; }
     let r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
+    // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
+    // minSpan, no taller than maxShortAspect x its actual height above plate or part floor
+    if (r.ok && lenMm < PROP.minSpan) {
+      const wallH = r.partAttached && Number.isFinite(r.height) ? r.height : Math.max(A[2], B[2], M[2]) - PROP.gap;
+      if (wallH > PROP.maxShortAspect * lenMm) r = { ok: false, reason: 'toothpick' };
+    }
     // a wall standing on the part keeps the Side clearance from the part beside it at every
     // station, as Auto's do (prop/attached.js clearBetween); Draw's builder checks only its
     // ends, a hand-drawn line being kept as drawn
@@ -289,8 +292,9 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     })) r = { ok: false, reason: 'inside the part' };
     if (r.ok && r.partAttached && r.floors) {
       const floor = r.top.map((q, i) => [q[0], q[1], r.floors[i]]);
-      if (r.top.some((_, k) => !clearBetween(r.top, floor, k, topo, rot, result.offset))) {
-        r = { ok: false, reason: 'too close to the part beside it' };
+      const badK = r.top.findIndex((_, k) => !clearBetween(r.top, floor, k, topo, rot, result.offset));
+      if (badK >= 0) {
+        r = { ok: false, reason: 'too close to the part beside it', blockedAt: r.top[badK] };
       }
     }
     if (r.ok) {
@@ -359,6 +363,18 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
           props.length = n0; triangles.length = m0; tines = c0;
         }
       }
+    }
+    if (!extra.shifted && r.blockedAt && depth < 6 && lenMm > 2 * TRACED.minPiece) {
+      let bt = t0, bd = Infinity;
+      for (let t = t0; t <= t1; t += 0.5 / len) {
+        const q = at(t), d = Math.hypot(q[0] - r.blockedAt[0], q[1] - r.blockedAt[1]);
+        if (d < bd) { bd = d; bt = t; }
+      }
+      const g = 2 / len;
+      let tried = false;
+      if (bt - g > t0 + 1e-6) { piece(kind, at, len, t0, bt - g, extra, depth + 1); tried = true; }
+      if (bt + g < t1 - 1e-6) { piece(kind, at, len, bt + g, t1, extra, depth + 1); tried = true; }
+      if (tried) return;
     }
     refuse((r.reason ?? 'refused').split(' — ')[0]);
   };
@@ -527,42 +543,54 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     if (globalThis.__TINECAP && kept.cap) globalThis.__TINECAP.push(...kept.cap);
     tines = after.tines; onPart = after.onPart; Object.assign(stats, JSON.parse(after.stats));
   };
-  const layBand = (S, kind = 'arc', minLen = 0) => {
-    const list = [...S.own.values()];
-    const bfs = (seeds, skip) => {
-      const d = new Map(), q = [...seeds]; for (const s of seeds) d.set(gk(s.i, s.j), 0);
-      for (let qi = 0; qi < q.length; qi++) {
-        const m = q[qi], dm = d.get(gk(m.i, m.j));
-        for (let di = -2; di <= 2; di++) {
-          for (let dj = -2; dj <= 2; dj++) {
-            const k = gk(m.i + di, m.j + dj), cc = S.own.get(k);
-            if (!cc || d.has(k) || skip?.has(k)) continue;
-            const st = Math.hypot(di, dj); if (st > 2.3) continue;
-            d.set(k, dm + st); q.push(cc);
-          }
+  const bfsBand = (map, seeds, skip) => {
+    const d = new Map(), parent = new Map(), q = [...seeds];
+    for (const s of seeds) d.set(gk(s.i, s.j), 0);
+    for (let qi = 0; qi < q.length; qi++) {
+      const m = q[qi], mk = gk(m.i, m.j), dm = d.get(mk);
+      for (let di = -2; di <= 2; di++) {
+        for (let dj = -2; dj <= 2; dj++) {
+          const k = gk(m.i + di, m.j + dj), cc = map.get(k);
+          if (!cc || d.has(k) || skip?.has(k)) continue;
+          const st = Math.hypot(di, dj); if (st > 2.3) continue;
+          d.set(k, dm + st); parent.set(k, mk); q.push(cc);
         }
       }
-      return d;
-    };
-    const far = (d) => { let best = null, bd = -1; for (const [k, v] of d) if (v > bd) { bd = v; best = S.own.get(k); } return best; };
-    const e0 = far(bfs([list[0]]));
-    const gap = new Set(list.filter((m) => Math.hypot(m.i - e0.i, m.j - e0.j) * c <= 2).map((m) => gk(m.i, m.j)));
+    }
+    return { d, parent };
+  };
+  const farCell = (map, d) => { let best = null, bd = -1; for (const [k, v] of d) if (v > bd) { bd = v; best = map.get(k); } return best; };
+  const hasSplitBins = (map, d1, halfW) => {
+    const bins = new Map(), tol = 2 * halfW + 4;
+    for (const [k, v] of d1) {
+      const b = Math.floor(v * c / 2), m = map.get(k);
+      let arr = bins.get(b); if (!arr) bins.set(b, (arr = []));
+      for (const q of arr) if (Math.hypot(m.i - q.i, m.j - q.j) * c > tol) return true;
+      arr.push(m);
+    }
+    return false;
+  };
+  const bandDistances = (S, gapR = 2) => {
+    const list = [...S.own.values()];
+    const e0 = farCell(S.own, bfsBand(S.own, [list[0]]).d);
+    const gap = new Set(list.filter((m) => Math.hypot(m.i - e0.i, m.j - e0.j) * c <= gapR).map((m) => gk(m.i, m.j)));
     const rest = list.filter((m) => !gap.has(gk(m.i, m.j)));
-    if (!rest.length) return;
+    if (!rest.length) return null;
     const near = rest.reduce((p, m) => (Math.hypot(m.i - e0.i, m.j - e0.j) < Math.hypot(p.i - e0.i, p.j - e0.j) ? m : p));
-    let d1 = bfs([far(bfs([near], gap))], gap);
-    // the gap only breaks a loop: an open band (its path's far end away from e0) is
-    // traced whole, from e0, or it comes up 2 mm short at that end
-    const tail = far(d1);
-    if (Math.hypot(tail.i - e0.i, tail.j - e0.j) * c > 6) d1 = bfs([e0]);
+    let d1 = bfsBand(S.own, [farCell(S.own, bfsBand(S.own, [near], gap).d)], gap).d;
+    const tail = farCell(S.own, d1);
+    if (gapR <= 2 && Math.hypot(tail.i - e0.i, tail.j - e0.j) * c > 6) d1 = bfsBand(S.own, [e0]).d;
+    return d1;
+  };
+  const traceBandBranch = (S, map, list, d1, kind, minLen, allowRingCap = true) => {
     const bins = new Map();
     for (const [k, v] of d1) {
-      const b = Math.floor(v * c / 2), m = S.own.get(k), s = bins.get(b) ?? [0, 0, 0, 0];
+      const b = Math.floor(v * c / 2), m = map.get(k), s = bins.get(b) ?? [0, 0, 0, 0];
       s[0] += m.xs / m.ws; s[1] += m.ys / m.ws; s[2]++; s[3] += -m.n[2] / (Math.hypot(...m.n) || 1); bins.set(b, s);
     }
     const sorted = [...bins.entries()].sort((p, q) => p[0] - q[0]);
     let pts = sorted.map(([, s]) => [s[0] / s[2], s[1] / s[2]]), steep = sorted.map(([, s]) => s[3] / s[2]);
-    if (pts.length < 3) return;
+    if (pts.length < 3) return false;
     const along = (P) => { const a = [0]; for (let i = 1; i < P.length; i++) a.push(a[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return a; };
     // a band that runs straight (every point within 0.6 mm of its best-fit line, the end
     // cells in a corner aside) is one straight line, not the cell centroids' zigzag: a
@@ -590,14 +618,14 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     // circle of fins is more than a ring needs). The quarter left out is the one
     // closest to the angle, the least overhanging; it shows red, it isn't hidden.
     const loop = cum.at(-1) + Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]);
-    if (kind === 'arc' && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) <= 6 && loop > 30) {
+    if (allowRingCap && kind === 'arc' && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) <= 6 && loop > 30) {
       const n = pts.length, drop = Math.max(1, Math.round(n * (1 - TRACED.maxRing)));
       let bi = 0, best = Infinity;
       for (let i = 0; i < n; i++) { let sum = 0; for (let k = 0; k < drop; k++) sum += steep[(i + k) % n]; if (sum < best) { best = sum; bi = i; } }
       // keep the rest, starting just after the dropped window, in loop order
       const keep = []; for (let k = drop; k < n; k++) keep.push((bi + k) % n);
       pts = keep.map((i) => pts[i]); steep = keep.map((i) => steep[i]);
-      if (pts.length < 3) return;
+      if (pts.length < 3) return false;
       cum = along(pts);
       stats.ringsCapped++;
     }
@@ -618,6 +646,69 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     // arcs rib themselves, on the part too (#530: a tube's inner lip)
     run(kind, at, len, { braceTall: opts.tallRibs !== false, braceOnPart: true }, TRACED.maxArc);
     return props.length > n0;
+  };
+  const layBand = (S, kind = 'arc', minLen = 0) => {
+    const d1 = bandDistances(S, 2);
+    if (!d1) return;
+    const split = hasSplitBins(S.own, d1, S.halfWidth);
+    const built = traceBandBranch(S, S.own, [...S.own.values()], d1, kind, minLen, true);
+    return { built, split };
+  };
+  const isBranchingBand = (S) => {
+    const gapR = Math.max(2, (S.halfWidth ?? TRACED.bandHalf) + 2.5);
+    const d1 = bandDistances(S, gapR);
+    return !d1 || hasSplitBins(S.own, d1, S.halfWidth ?? TRACED.bandHalf);
+  };
+  const laySplitBand = (S, kind = 'arc', minLen = 0) => {
+    const gapR = Math.max(2, (S.halfWidth ?? TRACED.bandHalf) + 2.5);
+    const d1 = bandDistances(S, gapR);
+    if (d1 && !hasSplitBins(S.own, d1, S.halfWidth ?? TRACED.bandHalf)) {
+      traceBandBranch(S, S.own, [...S.own.values()], d1, kind, minLen, true);
+      return;
+    }
+    const remaining = new Map(S.own);
+    const tubeR = (S.halfWidth ?? TRACED.bandHalf) + 2;
+    for (let iter = 0; iter < 64 && remaining.size; iter++) {
+      const seen = new Set(), comps = [];
+      for (const [k0, m0] of remaining) {
+        if (seen.has(k0)) continue;
+        const comp = new Map([[k0, m0]]), q = [m0]; seen.add(k0);
+        let area = m0.a;
+        for (let qi = 0; qi < q.length; qi++) {
+          const m = q[qi];
+          for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++) {
+            const k = gk(m.i + di, m.j + dj), cc = remaining.get(k);
+            if (!cc || seen.has(k) || Math.hypot(di, dj) > 2.3) continue;
+            seen.add(k); comp.set(k, cc); q.push(cc); area += cc.a;
+          }
+        }
+        if (area >= TRACED.tinyArea) comps.push({ comp, area });
+      }
+      if (!comps.length) break;
+      comps.sort((a, b) => b.area - a.area);
+      const { comp } = comps[0];
+      const first = comp.values().next().value;
+      const e0 = farCell(comp, bfsBand(comp, [first]).d);
+      const b1 = bfsBand(comp, [e0]);
+      const e1 = farCell(comp, b1.d);
+      const path = [];
+      for (let k = gk(e1.i, e1.j); k !== undefined; k = b1.parent.get(k)) path.push(comp.get(k));
+      path.reverse();
+      const pathDist = [0];
+      for (let i = 1; i < path.length; i++) pathDist.push(pathDist[i - 1] + Math.hypot(path[i].i - path[i - 1].i, path[i].j - path[i - 1].j));
+      const sub = new Map(), branchD1 = new Map();
+      for (const [k, m] of comp) {
+        let bestI = -1, bestD2 = tubeR * tubeR;
+        for (let i = 0; i < path.length; i++) {
+          const dx = (m.i - path[i].i) * c, dy = (m.j - path[i].j) * c, d2 = dx * dx + dy * dy;
+          if (d2 <= bestD2) { bestD2 = d2; bestI = i; }
+        }
+        if (bestI >= 0) { sub.set(k, m); branchD1.set(k, pathDist[bestI]); }
+      }
+      if (!sub.size) break;
+      for (const k of sub.keys()) remaining.delete(k);
+      if (sub.size >= 3) traceBandBranch(S, sub, [...sub.values()], branchD1, kind, minLen, false);
+    }
   };
 
   // ---- lay every sheet, biggest first; areas overlapping in plan share a heading and grid
@@ -666,7 +757,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
         return cellsOf.filter((m) => by(m.i * c, m.j * c, m.z)).length / cellsOf.length;
       };
       const m0 = mark();
-      layBand(S);
+      const bandRes = layBand(S);
       let share = heldBy(n0);
       // arcs that hold little of a band on one coherent slope (a tilted frame, the arcs
       // round its corners refused): straight fins down it instead, if they hold more
@@ -678,6 +769,13 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
           const share2 = heldBy(n0);
           if (share2 > share) { share = share2; stats.bandsAsArea++; } else { takeBack(m0); putBack(kept, arcs); }
         }
+      }
+      if (share < TRACED.bandHeld && bandRes?.split && (S.halfWidth <= 3 || isBranchingBand(S))) {
+        const beforeSplit = mark(); const kept = takeBack(m0);
+        laySplitBand(S);
+        const shareSplit = heldBy(n0);
+        if (shareSplit > share) share = shareSplit;
+        else { takeBack(m0); putBack(kept, beforeSplit); }
       }
       if (props.length > n0 && share >= TRACED.bandHeld) for (const m of cellsOf) ringLeft.push([m.i * c, m.j * c, m.z - PROP.gap]);
       continue;
@@ -815,7 +913,12 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   // a stretch the builder refused -- would only get stubs back from the fill)
   const left = bareByRegion(topo, result, rot, { coverage: fillCov },
     t.ringLeft.length ? { ...built, fins: [...built.fins, { kind: 'prop', line: t.ringLeft }] } : built);
-  const fillRegions = new Set(left.flatMap((r, ri) => (r.bare >= TRACED.fillShare * r.total && r.bare >= TRACED.fillMin ? [ri] : [])));
+  const leftRaw = t.ringLeft.length ? bareByRegion(topo, result, rot, { coverage: fillCov }, built) : left;
+  const fillRegions = new Set(left.flatMap((r, ri) => (
+    (r.bare >= TRACED.fillShare * r.total && r.bare >= TRACED.fillMin)
+    || (leftRaw[ri].total >= TRACED.fillMin && leftRaw[ri].bare >= leftRaw[ri].total - 1e-6)
+      ? [ri] : []
+  )));
   let fillWalls = 0;
   if (fillRegions.size) {
     const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true, keepOut: swayKeepOut }, built);
