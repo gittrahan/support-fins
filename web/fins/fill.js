@@ -118,6 +118,7 @@ function toothpick(r) {
     if (i) len += Math.hypot(top[i][0] - top[i - 1][0], top[i][1] - top[i - 1][1]);
     hi = Math.max(hi, top[i][2] - PROP.gap);
   }
+  if (r.partAttached && Number.isFinite(r.height)) hi = r.height;
   return len < PROP.minSpan && hi > PROP.maxShortAspect * len;
 }
 
@@ -954,6 +955,16 @@ function fillOnce(topo, result, rot, opts, built) {
           joined = !!c;
         }
         if (!c) { stats.refused['no underside to follow'] = (stats.refused['no underside to follow'] ?? 0) + 1; continue; }
+        if (opts.stocky && !relaxed) {
+          const candLen = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]);
+          const candHi = Math.max(c.a[2], c.b[2]) - PROP.gap;
+          if (candLen < PROP.minSpan && candHi > PROP.maxShortAspect * candLen) {
+            const ceil = Math.min(c.a[2], c.b[2]) - 1;
+            const mx = (c.a[0] + c.b[0]) / 2, my = (c.a[1] + c.b[1]) / 2;
+            const hasFloor = surfaceHitsAt(tris, mx, my).some(([z]) => z < ceil && z > PROP.gap + 0.5);
+            if (!hasFloor) { stats.refused.toothpick = (stats.refused.toothpick ?? 0) + 1; continue; }
+          }
+        }
         // a group whose lines keep passing the checks but won't build (part under it,
         // no headroom) stops here: each drawnWall is ~0.2 s on a 250k-face part
         if (builds++ >= FILL.groupTries) return aims;
