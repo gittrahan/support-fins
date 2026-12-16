@@ -583,7 +583,13 @@ function boxesOf(a, b, c, fn, depth = 0) {
 
 /** Every support triangle's box, gridded in plan AND height (a tall wall's boxes stack
  *  ~25 to a plan cell, and Auto's tines more: a plan-only grid made each check walk
- *  them all, ~0.3 s a wall on a 250k-face bust), so "does this new wall touch one" is cheap. */
+ *  them all, ~0.3 s a wall on a 250k-face bust), so "does this new wall touch one" is cheap.
+ *
+ *  The boxes live in typed arrays, not one array object each: a Full build of a tall
+ *  part (a 185 mm pot) makes ~55 million boxes across its grids, and as array objects
+ *  with a tag and a stamp they ran out of a 4 GB heap (5.2 GB resident in a bigger heap;
+ *  2.4 GB as typed arrays). Each box is six float64s (the same numbers, so every
+ *  answer is the same), a tag index and a stamp; each cell holds box indices. */
 export function boxGrid() {
   const C = 3, CZ = 3, grid = new Map();
   let stamp = 0;           // hits(): marks a stored box already gathered for this triangle
@@ -596,25 +602,56 @@ export function boxGrid() {
       }
     }
   };
+  // box n: its six bounds at box[6n..6n+5], its tag at tags[tagOf[n]], its stamp at seenOf[n]
+  let box = new Float64Array(6 * 1024), tagOf = new Int32Array(1024), seenOf = new Int32Array(1024), boxes = 0;
+  const tags = [], tagIndex = new Map();
+  const tagOfValue = (tag) => {
+    let t = tagIndex.get(tag);
+    if (t === undefined) { t = tags.length; tags.push(tag); tagIndex.set(tag, t); }
+    return t;
+  };
+  const grow = (a, n) => { const g = new a.constructor(n); g.set(a); return g; };
+  // a cell: { ids: Int32Array, n } -- its boxes' indices, in the order they went in
+  const file = (k, n) => {
+    let g = grid.get(k);
+    if (!g) grid.set(k, (g = { ids: new Int32Array(4), n: 0 }));
+    if (g.n === g.ids.length) g.ids = grow(g.ids, 2 * g.n);
+    g.ids[g.n++] = n;
+  };
+  let tagNow = 0;          // add(): the tag index of the boxes it stores
+  // one box in: its bounds, its tag, and its index in every cell it reaches (cellsOf, pad 0)
+  const put = (b) => {
+    if (boxes === tagOf.length) {
+      box = grow(box, 12 * boxes); tagOf = grow(tagOf, 2 * boxes); seenOf = grow(seenOf, 2 * boxes);
+    }
+    const n = boxes++, o = 6 * n;
+    box[o] = b[0]; box[o + 1] = b[1]; box[o + 2] = b[2]; box[o + 3] = b[3]; box[o + 4] = b[4]; box[o + 5] = b[5];
+    tagOf[n] = tagNow;
+    const i1 = Math.floor(b[3] / C), j1 = Math.floor(b[4] / C), k1 = Math.floor(b[5] / CZ);
+    for (let i = Math.floor(b[0] / C); i <= i1; i++) {
+      for (let j = Math.floor(b[1] / C); j <= j1; j++) {
+        for (let k = Math.floor(b[2] / CZ); k <= k1; k++) file(key(i, j, k), n);
+      }
+    }
+  };
   return {
     // `tag` marks whose triangles these are ({ fill, k }: fill wall k and its ribs; null:
     // Auto's), so a check can `skip(tag)` some -- a joined wall may meet another fill
     // wall, never Auto's; a tie meets its own two walls
     add(tris, tag = null) {
-      for (let i = 0; i + 2 < tris.length; i += 3) {
-        boxesOf(tris[i], tris[i + 1], tris[i + 2], (bx) => cellsOf(bx, 0, (k) => {
-          bx.tag = tag;
-          let g = grid.get(k); if (!g) grid.set(k, (g = [])); g.push(bx);
-        }));
-      }
+      tagNow = tagOfValue(tag);
+      for (let i = 0; i + 2 < tris.length; i += 3) boxesOf(tris[i], tris[i + 1], tris[i + 2], put);
     },
     hitsBox(b, skip = null) {
       let hit = false;
       cellsOf(b, 0, (k) => {
         if (hit) return;
-        for (const o of grid.get(k) || []) {
-          if (skip && skip(o.tag)) continue;
-          if (b[0] <= o[3] && o[0] <= b[3] && b[1] <= o[4] && o[1] <= b[4] && b[2] <= o[5] && o[2] <= b[5]) { hit = true; return; }
+        const g = grid.get(k);
+        if (!g) return;
+        for (let c = 0; c < g.n; c++) {
+          const n = g.ids[c], o = 6 * n;
+          if (skip && skip(tags[tagOf[n]])) continue;
+          if (b[0] <= box[o + 3] && box[o] <= b[3] && b[1] <= box[o + 4] && box[o + 1] <= b[4] && b[2] <= box[o + 5] && box[o + 2] <= b[5]) { hit = true; return; }
         }
       });
       return hit;
@@ -631,26 +668,31 @@ export function boxGrid() {
     // (Long walls rows: ~90% of the check's comparisons on the #50 Lissajous, profiled). A triangle
     // with nothing near is not split at all.
     hits(tris, pad, shared = false, skip = null) {
-      // `near` is refilled per triangle below, before `test` reads it
-      let hit = false, near = [];
+      // `near` (box indices) is refilled per triangle below, before `test` reads it
+      let hit = false;
+      const near = [];
       const test = (b) => {
         if (hit) return;
-        for (const o of near) {
-          if (b[0] - pad <= o[3] && o[0] <= b[3] + pad && b[1] - pad <= o[4] && o[1] <= b[4] + pad &&
-              b[2] - pad <= o[5] && o[2] <= b[5] + pad && !(shared && Math.max(b[2], o[2]) <= FLANGE_TOP && Math.min(b[5], o[5]) <= FLANGE_TOP)) { hit = true; return; }
+        for (const n of near) {
+          const o = 6 * n;
+          if (b[0] - pad <= box[o + 3] && box[o] <= b[3] + pad && b[1] - pad <= box[o + 4] && box[o + 1] <= b[4] + pad &&
+              b[2] - pad <= box[o + 5] && box[o + 2] <= b[5] + pad && !(shared && Math.max(b[2], box[o + 2]) <= FLANGE_TOP && Math.min(b[5], box[o + 5]) <= FLANGE_TOP)) { hit = true; return; }
         }
       };
       // the new wall's triangles split the same way as the stored ones
       for (let i = 0; i + 2 < tris.length && !hit; i += 3) {
         const t = triBox(tris, i), seen = ++stamp;
-        near = [];
+        near.length = 0;
         cellsOf(t, pad, (k) => {
-          for (const o of grid.get(k) || []) {
-            if (o.seen === seen) continue;
-            o.seen = seen;
-            if (skip && skip(o.tag)) continue;
-            if (t[0] - pad <= o[3] && o[0] <= t[3] + pad && t[1] - pad <= o[4] && o[1] <= t[4] + pad &&
-                t[2] - pad <= o[5] && o[2] <= t[5] + pad) near.push(o);
+          const g = grid.get(k);
+          if (!g) return;
+          for (let c = 0; c < g.n; c++) {
+            const n = g.ids[c], o = 6 * n;
+            if (seenOf[n] === seen) continue;
+            seenOf[n] = seen;
+            if (skip && skip(tags[tagOf[n]])) continue;
+            if (t[0] - pad <= box[o + 3] && box[o] <= t[3] + pad && t[1] - pad <= box[o + 4] && box[o + 1] <= t[4] + pad &&
+                t[2] - pad <= box[o + 5] && box[o + 2] <= t[5] + pad) near.push(n);
           }
         });
         if (near.length) boxesOf(tris[i], tris[i + 1], tris[i + 2], test);
