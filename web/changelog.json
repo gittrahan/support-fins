@@ -501,6 +501,36 @@
           "text": "Horizontal tine overlap and lifted-tine wall steps now scale with nozzle diameter (#536)."
         }
       ]
+    },
+    {
+      "version": "1.0.19",
+      "date": "2026-12-16",
+      "entries": [
+        {
+          "pr": 538,
+          "date": "2026-12-16",
+          "check": "held",
+          "text": "Paint's brush now shows as a circle on the surface instead of lighting the whole face, and a fast drag no longer leaves gaps."
+        },
+        {
+          "pr": 540,
+          "date": "2026-12-16",
+          "check": "held",
+          "text": "Auto traced fins now decompose looping or branching curved bands and lattice bands, split curved arcs around interior obstructions, and judge short part-attached walls by their actual height above the part (#50, #121)."
+        },
+        {
+          "pr": 540,
+          "date": "2026-12-16",
+          "check": "held",
+          "text": "Auto traced fill pre-skips tall plate-standing toothpick candidates and keeps 100%-unserved regions out of ring-gap masking so lower overhangs are not starved (#50, #121)."
+        },
+        {
+          "pr": 540,
+          "date": "2026-12-16",
+          "check": "stays",
+          "text": "Part-attached walls floating beside nearly-vertical walls now reroute onto a real landing or shift laterally onto solid ground in Auto traced mode (#157)."
+        }
+      ]
     }
   ],
   "unreleased": []
