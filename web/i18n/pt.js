@@ -416,6 +416,7 @@ export default {
   "Sure hold (small foot)": "Fixação firme (pé pequeno)",
   "No supports needed this way up.": "Nesta posição não precisa de suporte.",
   "Nothing big enough for a fin this way up.": "Nesta posição nada é grande o bastante para uma aleta.",
+  "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Alta e fina, então pode balançar durante a impressão. Para mantê-la firme, adicione aletas e ative {sway} em {more}.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Deitada ela imprime limpa. Só precisa de aletas se você for incliná-la para ganhar resistência.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "Deitada ela imprime limpa. Só precisa de aletas se você for incliná-la para ganhar resistência.",
   "no sway braces: the upright sides are blocked by other parts of the model in this pose.": "sem escoras laterais: os lados verticais estão bloqueados por outras partes do modelo nesta posição.",

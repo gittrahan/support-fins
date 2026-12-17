@@ -481,6 +481,7 @@ export default {
   "Sure hold (small foot)": "牢固定位（小脚）",
   "No supports needed this way up.": "这个朝向不需要支撑。",
   "Nothing big enough for a fin this way up.": "这个朝向上没有大到能放鳍片的悬垂。",
+  "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "零件又高又薄，打印时可能会晃动。请添加鳍片，并在“{more}”中开启“{sway}”来稳住它。",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "平放即可干净打印。只有在为了强度而倾斜摆放时才需要鳍片。",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "平放即可干净打印。只有在为了强度而倾斜摆放时才需要鳍片。",
   "no sway braces: the upright sides are blocked by other parts of the model in this pose.": "无防晃撑：此姿态下直立侧面被模型的其他部分挡住。",
