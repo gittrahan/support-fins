@@ -531,6 +531,24 @@
           "text": "Part-attached walls floating beside nearly-vertical walls now reroute onto a real landing or shift laterally onto solid ground in Auto traced mode (#157)."
         }
       ]
+    },
+    {
+      "version": "1.0.20",
+      "date": "2026-12-17",
+      "entries": [
+        {
+          "pr": 542,
+          "date": "2026-12-17",
+          "check": "easy",
+          "text": "Full coverage on a tall part no longer runs out of memory."
+        },
+        {
+          "pr": 543,
+          "date": "2026-12-17",
+          "check": "easy",
+          "text": "A tall, thin part with nothing to support, like a standing lithophane, now gets a note pointing to Sway braces so it doesn't wobble as it prints."
+        }
+      ]
     }
   ],
   "unreleased": []
