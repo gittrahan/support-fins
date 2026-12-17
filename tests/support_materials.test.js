@@ -91,6 +91,40 @@ for (const mode of ['flat', 'all']) {
   });
 }
 
+for (const mode of ['auto', 'full']) Deno.test(`material parts: ${mode} fin bodies, tines and crests keep distinct records`, async () => {
+  const rot = rotX(35), options = { mode, bedPad: true, tunables: { iface: 'all' } };
+  try {
+    const ordinary = build('cube', rot, options);
+    const tagged = build('cube', rot, { ...options, tunables: { iface: 'all', separateTines: true } });
+    equal(xyz(tagged.triangles), xyz(ordinary.triangles), 'material records moved the fins');
+    equal(xyz(tagged.padTriangles), xyz(ordinary.padTriangles), 'material records moved the pad');
+    equal(tagged.fins, ordinary.fins, 'material records changed fin ownership or statistics');
+    const walls = tagged.fins.filter((f) => mode === 'auto' ? f.traced : f.kind === 'prop');
+    assert(walls.length > 0 && walls.some((f) => f.tines > 0), 'fixture needs walls with tines');
+    if (mode === 'full') assert(!tagged.fins.some((f) => f.traced), 'Full unexpectedly used traced fins');
+    // Check the traced walls themselves, not just a fallback wedge elsewhere in
+    // Auto's soup: their bodies, contact combs and top bands must all be captured.
+    const vertices = walls.flatMap((f) => f.triRanges.flatMap(([a, b]) => tagged.triangles.slice(a, b)));
+    equal([...new Set(vertices.map((v) => v[4]?.role))].sort(), ['body', 'interface', 'tine'], 'missing wall roles');
+    for (let i = 0; i < vertices.length; i += 3) {
+      const record = vertices[i][4];
+      assert(record === vertices[i + 1][4] && record === vertices[i + 2][4], 'triangle crosses semantic solids');
+      if (record.role === 'tine') {
+        assert(record.contact?.direction.length === 3 && record.contact.footprint.length === 4, 'tine contact missing');
+        assert(record.contact.footprint.every((p) => p.length === 3 && p.every(Number.isFinite)), 'invalid tine contact');
+      }
+    }
+    // Pads are intentionally untagged auxiliary solids; the partitioner assigns
+    // their closed shells to body, rather than requiring per-vertex records.
+    assert(tagged.padTriangles.length > 0, 'fixture needs a pad');
+    const pad = await partitionSupportMaterials(tagged.padTriangles);
+    equal(pad.parts.map((p) => p.role), ['body'], 'pad did not partition as body material');
+    const split = await partitionSupportMaterials([...tagged.triangles, ...tagged.padTriangles]);
+    equal(split.parts.map((p) => p.role), ['body', 'tine', 'interface'], 'partition lost wall roles');
+    assert(split.contacts.some((c) => c.role === 'tine'), 'partition lost contact provenance');
+  } finally { build('cube', rot, {}); }
+});
+
 function overlappingRoles() {
   const out = [];
   prop.PROP.separateTines = true;
