@@ -438,6 +438,7 @@ export default {
 	"Sure hold (small foot)": "Stevige grip (klein voetje)",
 	"No supports needed this way up.": "In deze oriëntatie zijn geen steunen nodig.",
 	"Nothing big enough for a fin this way up.": "In deze oriëntatie is geen overhang groot genoeg voor een steunvin.",
+	"Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Hoog en dun, dus het kan wiebelen tijdens het printen. Voeg vinnen toe en zet {sway} aan onder {more} om het stevig te houden.",
 	"This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Dit print netjes als het plat ligt. Steunvinnen zijn alleen nodig als je het kantelt voor extra stevigheid.",
 	"This prints clean lying flat. You only need fins if you're tilting it for strength.": "Dit print netjes als het plat ligt. Steunvinnen zijn alleen nodig als je het kantelt voor extra stevigheid.",
 	"no sway braces: the upright sides are blocked by other parts of the model in this pose.": "Geen verstevigingsribben: de rechtopstaande zijden worden in deze oriëntatie geblokkeerd door andere delen van het model.",

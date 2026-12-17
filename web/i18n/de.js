@@ -529,6 +529,7 @@ export default {
   "Sure hold (small foot)": "Sicherer Halt (kleiner Fuß)",
   "No supports needed this way up.": "In dieser Ausrichtung sind keine Stützen nötig.",
   "Nothing big enough for a fin this way up.": "In dieser Ausrichtung ist kein Überhang groß genug für eine Stütze.",
+  "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Hoch und dünn: Das Teil kann beim Drucken wackeln. Damit es ruhig steht: Finnen hinzufügen und unter „{more}“ die Option „{sway}“ einschalten.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Druckt flach aufliegend sauber. Stützen werden nur benötigt, wenn das Teil für mehr Stabilität geneigt wird.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "Druckt flach aufliegend sauber. Stützen werden nur benötigt, wenn das Teil für mehr Stabilität geneigt wird.",
   "no sway braces: the upright sides are blocked by other parts of the model in this pose.": "Keine Stützrippen: Die aufrechten Seiten sind in dieser Lage durch andere Modellteile blockiert.",

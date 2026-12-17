@@ -450,6 +450,7 @@ export default {
   "Sure hold (small foot)": "تثبيت محكم (قدم صغيرة)",
   "No supports needed this way up.": "لا حاجة إلى دعامات بهذه الوضعية.",
   "Nothing big enough for a fin this way up.": "لا يوجد ما هو كبير بما يكفي لزعنفة بهذه الوضعية.",
+  "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "القطعة طويلة ورفيعة، وقد تتمايل أثناء الطباعة. لتثبيتها، أضف الزعانف وفعّل {sway} ضمن {more}.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "تُطبع هذه القطعة بشكل نظيف وهي مسطحة. لا تحتاج إلى زعانف إلا إذا كنت ستميلها لزيادة القوة.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "تُطبع هذه القطعة بشكل نظيف وهي مسطحة. لا تحتاج إلى زعانف إلا إذا كنت ستميلها لزيادة القوة.",
   "no sway braces: the upright sides are blocked by other parts of the model in this pose.": "لا توجد دعامات لمنع التمايل: الجوانب الرأسية محجوبة بأجزاء أخرى من النموذج في هذه الوضعية.",

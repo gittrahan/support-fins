@@ -6,6 +6,7 @@ import { t, tn } from './i18n.js';
  */
 import * as THREE from 'three';
 import { buildTopology, analyze, DEFAULT_THRESHOLD, MIN_REGION_AREA } from '../overhangs.js';
+import { isTallThin } from '../slender.js';
 import { el } from './dom.js';
 import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
 import { setSection, followPart } from './section.js';
@@ -414,6 +415,10 @@ export function shade() {
   } else {
     flat.textContent = '';
   }
+  // Nothing to hold up, but a tall thin part still wobbles on a bed slinger: name the
+  // option that stops it (#541). style.css hides this while a brace tool is on.
+  el('s-sway-note').textContent = flat.textContent && res.regions.length === 0 && isTallThin(topology, rotM3.elements, res.size.z)
+    ? t('Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.', { sway: t('Sway braces'), more: t('More settings') }) : '';
   // Kept as a value rather than read back off the element: the fin readout
   // appends to this line, and the mode / bed-pad / toggle handlers call
   // refreshFins() WITHOUT going through shade(), so appending in place stacked
