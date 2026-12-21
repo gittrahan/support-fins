@@ -4,6 +4,13 @@ Fast, offline invariant tests for the geometry the tool bakes into an STL. Pure
 geometry in, triangle soup out -- so every test builds something and asserts a
 property no future change may quietly break.
 
+**`joints.test.js`** -- the locking clip and its slot (`web/joints.js`, not on the site
+yet). A closed mesh is not a working joint, so it moves the clip: bent arms slide in
+without touching, straight ones are stopped, an assembled clip keeps its gap on every
+side, and a pull runs both hooks into the step. Also: arms stay under the stretch
+limit, a new fit leaves the slot alone, and no edge is shared by four faces, which the
+shared `isClosed` lets through and a slicer refuses.
+
 **`provenance.test.js`** pins the opt-in 3MF component metadata and subtraction
 source-face hints used by project processing. It checks repeated/nested parts,
 mirrored corner order, material identities and raw facet attributes, empty
