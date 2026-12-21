@@ -15,7 +15,7 @@
 //   clip-loose.stl  0.05 mm slimmer all round, one dot on top. Print two, for when the
 //                   plain ones will not go in.
 // outline.json is the same clip and slot as flat outlines, for pull.py to pull apart.
-import { chamferedPrism, clipEstimates, clipForPrint, clipOutline, clipSolid, clipSpec, slotOutline, slotRoom, slotSolid, trianglesOf, withSolids } from '../../web/joints.js';
+import { clipEstimates, clipForPrint, clipOutline, clipSolid, clipSpec, slotOutline, slotRoom, slotSolid, trianglesOf, withSolids } from '../../web/joints.js';
 import { writeBinarySTL } from '../../web/stl.js';
 
 const [out, over = '{}'] = Deno.args;
@@ -29,6 +29,7 @@ const DEEP = Math.ceil(slotRoom(s).depth + 2);  // solid past the slots before t
 const TAB = { wide: 32, thick: 15, r: 6, over: 11, foot: 4.5 };
 const HOLE = DEEP + 15.5, TOP = HOLE + TAB.r + TAB.over;
 const LOOSE = -0.05;
+const EDGE = { wide: 0.2, ends: 0.4 };          // bevel round the cut face, against elephant's foot
 
 const save = async (name, solid) => {
   const path = `${out}/${name}.stl`;
@@ -41,10 +42,14 @@ const pathOf = (section) => section.toPolygons()
   .map((ring) => 'M' + ring.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L') + 'Z').join('');
 
 await withSolids(async (w, own) => {
-  const square = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ u: a * SIDE / 2, v: b * WIDE / 2, inner: false }));
   const slot = slotSolid(w, own, s), clip = clipSolid(w, own, s);
   const slots = own(own(slot.translate([-SPREAD, 0, 0])).add(own(slot.translate([SPREAD, 0, 0]))));
-  const block = chamferedPrism(w, own, square, DEEP, s.mouth);
+  // Each half's edge bevel is half the groove you see at the closed seam. It is its own
+  // number, not the slot's mouth: the mouth went to 0.8 for the collar and took the groove
+  // to 1.6 mm with it. The wide sides try a finer line; the ends keep print 2's to compare.
+  const e0 = SIDE / 2, e1 = WIDE / 2, at = (z) => [Math.max(0, EDGE.ends - z), Math.max(0, EDGE.wide - z)];
+  const rim = (z, top) => { const [a, b] = at(z), h = top ? DEEP - z : z; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [i * (e0 - a), j * (e1 - b), h]); };
+  const block = own(w.Manifold.hull([0, EDGE.wide, EDGE.ends].flatMap((z) => [...rim(z), ...rim(z, true)])));
   // the tab narrows as it climbs, so it needs no support, and the slope spreads the pull
   const slab = (x, y, z) => [[-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
   const x = TAB.wide / 2, y = TAB.thick / 2, f0 = TAB.foot;
