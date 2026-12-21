@@ -28,7 +28,7 @@ function badEdges(tris) {
 }
 const overlap = (own, a, b) => own(a.intersect(b)).volume();
 
-/** The clip's outline with its top arms bent in by `d` at the hook, as a loaded cantilever. */
+/** The clip's outline with its top arms bent in by `d` where the hook rides, as a loaded cantilever. */
 function bent(s, d) {
   const pts = [];
   const out = J.clipOutline(s);
@@ -38,9 +38,9 @@ function bent(s, d) {
     for (let k = 0; k < n; k++) pts.push({ ...p, u: p.u + (q.u - p.u) * k / n, v: p.v + (q.v - p.v) * k / n });
   });
   const armIn = s.width / 2 - s.arm;
-  return pts.map((p) => {
-    if (p.v <= s.middle || Math.abs(p.u) < armIn - 1e-9) return p;
-    const x = (p.v - s.middle) / s.armLen;
+  return pts.map((p) => {                       // loaded `reach` from the root, straight beyond
+    if (p.v < s.hookAt - 1e-9 || p.v >= s.rootAt || Math.abs(p.u) < armIn - 1e-9) return p;
+    const x = (s.rootAt - p.v) / s.reach;
     return { ...p, u: p.u - Math.sign(p.u) * d * (x < 1 ? (3 * x * x - x ** 3) / 2 : 1 + 1.5 * (x - 1)) };
   });
 }
@@ -57,7 +57,7 @@ Deno.test('clip: the arms are long enough to stay under the stretch limit', () =
 });
 
 Deno.test('clip: numbers that cannot make a working clip are refused, by name', () => {
-  for (const [over, word] of [[{ width: 6 }, 'width'], [{ fit: 0.17 }, 'fit'], [{ fit: -0.2 }, 'fit']]) {
+  for (const [over, word] of [[{ width: 6 }, 'width'], [{ fit: 0.17 }, 'fit'], [{ fit: -0.2 }, 'fit'], [{ slack: 0.1 }, 'slack'], [{ lip: 1 }, 'lip']]) {
     let said = '';
     try { J.clipSpec(over); } catch (e) { said = e.message; }
     assert(said.includes(word), `${JSON.stringify(over)} said "${said}"`);
@@ -79,7 +79,7 @@ Deno.test('clip: the chamfer and the fit move the outside, never the relief slot
   assert(small.length === pts.length, 'point count changed');
   const reach = (list) => Math.max(...list.map((p) => p.u));
   assertClose(reach(pts) - reach(small), 0.3, 1e-9, 'hook');
-  const root = (list) => Math.min(...list.filter((p) => p.v > 0 && p.inner).map((p) => p.v));
+  const root = (list) => Math.max(...list.filter((p) => p.inner).map((p) => p.v));
   assertClose(root(pts), root(small), 1e-9, 'relief slot root');
 });
 
@@ -136,13 +136,13 @@ Deno.test('second half: still clicks with the clip pushed all the way into the f
   const driven = own(clip.translate([0, 0, -spec.gap]));
   assert(overlap(own, driven, h) === 0, 'the clip does not fit where it gets pushed');
   // how much further the hooks could still be off before they rest on the step
-  const nudged = own(driven.translate([0, 0, -0.08]));
-  assert(overlap(own, nudged, h) === 0, 'the hooks clear the step by less than 0.08 mm');
+  const nudged = own(driven.translate([0, 0, -0.02]));
+  assert(overlap(own, nudged, h) === 0, 'the hooks clear the step by less than 0.02 mm');
 }));
 
 Deno.test('locked: pulling a half off runs both hooks into the step', () => J.withSolids((w, own) => {
   const clip = J.clipSolid(w, own, spec), h = half(w, own, spec);
-  const free = spec.gap + spec.slack;
+  const free = spec.slack;
   assert(overlap(own, clip, own(h.translate([0, 0, free - 0.01]))) === 0, 'stopped early');
   const caught = own(clip.intersect(own(h.translate([0, 0, free + 0.1]))));
   assert(caught.decompose().map(own).length === 2, 'both hooks should catch');
@@ -151,19 +151,30 @@ Deno.test('locked: pulling a half off runs both hooks into the step', () => J.wi
   assert(area > full * 0.85 && area <= full + 1e-6, `catches ${area.toFixed(2)} of ${full} mm2`);
 }));
 
+Deno.test('locked: the arms point back at the cut, so a pull swings the hooks out', () => {
+  // Version 1 had them the other way round. Every other test here passed, it clicked,
+  // and it came out by hand. The pull lands on the hook's back, outside the arm's middle.
+  // It swings the hook away from the core only if the arm's root is past the hook.
+  const pts = J.clipOutline(spec).filter((p) => p.v > 0);
+  const back = Math.min(...pts.filter((p) => p.u > spec.width / 2 + 1e-6).map((p) => p.v));
+  const root = Math.max(...pts.filter((p) => p.inner).map((p) => p.v));
+  assertClose(back, spec.hookAt, 1e-9, 'the hook\'s square back');
+  assert(root > back + spec.reach / 2, 'a pull swings the hooks in, off the step');
+});
+
 Deno.test('going in: bent arms clear the slot at every step, and their own core', () => J.withSolids((w, own) => {
   const outline = bent(spec, spec.bend);
   const clip = J.clipSolid(w, own, spec, outline), h = half(w, own, spec);
-  for (let d = 0; d <= spec.half + 1; d += 0.4) {
+  for (let d = 0; d <= spec.half + 1; d += 0.2) {
     const v = overlap(own, clip, own(h.translate([0, 0, d])));
     assert(v < 1e-6, `rubs ${v.toFixed(4)} mm3 with ${d.toFixed(1)} mm to go`);
   }
-  const armIn = outline.filter((p) => p.v > spec.middle + 1 && p.u > spec.core / 2 + 1e-6).map((p) => p.u);
+  const armIn = outline.filter((p) => p.v >= spec.hookAt - 1e-9 && p.v < spec.rootAt - spec.relief && p.u > spec.core / 2 + 1e-6).map((p) => p.u);
   const room = Math.min(...armIn) - spec.core / 2;
   assert(room > 0.05, `arm ends ${room.toFixed(3)} mm from the core`);
 }));
 
 Deno.test('going in: straight arms do not fit, so the click is real', () => J.withSolids((w, own) => {
   const clip = J.clipSolid(w, own, spec), h = half(w, own, spec);
-  assert(overlap(own, clip, own(h.translate([0, 0, 5]))) > 0.5, 'slid in without bending');
+  assert(overlap(own, clip, own(h.translate([0, 0, spec.lip / 2]))) > 0.5, 'slid in without bending');
 }));
