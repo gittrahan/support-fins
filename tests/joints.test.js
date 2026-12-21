@@ -130,10 +130,21 @@ Deno.test('assembled: the clip touches nothing and has its gap all round, in bot
   }
 }));
 
+Deno.test('second half: still clicks with the clip pushed all the way into the first', () => J.withSolids((w, own) => {
+  // Pushing the second half on drives the clip to the end of its first slot.
+  const clip = J.clipSolid(w, own, spec), h = half(w, own, spec);
+  const driven = own(clip.translate([0, 0, -spec.gap]));
+  assert(overlap(own, driven, h) === 0, 'the clip does not fit where it gets pushed');
+  // how much further the hooks could still be off before they rest on the step
+  const nudged = own(driven.translate([0, 0, -0.08]));
+  assert(overlap(own, nudged, h) === 0, 'the hooks clear the step by less than 0.08 mm');
+}));
+
 Deno.test('locked: pulling a half off runs both hooks into the step', () => J.withSolids((w, own) => {
   const clip = J.clipSolid(w, own, spec), h = half(w, own, spec);
-  assert(overlap(own, clip, own(h.translate([0, 0, spec.gap - 0.01]))) === 0, 'stopped early');
-  const caught = own(clip.intersect(own(h.translate([0, 0, spec.gap + 0.1]))));
+  const free = spec.gap + spec.slack;
+  assert(overlap(own, clip, own(h.translate([0, 0, free - 0.01]))) === 0, 'stopped early');
+  const caught = own(clip.intersect(own(h.translate([0, 0, free + 0.1]))));
   assert(caught.decompose().map(own).length === 2, 'both hooks should catch');
   // two hooks, each `grip` deep, across the clip's thickness (less its chamfers)
   const area = caught.volume() / 0.1, full = 2 * spec.grip * spec.thick;

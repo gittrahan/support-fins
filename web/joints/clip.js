@@ -21,6 +21,8 @@ export const CLIP = {
   thick: 4,
   arm: 1.2,          // arm thickness: three 0.4 mm lines
   gap: 0.17,         // air on every side in the slot (measured on the Luxo ball)
+  slack: 0.1,        // extra room behind the step. Pushing the second half on drives
+                     // the clip deeper into the first, and it still has to click
   grip: 0.5,         // how far a hook reaches behind the step
   maxStrain: 0.02,   // most an arm may stretch going in. A cautious start for PLA:
                      // the test blocks decide it, not this file
@@ -102,7 +104,7 @@ export function clipOutline(s) {
  */
 export function slotOutline(s, over = 1) {
   const throat = s.width / 2 + s.gap, room = throat + s.hook;
-  const step = s.hookAt - s.gap, end = s.half + s.gap;
+  const step = s.hookAt - s.gap - s.slack, end = s.half + s.gap;
   return [[-throat, -over], [throat, -over], [throat, step], [room, step], [room, end],
     [-room, end], [-room, step], [-throat, step]].map(([u, v]) => ({ u, v, inner: false }));
 }
