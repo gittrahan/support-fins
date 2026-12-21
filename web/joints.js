@@ -14,4 +14,4 @@
  * the command line and the tests all run the same code.
  */
 export { CLIP, clipEstimates, clipOutline, clipSpec, insetOutline, slotOutline, slotRoom } from './joints/clip.js';
-export { chamferedPrism, clipForPrint, clipSolid, slotSolid, trianglesOf, withSolids } from './joints/solids.js';
+export { chamferedPrism, clipBody, clipForPrint, clipSolid, slotSolid, trianglesOf, withSolids } from './joints/solids.js';

@@ -1,26 +1,37 @@
 #!/usr/bin/env python3
-"""Pull a clip out of its slot, and push it in, on the computer: does the hook hold, or slide off?
+"""Push a clip into its slot and pull it out, on the computer: does it click, does it rattle, does the hook hold?
 
     pip install numpy scipy shapely triangle
     python3 prototype/joints/pull.py <folder review.js wrote>/outline.json
 
 Reads the outline that gets printed, rounds its corners the way a 0.4 mm nozzle does (0.2 mm on the clip, 0.1 mm on
-the slot), shoves the clip hard to one side, and moves it in small steps. One arm and half the core, flat, large
-bending, no friction, and a slot that does not flex. A few seconds.
+the slot), shoves the clip to one side as far as the collar lets it go, and moves it in small steps. One arm and half
+the core, flat, large bending, and a slot that does not flex. About a minute.
+
+  room   how far short of home the hook's point gets past the step. Pushing the second half on leaves the clip `seat`
+         short of home in it, so room has to be more than seat or that side never clicks
+  play   how far one half can move before the hook meets the step. The seam opens twice this
+  hold   the pull at which the arm reaches 50 MPa, or at which the hook slides off
+
+It repeats all three with the step printed 0.05 mm high and low, and the slot's walls 0.08 wide and 0.05 tight.
+
+FRICTION. The hook's back slopes, so it holds partly on friction. Friction MU on a slope pushes exactly like no friction
+on a slope that much shallower, so that is what gets simulated. 0.15 is low for PLA on PLA.
 
 WHAT TO BELIEVE. Whether the hook slides off, and roughly what the push feels like. NOT the breaking load: the plastic
 here is a perfect spring that never yields, so a hook that holds is reported at the pull where the arm reaches 50 MPa.
 
 CHECKED AGAINST TWO REAL PRINTS (2026-12-20): clip version 1 slides off at a pull a hand can manage, and it did. The
 Luxo ball's pin, whose arm points back at the seam, never slides off (run on an earlier copy of this code, since the
-pin has one hook an end and this reads our outline), and its owner cannot get it apart.
+pin has one hook an end and this reads our outline), and its owner cannot get it apart. Version 2 (2026-12-21) held and
+rattled: this gives it 0.2 mm of play a side.
 """
-import json, sys
+import copy, json, sys
 from multiprocessing import Pool
 import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sl, shapely, triangle
 from shapely.geometry import LineString, Point, Polygon, box
 
-E, NU, STRONG = 3000., .35, 50.                 # PLA along its layers, MPa
+E, NU, STRONG, MU = 3000., .35, 50., .15        # PLA along its layers, MPa
 D = E / (1 - NU ** 2) * np.array([[1, NU, 0], [NU, 1, 0], [0, 0, (1 - NU) / 2]])
 KC = 4e3                                        # contact stiffness, N/mm a node
 
@@ -45,7 +56,9 @@ class Clip:
     def __init__(s, doc):
         sp_, hook = doc['spec'], doc['spec']['width'] / 2 + doc['spec']['hook']
         clip = rounded(Polygon(doc['clip']), .2).intersection(box(0, 0, 50, 99))
-        s.part = rounded(box(-50, 0, 50, 99).difference(Polygon(doc['slot'])), .1)
+        w = sp_['width'] / 2 + sp_['gap']; m = sp_['mouth']                       # the flared mouth is not in the outline
+        slot = Polygon(doc['slot']).union(Polygon([(-w - m - 1, -1), (w + m + 1, -1), (w, m), (-w, m)]))
+        s.part = rounded(box(-50, 0, 50, 99).difference(slot), .1)
         s.edge = s.part.boundary; shapely.prepare(s.part)
         s.at = np.array([hook - .3, sp_['hookAt']]); s.th = sp_['thick']
         s.X, s.T, s.bd = mesh(clip, Point(s.at)); s.n = len(s.X)
@@ -109,32 +122,70 @@ class Clip:
         return np.percentile(np.sqrt(a * a + b * b - a * b + 3 * c * c), 97)
 
 
+def misprint(doc, step, wall):
+    """The same clip in a slot whose step printed `step` too high and whose walls printed `wall` too wide, each side."""
+    d = copy.deepcopy(doc)
+    for p in d['slot']:
+        p[1] += step if abs(p[1] - doc['spec']['lip']) < 1e-6 else 0
+        p[0] += np.sign(p[0]) * wall
+    d['spec']['gap'] += wall
+    return d
+
+
+def eased(doc):
+    """The clip with its hooks' backs shallower by the friction angle, turned about where they meet the step."""
+    d, s = copy.deepcopy(doc), doc['spec']; arm = s['width'] / 2; at = arm + s['gap'] + s['press']
+    t = np.tan(np.radians(s['backDeg']) - np.arctan(MU)); low = s['lip'] + (arm - at) * t
+    for p in d['clip']:
+        if min(abs(p[1] - s['hookAt']), abs(p[1] - s['hookTip'])) < 1e-6 and p[0] > 0:
+            p[1] = max(low, s['lip'] + (p[0] - at) * t)
+    return d
+
+
+def room(doc):
+    s, spec = Clip(doc), doc['spec']; off = np.array([-spec['seat'], 0]); was = None
+    for d in list(np.linspace(-spec['hookTip'] - spec['land'] - spec['ramp'] - .1, -.5, 9)) + list(np.arange(-.3, .1, .02)):
+        s.move(d, off); now = s.swing()
+        if was is not None and d > -.5 and now - was > .12:
+            return -d
+        was = now
+    return -1
+
+
 def pull(doc):
-    s, gap = Clip(doc), doc['spec']['gap']; best = 0; swung = 0
-    for d in np.arange(.1, 1.5, .04):
-        f = -s.move(-d, np.array([gap, 0]))
-        if f > best:
-            best, swung = f, s.swing()
-        elif best > 2 and f < best * .5:
-            return f'[pull] the hook SLIDES OFF at about {best:.0f} N a clip ({best / 9.81:.1f} kg), swinging {-swung:.2f} mm in'
-        if best > 2 and s.mpa() > STRONG:
-            return f'[pull] the hook HOLDS, swung {swung:+.2f} mm out; the arms reach {STRONG:.0f} MPa at about {best:.0f} N a clip ({best / 9.81:.0f} kg)'
-    return f'[pull] the hook on the far side NEVER CATCHES the step ({best:.0f} N at most, {s.left:.3f} left over)'
+    """(play, hold in N, whether it slid off)"""
+    s = Clip(eased(doc)); off = np.array([doc['spec']['seat'], 0]); best = 0; play = None
+    for d in np.linspace(.2, 0, 6):             # let the arm spring out from past the step, the way it gets there
+        s.move(d, off)
+    for d in list(np.arange(0, .3, .01)) + list(np.arange(.3, 1., .04)):
+        f = -s.move(-d, off); best = max(best, f)
+        if play is None and f >= 1:
+            play = d
+        if best > 2 and (f < best * .5 or s.mpa() > STRONG):
+            return play, best, f < best * .5
+    return play, best, True
 
 
 def push(doc):
-    s, spec = Clip(doc), doc['spec']; start = spec['hookAt'] + spec['land'] + spec['ramp'] + .1; most = bend = left = 0
+    s, spec = Clip(doc), doc['spec']; start = spec['hookTip'] + spec['land'] + spec['ramp'] + .1; most = bend = left = 0
     for d in np.linspace(-start, 0, 24):
-        most = max(most, s.move(d, np.array([-spec['gap'], 0]))); bend = max(bend, s.strain()); left = max(left, s.left)
+        most = max(most, s.move(d, np.array([-spec['seat'], 0]))); bend = max(bend, s.strain()); left = max(left, s.left)
     note = '' if left < .05 else f' (did not settle: {left:.2f} N left over)'
-    return f'[push] about {most:.0f} N an end before friction, arms stretch {bend:.1f}%; {s.strain():.2f}% once home{note}'
+    return f'[push] about {most:.0f} N an end before friction and the rails, arms stretch {bend:.1f}%{note}'
 
 
 if __name__ == '__main__':
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     doc = json.load(open(sys.argv[1]))
-    with Pool(2) as pool:
-        jobs = [pool.apply_async(f, (doc,)) for f in (push, pull)]
-        for j in jobs:
-            print(j.get())
+    if 'backDeg' not in doc['spec']:
+        sys.exit('pull.py: that outline is from before version 3; use the pull.py committed with it')
+    cases = [('as drawn', 0, 0), ('step 0.05 high', .05, 0), ('step 0.05 low', -.05, 0), ('walls 0.08 wide', 0, .08), ('walls 0.05 tight', 0, -.05)]
+    with Pool(3) as pool:
+        first = pool.apply_async(push, (doc,))
+        jobs = [(n, pool.apply_async(room, (d,)), pool.apply_async(pull, (d,))) for n, a, b in cases for d in [misprint(doc, a, b)]]
+        print(first.get(), flush=True)
+        for name, r, p in jobs:
+            r, (play, best, slid) = r.get(), p.get(); need = doc['spec']['seat']
+            print(f"[{name:16}] room {r:.2f} {'ok' if r > need else 'TOO LITTLE'} (needs {need}), play {play:.2f}, "
+                  f"{'SLIDES OFF' if slid else 'holds, arms at their limit'} at {best:.0f} N a clip ({best / 9.81:.0f} kg)", flush=True)

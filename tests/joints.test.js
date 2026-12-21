@@ -1,8 +1,8 @@
 // The locking clip and its slot (web/joints.js). A closed mesh is not a working
 // joint, so most of these move the clip: bent arms slide in without touching
-// anything, straight ones are stopped by the step, and an assembled clip has its gap
-// on every side. The rest pin what a user pays for when it changes: arms that stretch
-// no further than the limit, and a slot that stays put when the fit changes.
+// anything, straight ones are stopped by the step, and once home the hooks, collar, rails
+// and ridge leave it nowhere to rattle. The rest pin what a user pays for when it changes:
+// arms that stretch no further than the limit, and a slot that stays put when the fit changes.
 
 import { WEB, assert, assertClose, isOriented } from './_util.js';
 
@@ -28,7 +28,7 @@ function badEdges(tris) {
 }
 const overlap = (own, a, b) => own(a.intersect(b)).volume();
 
-/** The clip's outline with its top arms bent in by `d` where the hook rides, as a loaded cantilever. */
+/** The clip's outline with its arms bent in by `d` where the hook rides, as a loaded cantilever. */
 function bent(s, d) {
   const pts = [];
   const out = J.clipOutline(s);
@@ -39,8 +39,9 @@ function bent(s, d) {
   });
   const armIn = s.width / 2 - s.arm;
   return pts.map((p) => {                       // loaded `reach` from the root, straight beyond
-    if (p.v < s.hookAt - 1e-9 || p.v >= s.rootAt || Math.abs(p.u) < armIn - 1e-9) return p;
-    const x = (s.rootAt - p.v) / s.reach;
+    const v = Math.abs(p.v);
+    if (v < s.hookAt - 1e-9 || v >= s.rootAt || Math.abs(p.u) < armIn - 1e-9) return p;
+    const x = (s.rootAt - v) / s.reach;
     return { ...p, u: p.u - Math.sign(p.u) * d * (x < 1 ? (3 * x * x - x ** 3) / 2 : 1 + 1.5 * (x - 1)) };
   });
 }
@@ -48,7 +49,7 @@ function bent(s, d) {
 // --- the numbers -------------------------------------------------------------
 
 Deno.test('clip: the arms are long enough to stay under the stretch limit', () => {
-  for (const over of [{}, { arm: 1.6, width: 12 }, { grip: 0.3 }, { maxStrain: 0.015, width: 9 }]) {
+  for (const over of [{}, { arm: 1.6, width: 12 }, { grip: 0.9 }, { maxStrain: 0.015, width: 9 }]) {
     const s = J.clipSpec(over);
     const { strain } = J.clipEstimates(s);
     assert(strain <= s.maxStrain, `${JSON.stringify(over)}: ${strain}`);
@@ -57,7 +58,7 @@ Deno.test('clip: the arms are long enough to stay under the stretch limit', () =
 });
 
 Deno.test('clip: numbers that cannot make a working clip are refused, by name', () => {
-  for (const [over, word] of [[{ width: 6 }, 'width'], [{ fit: 0.17 }, 'fit'], [{ fit: -0.2 }, 'fit'], [{ slack: 0.1 }, 'slack'], [{ lip: 1 }, 'lip']]) {
+  for (const [over, word] of [[{ width: 6 }, 'width'], [{ fit: 0.17 }, 'fit'], [{ fit: -0.2 }, 'fit'], [{ press: 0.4 }, 'press'], [{ ridge: 0.3 }, 'ridge'], [{ lip: 2 }, 'lip']]) {
     let said = '';
     try { J.clipSpec(over); } catch (e) { said = e.message; }
     assert(said.includes(word), `${JSON.stringify(over)} said "${said}"`);
@@ -99,7 +100,7 @@ Deno.test('clip: lies flat to print, its first layer pulled in from the edge', (
   const c = J.clipForPrint(own, J.clipSolid(w, own, spec));
   const box = c.boundingBox();
   assertClose(box.min[2], 0, 1e-6, 'on the bed');
-  assertClose(box.max[2], spec.thick, 1e-6, 'flat');
+  assertClose(box.max[2], spec.thick + spec.ridge, 1e-6, 'flat, its ridge on top');
   const wide = (z) => { const b = own(c.slice(z)).bounds(); return b.max[0] - b.min[0]; };
   assertClose(wide(spec.thick / 2) - wide(0.001), 2 * spec.bedChamfer, 0.01, 'chamfer');
 }));
@@ -122,33 +123,49 @@ Deno.test('slot: leaves its walls standing in a block of slotRoom', () => J.with
 
 // --- the mechanism -----------------------------------------------------------
 
-Deno.test('assembled: the clip touches nothing and has its gap all round, in both halves', () => J.withSolids((w, own) => {
-  const clip = J.clipSolid(w, own, spec), up = half(w, own, spec);
-  for (const h of [up, own(up.rotate([180, 0, 0]))]) {
-    assert(overlap(own, clip, h) === 0, 'clip and part overlap');
-    assertClose(clip.minGap(h, 2), spec.gap, 0.002, 'gap');
-  }
+/** The clip without the parts that squash, its arms where they rest against the step. */
+const resting = (w, own, s, d = s.press + 0.02) => J.clipBody(w, own, s, bent(s, d));
+
+Deno.test('assembled: only the parts meant to squash touch, in both halves', () => J.withSolids((w, own) => {
+  const body = resting(w, own, spec), up = half(w, own, spec);
+  for (const h of [up, own(up.rotate([180, 0, 0]))]) assert(overlap(own, body, h) === 0, 'clip and part overlap');
 }));
 
-Deno.test('second half: still clicks with the clip pushed all the way into the first', () => J.withSolids((w, own) => {
-  // Pushing the second half on drives the clip to the end of its first slot.
-  const clip = J.clipSolid(w, own, spec), h = half(w, own, spec);
-  const driven = own(clip.translate([0, 0, -spec.gap]));
-  assert(overlap(own, driven, h) === 0, 'the clip does not fit where it gets pushed');
-  // how much further the hooks could still be off before they rest on the step
-  const nudged = own(driven.translate([0, 0, -0.02]));
-  assert(overlap(own, nudged, h) === 0, 'the hooks clear the step by less than 0.02 mm');
+Deno.test('no play lengthwise: the hooks rest on the step before the arms are straight', () => J.withSolids((w, own) => {
+  const h = half(w, own, spec);
+  const caught = own(resting(w, own, spec, spec.press - 0.05).intersect(h));
+  assert(caught.decompose().map(own).length === 2, 'a hook stops short of its step');
+}));
+
+Deno.test('collar: stops the clip `seat` past home, and the second half still clicks', () => J.withSolids((w, own) => {
+  // Pushing the second half on drives the clip deeper into the first until the collar
+  // lands, so its other end sits that much short. The hook's point has to be past by then.
+  const body = resting(w, own, spec), h = half(w, own, spec);
+  assert(overlap(own, own(body.translate([0, 0, spec.seat - 0.01])), h) === 0, 'stopped early');
+  assert(overlap(own, own(body.translate([0, 0, spec.seat + 0.02])), h) > 0, 'the collar never lands');
+  const spare = spec.hookTip - spec.seat - spec.lip;
+  assert(spare > 0.15, `the hook's point clears the step by ${spare.toFixed(3)} mm; a nozzle rounds off 0.1`);
+}));
+
+Deno.test('no play sideways or through: rails and ridge squash, a little, near the cut', () => J.withSolids((w, own) => {
+  const h = half(w, own, spec), body = resting(w, own, spec), clip = J.clipSolid(w, own, spec, bent(spec, spec.press + 0.02));
+  const caught = own(clip.intersect(h));
+  const bits = caught.decompose().map(own).map((m) => m.boundingBox());
+  assert(bits.length === 3, `${bits.length} places squash, not two rails and a ridge`);
+  for (const b of bits) assert(b.min[2] >= spec.mouthFace - 1e-6 && b.max[2] <= spec.midAt, `squashes at ${b.min[2].toFixed(2)}..${b.max[2].toFixed(2)}`);
+  assert(bits.some((b) => b.min[0] > 4) && bits.some((b) => b.max[0] < -4), 'no rail on one side');
+  // a thumb has to do this: no more than a sliver of plastic, and only at the very end
+  assert(caught.volume() < 0.25, `squashes ${caught.volume().toFixed(3)} mm3`);
+  const early = own(J.clipSolid(w, own, spec, bent(spec, spec.bend)).intersect(own(h.translate([0, 0, spec.midAt]))));
+  assert(early.volume() < 1e-6 && body.volume() > 0, 'the rails drag before the last push');
 }));
 
 Deno.test('locked: pulling a half off runs both hooks into the step', () => J.withSolids((w, own) => {
-  const clip = J.clipSolid(w, own, spec), h = half(w, own, spec);
-  const free = spec.slack;
-  assert(overlap(own, clip, own(h.translate([0, 0, free - 0.01]))) === 0, 'stopped early');
-  const caught = own(clip.intersect(own(h.translate([0, 0, free + 0.1]))));
+  const h = half(w, own, spec);
+  const caught = own(J.clipBody(w, own, spec).intersect(own(h.translate([0, 0, 0.3]))));
   assert(caught.decompose().map(own).length === 2, 'both hooks should catch');
-  // two hooks, each `grip` deep, across the clip's thickness (less its chamfers)
-  const area = caught.volume() / 0.1, full = 2 * spec.grip * spec.thick;
-  assert(area > full * 0.85 && area <= full + 1e-6, `catches ${area.toFixed(2)} of ${full} mm2`);
+  const box = caught.boundingBox();
+  assertClose(box.max[0] - spec.width / 2 - spec.gap, spec.grip, 1e-6, 'how far behind the step a hook reaches');
 }));
 
 Deno.test('locked: the arms point back at the cut, so a pull swings the hooks out', () => {
@@ -156,15 +173,15 @@ Deno.test('locked: the arms point back at the cut, so a pull swings the hooks ou
   // and it came out by hand. The pull lands on the hook's back, outside the arm's middle.
   // It swings the hook away from the core only if the arm's root is past the hook.
   const pts = J.clipOutline(spec).filter((p) => p.v > 0);
-  const back = Math.min(...pts.filter((p) => p.u > spec.width / 2 + 1e-6).map((p) => p.v));
+  const back = Math.min(...pts.filter((p) => p.v > spec.collar && p.u > spec.width / 2 - 1e-6 && !p.inner && p.v > spec.midAt + 1e-6).map((p) => p.v));
   const root = Math.max(...pts.filter((p) => p.inner).map((p) => p.v));
-  assertClose(back, spec.hookAt, 1e-9, 'the hook\'s square back');
+  assert(back > spec.hookAt - 1e-9 && back < spec.lip + spec.grip, `the hook's back is at ${back}`);
   assert(root > back + spec.reach / 2, 'a pull swings the hooks in, off the step');
 });
 
 Deno.test('going in: bent arms clear the slot at every step, and their own core', () => J.withSolids((w, own) => {
   const outline = bent(spec, spec.bend);
-  const clip = J.clipSolid(w, own, spec, outline), h = half(w, own, spec);
+  const clip = J.clipBody(w, own, spec, outline), h = half(w, own, spec);
   for (let d = 0; d <= spec.half + 1; d += 0.2) {
     const v = overlap(own, clip, own(h.translate([0, 0, d])));
     assert(v < 1e-6, `rubs ${v.toFixed(4)} mm3 with ${d.toFixed(1)} mm to go`);

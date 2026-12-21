@@ -54,11 +54,41 @@ export function chamferedPrism(w, own, outline, height, chamfer = 0) {
 /** Flat on the bed -> joint frame, centred on its thickness. */
 const stand = (own, solid, thick) => own(own(solid.translate([0, 0, -thick / 2])).rotate([90, 0, 0]));
 
+/** The clip lying flat, without the parts that squash: what has to fit with air to spare. */
+function flatBody(w, own, s, outline) {
+  const fitted = s.fit ? insetOutline(outline, -s.fit) : outline;
+  return chamferedPrism(w, own, fitted, s.thick + 2 * s.fit, s.bedChamfer);
+}
+
+/** The same in the joint frame, for the tests that move the clip. */
+export function clipBody(w, own, s, outline = clipOutline(s)) {
+  return stand(own, flatBody(w, own, s, outline), s.thick + 2 * s.fit);
+}
+
+/**
+ * What squashes: a rail down each side and a ridge on the top face, in the solid middle
+ * where nothing bends. Each half gets its own, tapered at the end that goes in first, and
+ * sunk into the clip so no face of theirs lies flush with one of its.
+ */
+function squashed(w, own, s) {
+  const thick = s.thick + 2 * s.fit, arm = s.width / 2, out = arm + s.gap + s.crush + s.fit;
+  const far = s.midAt - 0.1;                    // the end that goes in first
+  const mid = thick / 2 + 0.1;                  // off the layer line of an even count, so one layer takes the squash
+  const profile = (v, u) => {
+    const top = s.rail / 2, foot = top + u - (arm - 0.5);        // 45 degree sides: no overhang
+    return [[arm - 0.5, v, mid - foot], [arm - 0.5, v, mid + foot], [u, v, mid - top], [u, v, mid + top]];
+  };
+  const rail = own(w.Manifold.hull([...profile(s.collar - 0.3, out), ...profile(far - 0.4, out), ...profile(far, out - s.gap)]));
+  const slab = (v0, v1, z) => [[-0.3, v0, z], [0.3, v0, z], [0.3, v1, z], [-0.3, v1, z]];
+  const near = s.mouthFace + 0.3;
+  const ridge = own(w.Manifold.hull([...slab(near, near + 1.4, thick - 0.5), ...slab(near, near + 1.4, thick), ...slab(near, near + 1, thick + s.ridge)]));
+  const half = own(own(rail.add(own(rail.mirror([1, 0, 0])))).add(ridge));
+  return own(half.add(own(half.mirror([0, 1, 0]))));
+}
+
 /** The clip in the joint frame, half of it each side of the cut. */
 export function clipSolid(w, own, s, outline = clipOutline(s)) {
-  const thick = s.thick + 2 * s.fit;
-  const fitted = s.fit ? insetOutline(outline, -s.fit) : outline;
-  return stand(own, chamferedPrism(w, own, fitted, thick, s.bedChamfer), thick);
+  return stand(own, own(flatBody(w, own, s, outline).add(squashed(w, own, s))), s.thick + 2 * s.fit);
 }
 
 /** A joint-frame clip laid flat on the bed, the way it has to print. */
@@ -74,12 +104,12 @@ export function slotSolid(w, own, s) {
   // The mouth flares toward the bed. It must cross the throat's walls at an angle and
   // miss the throat's corner edges: ending flush, or running corner through corner,
   // left hairline double edges that a slicer refuses (tests/joints.test.js, badEdges).
-  // So it runs on past the cut and the walls, and flares deeper on the flat faces.
+  // So it runs on past the cut and the walls, and flares by a different amount each way.
   const ring = (z) => {
     const x = s.width / 2 + s.gap + s.mouth - z, y = thick / 2 + s.mouthFace - z;
     return [[-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
   };
-  const mouth = own(w.Manifold.hull([...ring(-0.5), ...ring(s.mouthFace + 0.5)]));
+  const mouth = own(w.Manifold.hull([...ring(-0.5), ...ring(Math.max(s.mouth, s.mouthFace) + 0.2)]));
   return own(slot.add(mouth));
 }
 
