@@ -17,6 +17,9 @@
  *     --fins <file.stl>     use this mesh as "our supports" instead of the engine's (in
  *                           the posed part's file coordinates; for checking a layout)
  *
+ * `ours*`: OrcaSlicer refused the site's two-object 3MF (the reason is in --json,
+ * `locked`), so the row is the one-object form the CLI writes.
+ *
  * The rule and its thresholds are in measure.js. Coordinates of runs are the site's:
  * the posed part centred on the origin, z = 0 at its bottom. One slice at a time.
  */
@@ -102,24 +105,28 @@ async function build(posed) {
   return { part: triples(soup, cutAt ?? at()), fins: triples(built.triangles, [0, 0, 0]), stats: built.stats };
 }
 
-/** writeThreeMF's bytes, the plate shift it put on the build items, and an id. */
-async function model(part, fins) {
-  // with no supports the writer adds no plate shift: give the part the same one
+/** writeThreeMF's bytes, the plate shift on the part, and an id. `locked` is the
+ *  CLI's and plugins' one-object form instead of the site's two objects. */
+async function model(part, fins, locked = false) {
+  // only the two-object form with supports shifts its build items onto the plate:
+  // give the other forms the same shift
   let by = [0, 0];
-  if (!fins.length) {
+  if (locked || !fins.length) {
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
-    for (const p of part) for (let k = 0; k < 2; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+    for (const p of [...part, ...fins]) for (let k = 0; k < 2; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
     by = lo.map((v, k) => Math.max(SEPARATE_CENTRE - (v + hi[k]) / 2, 5 - v));
-    part = part.map((p) => [p[0] + by[0], p[1] + by[1], p[2]]);
+    const move = (p) => [p[0] + by[0], p[1] + by[1], p[2]];
+    part = part.map(move);
+    fins = fins.map(move);
   }
-  const bytes = new Uint8Array(await (await writeThreeMF(part, fins, 'part', { separate: true })).arrayBuffer());
+  const bytes = new Uint8Array(await (await writeThreeMF(part, fins, 'part', { separate: !locked })).arrayBuffer());
   const xml = new TextDecoder().decode((await unzip(bytes)).get('3D/3dmodel.model'));
   const t = xml.match(/<item [^>]*transform="([^"]+)"/)?.[1].split(' ').map(Number);
   return { bytes, id: await sha(xml), shift: t ? [t[9], t[10]] : by };
 }
 
-/** Walls the export folds into the part's object (GitHub #476) carry the part's
- *  label: tell them apart by where the line is. */
+/** Walls inside the part's object (folded in for GitHub #476, or the one-object
+ *  form) carry the part's label: tell them apart by where the line is. */
 function roleWith(stranded, shift) {
   if (!stranded.length) return roleOf;
   const testers = new Map();
@@ -132,13 +139,13 @@ function roleWith(stranded, shift) {
   };
 }
 
-async function run(part, fins, supports, label) {
-  const m = await model(part, fins);
+async function run(part, fins, supports, label, locked = false) {
+  const m = await model(part, fins, locked);
   const t0 = performance.now();
   const solid = await slice(m, profiles, { ...SUPPORT_KINDS[supports], ...SOLID }, cache);
   const normal = await slice(m, profiles, SUPPORT_KINDS[supports], cache);
   const g = parseGcode(solid.gcode), n = parseGcode(normal.gcode);
-  const cut = fins.length ? strandedFrom(fins) : Infinity;
+  const cut = locked ? -Infinity : fins.length ? strandedFrom(fins) : Infinity;
   const stranded = [];
   for (let i = 0; i + 2 < fins.length; i += 3) {
     if (Math.min(fins[i][2], fins[i + 1][2], fins[i + 2][2]) >= cut) stranded.push(fins[i], fins[i + 1], fins[i + 2]);
@@ -148,13 +155,13 @@ async function run(part, fins, supports, label) {
   for (const run of r.runs) {
     for (const k of ['from', 'mid', 'to']) run[k] = [+(run[k][0] - m.shift[0]).toFixed(1), +(run[k][1] - m.shift[1]).toFixed(1), run[k][2]];
   }
-  // support filament: the supports object, the slicer's Support features, and any stranded walls
-  let supE = 0;
-  for (const [obj, feats] of Object.entries(n.e)) {
-    for (const [feat, mm] of Object.entries(feats)) if (roleOf({ obj, feat }) === 1) supE += mm;
+  // filament: the supports object, the slicer's Support features, and walls inside
+  // the part's object
+  let supE = 0, allE = 0;
+  for (const layer of n.layers) for (const seg of layer.segs) {
+    allE += seg.e;
+    if (role(seg, layer) === 1) supE += seg.e;
   }
-  let allE = 0;
-  for (const feats of Object.values(n.e)) for (const mm of Object.values(feats)) allE += mm;
   console.error(`  ${label}: ${solid.cached && normal.cached ? 'cached' : 'sliced'} ${((performance.now() - t0) / 1000).toFixed(0)}s`);
   // the same rule with twice the reach: what is left unheld even read kindly
   const lax = measure(g.layers, { ...RULE, supportReach: 2 * RULE.supportReach, role });
@@ -179,7 +186,16 @@ for (const file of files) {
     const size = extent(built.part);
     if (!fitsA1(size)) { console.log(line([tag, '-', `skipped: ${size.map((v) => v.toFixed(0)).join(' x ')} mm does not fit the A1`])); continue; }
     const variants = {
-      ours: () => run(built.part, built.fins, 'none', 'ours'),
+      // the site's two objects; where the slicer refuses them (the part alone has no
+      // first layer), the one-object form, marked ours*
+      ours: async () => {
+        try { return await run(built.part, built.fins, 'none', 'ours'); }
+        catch (e) {
+          if (!/refused/.test(e.message)) throw e;
+          const r = await run(built.part, built.fins, 'none', 'ours*', true);
+          return { ...r, locked: e.message };
+        }
+      },
       control: () => run(built.part, [], 'none', 'control'),
       ...Object.fromEntries(KINDS.map((k) => [k, () => run(built.part, [], k, k)])),
     };
@@ -191,10 +207,11 @@ for (const file of files) {
       } catch (e) {
         console.log(line([tag, v, e.message]));
         rows.push({ case: tag, variant: v, error: e.message });
+        if (opts.json) await Deno.writeTextFile(opts.json, JSON.stringify({ rule: RULE, rows }, null, 1));
         continue;
       }
       const o = (T) => `${r.over[T].n}/${r.over[T].mm.toFixed(0)}`;
-      console.log(line([tag, v, r.longestStraight.toFixed(1), r.over[10].straight, r.longest.toFixed(1), r.longestLoose.toFixed(1), o(5), o(10), o(20),
+      console.log(line([tag, r.locked ? `${v}*` : v, r.longestStraight.toFixed(1), r.over[10].straight, r.longest.toFixed(1), r.longestLoose.toFixed(1), o(5), o(10), o(20),
         `${r.over[5].air}/${r.over[5].cantilever}/${r.over[5].loop}`, r.unheldMm.toFixed(0), r.lax.longestStraight.toFixed(1), r.lax.over[10].n, r.supportG.toFixed(1), r.totalG.toFixed(1),
         r.time ? `${(r.time / 60).toFixed(0)}m` : '-']));
       for (const q of r.runs.slice(0, +(opts.runs ?? 0))) {

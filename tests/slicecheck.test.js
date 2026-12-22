@@ -12,8 +12,9 @@ const throwsWith = (fn, part) => {
 };
 const read = () => Deno.readTextFileSync(new URL('./fixtures/slicecheck.gcode', import.meta.url));
 
-/** Layers of straight lines at 0.2 mm: [[line, ...], ...], line = [x0, y0, x1, y1, who?, path?] */
-const stack = (...layers) => layers.map((lines, k) => ({ z: +(0.2 * (k + 1)).toFixed(2), h: 0.2,
+/** Layers of straight lines at 0.2 mm, the lowest at z = 5 (well off the plate):
+ *  [[line, ...], ...], line = [x0, y0, x1, y1, who?, path?] */
+const stack = (...layers) => layers.map((lines, k) => ({ z: +(5 + 0.2 * k).toFixed(2), h: 0.2,
   segs: lines.map(([x0, y0, x1, y1, who = 'part', path], i) => ({ x0, y0, x1, y1, w: 0.42,
     feat: 'Outer wall', obj: who === 'fin' ? 'part supports' : 'part', path: path ?? k * 100 + i })) }));
 const legs = [[0, 0, 0, 4], [20, 0, 20, 4]];
@@ -106,4 +107,11 @@ Deno.test('slicecheck: a wall beside a held wall may hang out by one line, infil
   };
   near(two('Overhang wall'), 20, 0.5, 'the second line out still counts');
   near(two('Bridge'), 40, 0.5, 'bridge lines beside a held line');
+});
+
+Deno.test('slicecheck: the second layer is held by the plate, the third is not', () => {
+  const at = (z) => measure([{ z: 0.2, h: 0.2, segs: stack(legs)[0].segs },
+    { z, h: 0.2, segs: stack([deck(30)])[0].segs }]).unheldMm;
+  assertEquals(at(0.4), 0);
+  near(at(0.6), 20, 1e-6, 'two empty layers over the bed');
 });
