@@ -19,3 +19,15 @@ Deno.test('traced UI: the spacing and Curved walls tooltips are translated in ev
     for (const key of keys) assert(dict[key] && dict[key] !== key, `${lang}: missing ${key.slice(0, 40)}`);
   }
 });
+
+Deno.test('traced UI: the Long walls and Full coverage tooltips say what Full does on traced fins', async () => {
+  const rows = tipOf('long-walls-fld');
+  assert(rows && /what its fins leave bare/.test(rows) && !/ first/.test(rows), `stale Long walls tooltip: ${rows}`);
+  assert(schema.options.find((o) => o.key === 'longWalls').tooltip === rows, "the plugins' dialog says something else");
+  const mode = schema.options.find((o) => o.key === 'mode').tooltip;
+  assert(/Full coverage: Auto's fins, a fin under each free edge/.test(mode), `stale mode tooltip: ${mode}`);
+  for (const lang of ['nl', 'de', 'pt', 'zh', 'ar']) {
+    const { default: dict } = await import(`../web/i18n/${lang}.js`);
+    assert(dict[rows] && dict[rows] !== rows, `${lang}: missing the Long walls tooltip`);
+  }
+});

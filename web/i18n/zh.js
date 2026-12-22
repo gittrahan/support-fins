@@ -426,7 +426,7 @@ export default {
   "Brace tall walls": "加固高墙",
   "{n} wall ribs": { other: "{n} 条墙肋" },
   "along the part": "沿零件长度",
-  "Full coverage lays rows of long walls along the part's length first, the way you'd draw them by hand, then fills what they miss. Holds more of the overhang and uses more plastic. Untick for short walls under each overhang patch.": "全覆盖会先沿零件长度方向排布长墙，就像你手动画的那样，然后再补上它们遗漏的部分。能托住更多悬垂，也更耗材料。取消勾选则改为在每个悬垂片区下方放置短墙。",
+  "Full coverage fills what its fins leave bare with rows of long walls along the part's length, the way you'd draw them by hand, then short walls where the rows miss. Holds more of the overhang and uses more plastic. Untick to fill with short walls under each overhang patch only.": "全覆盖会先放置鳍片，再沿零件长度方向用成排的长墙补上鳍片未托住的部分，就像你手动画的那样，长墙够不到的地方再用短墙。能托住更多悬垂，也更耗材料。取消勾选则只用每个悬垂片区下方的短墙来补充。",
   "Curved walls": "曲面墙",
   "follow the curve, more plastic": "顺应曲面，耗材更多",
   "Let Full coverage's walls under a curved overhang bend with it down to the plate wherever they can, even at more plastic. Extra walls cover what the curves miss. Auto's fins already follow curves.": "让全覆盖模式下弯曲悬垂下方的墙尽可能随之弯曲直到打印板，即使多用材料。额外的墙会补上曲线遗漏的部分。Auto 的鳍片本身已沿曲线布置。",

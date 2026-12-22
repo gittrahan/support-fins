@@ -402,7 +402,7 @@ export default {
   "Brace tall walls": "تدعيم الجدران العالية",
   "{n} wall ribs": { one: "{n} ضلع جدار", other: "{n} أضلاع جدار" },
   "along the part": "على طول القطعة",
-  "Full coverage lays rows of long walls along the part's length first, the way you'd draw them by hand, then fills what they miss. Holds more of the overhang and uses more plastic. Untick for short walls under each overhang patch.": "تضع التغطية الكاملة أولاً صفوفاً من الجدران الطويلة على طول القطعة، كما سترسمها بيدك، ثم تملأ ما فاتها. تثبّت مساحة أكبر من البروز وتستهلك بلاستيكاً أكثر. ألغِ التحديد لجدران قصيرة تحت كل جزء من البروز.",
+  "Full coverage fills what its fins leave bare with rows of long walls along the part's length, the way you'd draw them by hand, then short walls where the rows miss. Holds more of the overhang and uses more plastic. Untick to fill with short walls under each overhang patch only.": "تملأ التغطية الكاملة ما تتركه الزعانف دون دعم بصفوف من الجدران الطويلة على طول القطعة، كما سترسمها بيدك، ثم بجدران قصيرة حيث لا تصل الصفوف. تثبّت مساحة أكبر من البروز وتستهلك بلاستيكاً أكثر. ألغِ التحديد للملء بجدران قصيرة تحت كل جزء من البروز فقط.",
   "Stand every support on the build plate, never on the part itself. An overhang with part under it is left unsupported, and the readout says how many.": "ضع كل دعامة على سطح الطباعة، ولا تضعها على القطعة نفسها. ستُترك البروزات المعلّقة التي تقع أجزاء من القطعة أسفلها بلا دعم، ويعرض قسم القراءات عددها.",
   "sparse": "متباعد",
   "dense": "كثيف",
