@@ -239,13 +239,13 @@ function drawnWallOn(a, b, tris, zBed, opts) {
     : 0;
   // Wavy fins (prop/wave.js, `opts.wavy`): bends the wall standing in `out` from `from` on,
   // after its cut check and before its ribs, which stand on the bent body. Clear of the
-  // part, and of other supports by `opts.waveClear(moved, flat)`; else it stays flat.
+  // part, and of other supports by `opts.waveClear(moved, flat, line)`; else it stays flat.
   let wave = null;
   const withWave = (line, floors, from) => {
     if (!opts.wavy) return;
     const flat = out.slice(from);
     wave = waveWall(flat, line, floors, opts.topo ? { topo: opts.topo, rot: opts.rot, offset: opts.offset } : null,
-      (moved) => !opts.waveClear || opts.waveClear(moved, flat));
+      (moved) => !opts.waveClear || opts.waveClear(moved, flat, line));
     if (!wave) return;
     out.length = from;
     for (const p of wave.tris) out.push(p);

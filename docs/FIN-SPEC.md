@@ -419,12 +419,13 @@ every wall is placed: the same walls, contact line, gap and tines as the flat bu
 | what | number | why |
 |---|---|---|
 | amplitude | `WAVE.amps` 1.5, then 1.0, then 0.6 mm either side | stiffness goes with depth squared; a tight spot takes the shallower wave, then stays flat |
-| wavelength | `WAVE.length` 20 mm, phase from the plate | turns no tighter than ~6.8 mm, so the 3 mm foot never folds; parallel fins wave in step and keep their spacing |
+| wavelength | `WAVE.length` 20 mm, phase from the plate | turns no tighter than ~3.5 mm (where the wave comes in at an end), so the 3 mm foot never folds; parallel fins wave in step along their middles |
 | straight at the top | tip taper + `tipClear` 0.5, then fades in over `fadeH` 4 mm | contact, gap and tines don't move; ~20° off upright, no overhang |
 | straight at the bottom | `footClear` 2 mm + the same fade, only on a wall with a station on the part | its foot is molded to that floor |
 | ends | the wave comes in over `endH` 8 mm | an end keeps the clearance it had |
 | left flat | under `minLen` 20 mm long or `minH` 15 mm tall, a line that already curves, a wall with ribs in its mesh | too short to hold a wave, too low to sway, or stiff already |
-| clearance | no triangle nearer the part than `sideClear` unless it already was; touches no support it didn't touch flat | a cross fin's crossing stays, nothing new fuses |
+| clearance | no triangle nearer the part than `sideClear` unless it already was; keeps `sideClear` off other supports but for a crossing the flat walls have and feet that already overlap | bodies side by side stay apart, a cross fin's crossing stays |
+| tied walls | a wall a fill-pass tie or rib lands on stays flat | bent, it would let go of it |
 | order | after sway braces, before the tall-wall ribs | ribs stand on the bent body |
 
 ## Tall-wall ribs (Brace tall walls) — `web/fins/tall.js`, `web/prop/brace.js`
