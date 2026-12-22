@@ -37,11 +37,26 @@
  * A run follows the bead, so zigzag bridge infill over one patch of air adds up to
  * hundreds of mm. `straight` is the longest dead-straight stretch inside a run: the
  * span a single line has to cross.
+ *
+ * THE HEADLINE: a BAD GAP. Length alone overstates (a line running beside a fin is one
+ * long unheld line), distance alone understates (lines parallel to two walls 9 mm
+ * apart are junk, lines crossing the same walls are fine: the orient coupon). So a bad
+ * gap needs both: a dead-straight stretch of unheld samples, each further than
+ * `gapWidth` in plan from anything under it (support, fin or part centreline), at
+ * least `badSpan` long.
+ *   gapWidth 1.0 mm: two bead widths and a bit. A line 1 mm from the nearest thing
+ *     under it has at least one more bare line between itself and that thing, so the
+ *     bare patch is wider than the two lines a fin's flank or end leaves.
+ *   badSpan 15 mm: above the longest bridge the fins are laid out to leave (walls 9 mm
+ *     apart, 12 at Coverage 0, less the wall and 2 x gapWidth: under 10 mm).
+ * Because gapWidth is no smaller than the reach, `supportReach` cannot change the bad
+ * gaps at all up to 1.0 mm; gapWidth and badSpan are the settings that can.
  */
 
 export const DEFAULTS = Object.freeze({
   minOverlap: 0.25, supportReach: 0.5, gapLayers: 1, step: 0.25,
   thresholds: [5, 10, 20], worst: 8, loopChord: 0.75,
+  gapWidth: 1.0, badSpan: 15,
 });
 
 const num = (line, key) => {
@@ -103,10 +118,11 @@ export const isSupportFeature = (f) => f.startsWith('Support');
 const PART = 0, SUPPORT = 1, IGNORE = -1;
 
 /** Default roles: an object named "... supports" (the separate 3MF) and every
- *  Support* feature are support; skirt and brim are neither measured nor counted on. */
+ *  Support* feature are support; skirt and brim are neither measured nor counted on.
+ *  `inFins` marks a piece of the part object's extrusion that lies inside our fins. */
 export function roleOf(seg) {
   if (seg.feat === 'Skirt' || seg.feat === 'Brim' || seg.feat === 'Custom') return IGNORE;
-  return / supports$/.test(seg.obj) || isSupportFeature(seg.feat) ? SUPPORT : PART;
+  return seg.inFins || / supports$/.test(seg.obj) || isSupportFeature(seg.feat) ? SUPPORT : PART;
 }
 
 const CELL = 1;
@@ -153,8 +169,11 @@ function touches(map, px, py, within) {
 /**
  * @param layers  parseGcode's (or the same shape)
  * @param options DEFAULTS overrides, plus `role(seg, layer)` -> 0 part, 1 support, -1 neither
- * @returns {{ partMm, unheldMm, longest, longestLoose, longestStraight, over: {T: {n, mm, bridge, loop, cantilever, air, straight}}, runs }}
+ * @returns {{ badLongest, badCount, badMm, gaps, farMm, partMm, unheldMm, longest, longestLoose, longestStraight, over: {T: {n, mm, bridge, loop, cantilever, air, straight}}, runs }}
  *   runs = the `worst` longest, { len, straight, kind, feat, z, from, mid, to }
+ *   gaps = the `worst` longest bad gaps, { len, width, z, feat, from, to }; width = how
+ *   far the middle of the gap is from anything under it; farMm = all unheld line
+ *   further than gapWidth from anything, straight or not
  */
 export function measure(layers, options = {}) {
   const o = { ...DEFAULTS, ...options };
@@ -167,19 +186,22 @@ export function measure(layers, options = {}) {
   });
   const firstZ = sorted.find((l) => l.segs.length)?.z ?? 0;
   const at = (z) => sorted.findIndex((l) => Math.abs(l.z - z) < 0.05);
-  const runs = [];
-  let partMm = 0, unheldMm = 0;
+  const runs = [], gaps = [];
+  let partMm = 0, unheldMm = 0, farMm = 0;
   sorted.forEach((layer, k) => {
     const segs = roles[k][PART];
     if (!segs.length) return;
     const h = layer.h || 0.2;
     const first = layer.z <= firstZ + 0.01 || layer.z <= (1 + o.gapLayers) * h + 0.01;
     const under = at(layer.z - h);
-    const partBelow = hashSegs(under < 0 ? [] : roles[under][PART], 0.6);
+    const beneath = under < 0 ? [] : [...roles[under][PART]];
+    const partBelow = hashSegs(beneath, Math.max(0.6, o.gapWidth));
     const supBelow = [];
     for (let g = 1; g <= 1 + o.gapLayers; g++) {
       const i = at(layer.z - g * h);
-      if (i >= 0) supBelow.push(hashSegs(roles[i][SUPPORT], o.supportReach));
+      if (i < 0) continue;
+      supBelow.push(hashSegs(roles[i][SUPPORT], Math.max(o.supportReach, o.gapWidth)));
+      for (const s of roles[i][SUPPORT]) beneath.push(s);
     }
     const paths = [];
     for (const s of segs) {
@@ -191,10 +213,12 @@ export function measure(layers, options = {}) {
       if (!map.has(c)) map.set(c, []);
       map.get(c).push(p);
     };
+    // beads bond when their centres are about a width apart; `q.path` differs, so a
+    // bead cannot lean on its own held end and creep out over air
     const beside = (map, p) => {
       const i = Math.floor(p.x / CELL), j = Math.floor(p.y / CELL);
       for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-        for (const q of map.get(key(a, b)) ?? []) if (Math.hypot(p.x - q.x, p.y - q.y) <= p.w * 1.1) return true;
+        for (const q of map.get(key(a, b)) ?? []) if (q.path !== p.path && Math.hypot(p.x - q.x, p.y - q.y) <= (p.w + q.w) / 2 + 0.1) return true;
       }
       return false;
     };
@@ -210,7 +234,9 @@ export function measure(layers, options = {}) {
           const held = first
             || touches(partBelow, x, y, (b) => (b.w + s.w * (1 - 2 * o.minOverlap)) / 2)
             || supBelow.some((m) => touches(m, x, y, () => o.supportReach));
-          const p = { x, y, w: s.w, feat: s.feat, len: len / n, held, dir: Math.atan2(s.y1 - s.y0, s.x1 - s.x0) };
+          const p = { x, y, w: s.w, feat: s.feat, len: len / n, held, dir: Math.atan2(s.y1 - s.y0, s.x1 - s.x0), path: s.path };
+          p.far = !held && !touches(partBelow, x, y, () => o.gapWidth)
+            && !supBelow.some((m) => touches(m, x, y, () => o.gapWidth));
           pts.push(p);
           if (held) put(below, p);
         }
@@ -225,7 +251,7 @@ export function measure(layers, options = {}) {
     const near = (p) => beside(done, p);
     for (const [index, list] of paths.entries()) {
       let pts = sampled[index];
-      for (const p of pts) partMm += p.len;
+      for (const p of pts) { partMm += p.len; if (p.far && !p.held) farMm += p.len; }
       const a = list[0], b = list.at(-1);
       const loop = Math.hypot(a.x0 - b.x1, a.y0 - b.y1) < 0.5 && pts.length > 2;
       const start = loop ? pts.findIndex((p) => p.held) : -1;
@@ -256,17 +282,35 @@ export function measure(layers, options = {}) {
           from: xyz(piece[0]), mid: xyz(piece[piece.length >> 1]), to: xyz(piece.at(-1)) });
         i = j;
       }
+      for (let i = 0, from = 0, acc = 0, dir = null; i <= pts.length; i++) {
+        const p = pts[i];
+        const far = p && p.far && !p.held;
+        const turned = far && dir !== null && Math.abs(Math.atan2(Math.sin(p.dir - dir), Math.cos(p.dir - dir))) > 0.03;
+        if ((!far || turned) && dir !== null) {
+          if (acc >= o.badSpan) gaps.push({ len: acc, z: layer.z, beneath, a: pts[from], b: pts[i - 1], m: pts[(from + i - 1) >> 1] });
+          dir = null;
+        }
+        if (!far) continue;
+        if (dir === null) { dir = p.dir; from = i; acc = 0; }
+        acc += p.len;
+      }
       for (const p of pts) if (p.held) put(done, p);
     }
   });
   runs.sort((a, b) => b.len - a.len);
+  gaps.sort((a, b) => b.len - a.len);
+  const at2 = (p, z) => [+p.x.toFixed(2), +p.y.toFixed(2), +z.toFixed(2)];
+  const worstGaps = gaps.slice(0, o.worst).map((g) => ({ len: g.len, z: g.z, feat: g.m.feat,
+    width: +g.beneath.reduce((d, s) => Math.min(d, dist(g.m.x, g.m.y, s)), 99).toFixed(2),
+    from: at2(g.a, g.z), to: at2(g.b, g.z) }));
   const spans = runs.map((r) => r.straight);
   const over = {};
   for (const T of o.thresholds) {
     const t = over[T] = { n: 0, mm: 0, bridge: 0, loop: 0, cantilever: 0, air: 0, straight: spans.filter((v) => v >= T).length };
     for (const r of runs) if (r.len >= T) { t.n++; t.mm += r.len; t[r.kind]++; }
   }
-  return { partMm, unheldMm, longest: runs[0]?.len ?? 0, longestStraight: spans.reduce((a, b) => Math.max(a, b), 0), longestLoose: runs.find((r) => r.kind !== 'bridge')?.len ?? 0,
+  return { badLongest: gaps[0]?.len ?? 0, badCount: gaps.length, badMm: gaps.reduce((m, g) => m + g.len, 0),
+    gaps: worstGaps, farMm, partMm, unheldMm, longest: runs[0]?.len ?? 0, longestStraight: spans.reduce((a, b) => Math.max(a, b), 0), longestLoose: runs.find((r) => r.kind !== 'bridge')?.len ?? 0,
     over, runs: runs.slice(0, o.worst) };
 }
 

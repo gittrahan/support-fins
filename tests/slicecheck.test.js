@@ -1,7 +1,10 @@
 // prototype/slicecheck: what it calls printed-over-air, on G-code with known answers.
 // No slicer is run; the fixture is hand-written in OrcaSlicer's shapes.
 import { assert } from './_util.js';
-import { insideAt, measure, parseGcode } from '../prototype/slicecheck/measure.js';
+import { insideAt, measure, parseGcode, roleOf } from '../prototype/slicecheck/measure.js';
+import { model, pose, splitByFins } from '../prototype/slicecheck/prep.js';
+import { SEPARATE_CENTRE, writeThreeMF } from '../web/threemf.js';
+import { unzip } from '../web/zip.js';
 
 const near = (got, want, tol, what) => assert(Math.abs(got - want) <= tol, `${what}: ${got}, expected ${want} +-${tol}`);
 const assertEquals = (got, want, what = '') => assert(JSON.stringify(got) === JSON.stringify(want),
@@ -114,4 +117,99 @@ Deno.test('slicecheck: the second layer is held by the plate, the third is not',
     { z, h: 0.2, segs: stack([deck(30)])[0].segs }]).unheldMm;
   assertEquals(at(0.4), 0);
   near(at(0.6), 20, 1e-6, 'two empty layers over the bed');
+});
+
+Deno.test('slicecheck: every Support feature is support and Brim is nobody, whatever object carries it', () => {
+  for (const feat of ['Support', 'Support interface', 'Support transition']) assertEquals(roleOf({ obj: 'part', feat }), 1, feat);
+  for (const feat of ['Brim', 'Skirt', 'Custom']) assertEquals(roleOf({ obj: 'part', feat }), -1, feat);
+  assertEquals([roleOf({ obj: 'part', feat: 'Bridge' }), roleOf({ obj: 'part supports', feat: 'Outer wall' })], [0, 1]);
+  const layers = stack([[0, 0, 0, 4]], [[30, 0, 50, 0]]);
+  for (const feat of ['Brim', 'Support']) {
+    layers[1].segs[0].feat = feat;
+    assertEquals(measure(layers).partMm, 4, `${feat} is not measured as part`);
+  }
+});
+
+Deno.test('slicecheck: the fixture carries the start/stop lines OrcaSlicer writes around each object', () => {
+  const text = read();
+  assert(text.includes('; start printing object, unique label id: 12') && text.includes('; stop printing object, unique label id: 8'), 'fixture');
+  assertEquals([...new Set(parseGcode(text).layers.flatMap((l) => l.segs.map((s) => s.obj)))], ['part', 'part supports']);
+});
+
+/** One bare line of `len` mm, `away` mm beside a fin line one empty layer down. */
+const beside = (away, len = 40) => stack([[0, 0, len, 0, 'fin']], [], [[0, away, len, away]]);
+
+Deno.test('slicecheck: the reach is a boundary', () => {
+  assertEquals(measure(beside(0.49)).unheldMm, 0);
+  near(measure(beside(0.51)).unheldMm, 40, 1e-6, 'just past the reach');
+});
+
+Deno.test('slicecheck: a line beside a fin is long but no bad gap; a line far from everything is', () => {
+  for (const reach of [0.4, 0.6, 1.0]) assertEquals(measure(beside(0.95), { supportReach: reach }).badCount, 0, `reach ${reach}`);
+  const r = measure(beside(3));
+  assertEquals([r.badCount, r.gaps[0].width], [1, 3]);
+  near(r.badLongest, 40, 1e-6, 'gap');
+  near(r.farMm, 40, 1e-6, 'far');
+});
+
+Deno.test('slicecheck: lines crossing walls 9 mm apart are no bad gap, lines along them are', () => {
+  const walls = [[0, 0, 0, 40, 'fin'], [9, 0, 9, 40, 'fin'], [18, 0, 18, 40, 'fin']];
+  assertEquals(measure(stack(walls, [], [[0, 20, 18, 20]])).badCount, 0);
+  const along = measure(stack(walls, [], [[4.5, 0, 4.5, 40]]));
+  near(along.badLongest, 40, 1e-6, 'parallel');
+});
+
+Deno.test('slicecheck: a shallow perimeter a gap infill width out from a held line is bonded', () => {
+  const layers = stack([[0, 0, 98, 0]], [[0, 0, 98, 0], [0, 0.467, 98, 0.467]]);
+  layers[1].segs[0].feat = 'Gap infill';
+  layers[1].segs[1].feat = 'Outer wall';
+  assertEquals(measure(layers).unheldMm, 0);
+});
+
+const cube = (x0, x1, y0, y1, z0, z1) => {
+  const v = (i) => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0];
+  return [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
+    .flatMap(([a, b, c, d]) => [v(a), v(b), v(c), v(a), v(c), v(d)]);
+};
+
+Deno.test('slicecheck: a perimeter through a fin inside the part object is cut there, not reclassed whole', () => {
+  const seg = { x0: 100, y0: 51, x1: 140, y1: 51, w: 0.42, feat: 'Outer wall', obj: 'part', path: 1, e: 4 };
+  const [layer] = splitByFins([{ z: 1, h: 0.2, segs: [seg] }], cube(18, 22, 0, 2, 0, 5), [100, 50]);
+  assertEquals(layer.segs.map((s) => [s.x0, s.x1, roleOf(s)]), [[100, 118, 0], [118, 122, 1], [122, 140, 0]]);
+  assertEquals(new Set(layer.segs.map((s) => s.path)).size, 3);
+  near(layer.segs.reduce((m, s) => m + s.e, 0), 4, 1e-9, 'filament is shared out');
+});
+
+Deno.test('slicecheck: the pose is probe.js\'s', () => {
+  const at = (name) => [...pose([1, 2, 3], name)].map((v) => +v.toFixed(6) + 0);
+  assertEquals([at('up'), at('X90'), at('Y90')], [[1, 2, 3], [1, -3, 2], [3, 2, -1]]);
+  throwsWith(() => pose([0, 0, 0], 'Z10'), 'pose');
+});
+
+Deno.test('slicecheck: model() says where the part landed on the plate, in all three forms', async () => {
+  const web = { writeThreeMF, unzip, SEPARATE_CENTRE };
+  const part = cube(-10, 10, -5, 5, 0, 3), fins = cube(12, 13, -5, 5, 0, 3);
+  for (const [name, f, locked] of [['two objects', fins, false], ['no supports', [], false], ['one object', fins, true]]) {
+    const m = await model(part, f, web, locked);
+    // the first mesh is the part: its vertices plus the build item's move
+    const xs = [...m.xml.split('</mesh>')[0].matchAll(/<vertex x="([^"]+)" y="([^"]+)"/g)];
+    const t = m.xml.match(/<item [^>]*transform="([^"]+)"/)?.[1].split(' ').map(Number) ?? [];
+    const lo = [0, 1].map((k) => Math.min(...xs.map((v) => +v[k + 1])) + (t[9 + k] ?? 0));
+    near(lo[0], -10 + m.shift[0], 1e-6, `${name} x`);
+    near(lo[1], -5 + m.shift[1], 1e-6, `${name} y`);
+    assert(lo[0] > 0 && lo[1] > 0, `${name}: on the plate`);
+  }
+});
+
+Deno.test('slicecheck: a gap is one straight stretch: a turn ends it', () => {
+  const bend = [[0, 0, 12, 0], [12, 0, 12, 12]].map((l) => [...l, 'part', 1]);
+  const r = measure(stack([[40, 0, 40, 4]], bend));
+  assertEquals(r.badCount, 0);
+  near(r.farMm, 24, 1e-6, 'all of it is far');
+});
+
+Deno.test('slicecheck: a line within the gap width of the part below is not far', () => {
+  const r = measure(stack([[0, 0, 40, 0]], [[0, 0.7, 40, 0.7]]));
+  near(r.unheldMm, 40, 1e-6, 'not held');
+  assertEquals([r.farMm, r.badCount], [0, 0]);
 });

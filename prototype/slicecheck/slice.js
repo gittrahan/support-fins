@@ -36,13 +36,25 @@ export async function slice(model, profiles, process, cacheDir, { orca = ORCA } 
   }
 }
 
+const versions = new Map();
+/** The slicer's own name and version ("OrcaSlicer-2.5.2"), part of every cache id. */
+export async function version(orca = ORCA) {
+  if (!versions.has(orca)) {
+    const r = await new Deno.Command(orca, { args: ['--help'], stdout: 'piped', stderr: 'piped' }).output();
+    const name = new TextDecoder().decode(r.stdout).match(/^\S*Slicer-[\w.-]+/m)?.[0];
+    if (!name) throw new Error(`no version from ${orca} --help`);
+    versions.set(orca, name);
+  }
+  return versions.get(orca);
+}
+
 /** OrcaSlicer's CLI_GCODE_PATH_CONFLICTS (-101) as an exit status. */
 const CONFLICT = 155;
 
 async function sliceOnce(model, profiles, process, cacheDir, orca, flags) {
   const settings = { ...profiles.process, ...PROCESS_ALWAYS, ...process };
   const texts = [profiles.machine, settings, profiles.filament].map((p) => JSON.stringify(p));
-  const id = await sha(model.id, ...texts, ...flags);
+  const id = await sha(await version(orca), model.id, ...texts, ...flags);
   const out = `${cacheDir}/g/${id}.gcode`;
   try { return { gcode: await Deno.readTextFile(out), cached: true }; }
   catch (e) { if (!(e instanceof Deno.errors.NotFound)) throw e; }
