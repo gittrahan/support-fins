@@ -17,6 +17,8 @@
  *     --fins <file.stl>     use this mesh as "our supports" instead of the engine's (in
  *                           the posed part's file coordinates; for checking a layout)
  *
+ * `!`: the slicer's CLI stopped on a G-code path conflict between the two objects and
+ * was run again with --no-check (the desktop app shows such a conflict as a warning).
  * `ours*`: OrcaSlicer refused the site's two-object 3MF (the reason is in --json,
  * `locked`), so the row is the one-object form the CLI writes.
  *
@@ -165,7 +167,7 @@ async function run(part, fins, supports, label, locked = false) {
   console.error(`  ${label}: ${solid.cached && normal.cached ? 'cached' : 'sliced'} ${((performance.now() - t0) / 1000).toFixed(0)}s`);
   // the same rule with twice the reach: what is left unheld even read kindly
   const lax = measure(g.layers, { ...RULE, supportReach: 2 * RULE.supportReach, role });
-  return { ...r, lax: { longest: lax.longest, longestStraight: lax.longestStraight, unheldMm: lax.unheldMm, over: lax.over }, supportG: grams(supE), totalG: grams(allE), time: n.time, strandedTris: stranded.length / 3 };
+  return { ...r, conflict: solid.conflict || normal.conflict, lax: { longest: lax.longest, longestStraight: lax.longestStraight, unheldMm: lax.unheldMm, over: lax.over }, supportG: grams(supE), totalG: grams(allE), time: n.time, strandedTris: stranded.length / 3 };
 }
 
 const COLS = [['case', 34], ['variant', 9], ['span', 6], ['spans>=10', 9], ['longest', 8], ['loose', 7], ['>=5 n/mm', 11], ['>=10 n/mm', 11], ['>=20 n/mm', 11], ['air/cant/loop', 13], ['unheld mm', 10], ['lax span', 8], ['lax >=10', 9], ['sup g', 7], ['total g', 8], ['time', 7]];
@@ -211,7 +213,7 @@ for (const file of files) {
         continue;
       }
       const o = (T) => `${r.over[T].n}/${r.over[T].mm.toFixed(0)}`;
-      console.log(line([tag, r.locked ? `${v}*` : v, r.longestStraight.toFixed(1), r.over[10].straight, r.longest.toFixed(1), r.longestLoose.toFixed(1), o(5), o(10), o(20),
+      console.log(line([tag, `${v}${r.locked ? '*' : ''}${r.conflict ? '!' : ''}`, r.longestStraight.toFixed(1), r.over[10].straight, r.longest.toFixed(1), r.longestLoose.toFixed(1), o(5), o(10), o(20),
         `${r.over[5].air}/${r.over[5].cantilever}/${r.over[5].loop}`, r.unheldMm.toFixed(0), r.lax.longestStraight.toFixed(1), r.lax.over[10].n, r.supportG.toFixed(1), r.totalG.toFixed(1),
         r.time ? `${(r.time / 60).toFixed(0)}m` : '-']));
       for (const q of r.runs.slice(0, +(opts.runs ?? 0))) {

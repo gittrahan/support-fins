@@ -24,12 +24,25 @@ export const SOLID = Object.freeze({ sparse_infill_density: '100%', sparse_infil
 
 /**
  * @param model   { bytes: Uint8Array of the 3MF, id: string that names its geometry }
- * @returns {{ gcode: string, cached: boolean }}; throws with the exit code if refused
+ * @returns {{ gcode: string, cached: boolean, conflict: boolean }}; throws with the exit
+ *   code if refused. `conflict`: the CLI stopped on a G-code path conflict between two
+ *   objects (exit 155), which --no-check skips; the G-code is the same print.
  */
 export async function slice(model, profiles, process, cacheDir, { orca = ORCA } = {}) {
+  try { return { ...await sliceOnce(model, profiles, process, cacheDir, orca, []), conflict: false }; }
+  catch (e) {
+    if (e.code !== CONFLICT) throw e;
+    return { ...await sliceOnce(model, profiles, process, cacheDir, orca, ['--no-check']), conflict: true };
+  }
+}
+
+/** OrcaSlicer's CLI_GCODE_PATH_CONFLICTS (-101) as an exit status. */
+const CONFLICT = 155;
+
+async function sliceOnce(model, profiles, process, cacheDir, orca, flags) {
   const settings = { ...profiles.process, ...PROCESS_ALWAYS, ...process };
   const texts = [profiles.machine, settings, profiles.filament].map((p) => JSON.stringify(p));
-  const id = await sha(model.id, ...texts);
+  const id = await sha(model.id, ...texts, ...flags);
   const out = `${cacheDir}/g/${id}.gcode`;
   try { return { gcode: await Deno.readTextFile(out), cached: true }; }
   catch (e) { if (!(e instanceof Deno.errors.NotFound)) throw e; }
@@ -40,7 +53,7 @@ export async function slice(model, profiles, process, cacheDir, { orca = ORCA } 
     await Deno.writeFile(`${dir}/model.3mf`, model.bytes);
     const child = new Deno.Command(orca, {
       // --arrange 0: otherwise the CLI moves the part and its supports apart
-      args: ['--arrange', '0', '--slice', '0', '--debug', '3', '--outputdir', `${dir}/out`,
+      args: [...flags, '--arrange', '0', '--slice', '0', '--debug', '3', '--outputdir', `${dir}/out`,
         '--load-settings', `${dir}/machine.json;${dir}/process.json`,
         '--load-filaments', `${dir}/filament.json`, `${dir}/model.3mf`],
       cwd: dir, stdout: 'piped', stderr: 'piped',
@@ -53,9 +66,10 @@ export async function slice(model, profiles, process, cacheDir, { orca = ORCA } 
       // --debug 3 names the reason on its own line ("found slicing warnings: Object ...")
       const lines = log.split('\n');
       const named = lines.filter((l) => /slicing warnings|empty|can't|cannot|outside|conflict/i.test(l));
-      const why = (named.length ? named : lines.filter((l) => /error/i.test(l))).slice(-2)
+      let why = (named.length ? named : lines.filter((l) => /error/i.test(l))).slice(-2)
         .map((l) => l.replace(/^.*?\] */, '').replaceAll(dir, '')).join(' | ');
-      throw new Error(`OrcaSlicer refused it (exit ${r.code}): ${why.slice(0, 300)}`);
+      if (r.code === CONFLICT) why = 'G-code path conflict between objects';
+      throw Object.assign(new Error(`OrcaSlicer refused it (exit ${r.code}): ${why.slice(0, 300)}`), { code: r.code });
     }
     await Deno.mkdir(`${cacheDir}/g`, { recursive: true });
     await Deno.writeTextFile(out, gcode);
