@@ -7,7 +7,9 @@
  * layer, "; FEATURE:" and "; LINE_WIDTH:" what kind of line and how wide.
  *
  * The rule. Every PART line is walked in samples. A sample is HELD when
- *   - it is on the first layer, or
+ *   - it is on the first layer, or so near the plate that the plate is its support: no
+ *     further up than the support gap (a tilted part touches down on an edge, and its
+ *     first printed line is the second layer, 0.2 mm over the bed), or
  *   - part extrusion one layer down overlaps its bead by at least `minOverlap` of
  *     the width: the ordinary stair of a self-supporting wall. At 0.2 mm layers and
  *     0.42 mm lines a 45 degree wall steps 0.2 mm and keeps about half its bead on
@@ -51,7 +53,7 @@ const num = (line, key) => {
 
 /**
  * G-code text -> { layers: [{ z, h, segs }], e: {name: {feature: mm}}, time }.
- * A segment is { x0, y0, x1, y1, w, feat, obj, path }; `path` changes whenever the
+ * A segment is { x0, y0, x1, y1, w, feat, obj, path, e }; `path` changes whenever the
  * nozzle travels, so equal numbers mean one continuous bead. Moves outside a
  * labelled object (start/end G-code, skirt) are left out.
  */
@@ -81,7 +83,7 @@ export function parseGcode(text) {
     if (arc && de !== null && de > 0 && obj !== null) throw new Error('printed arc in G-code: slice with arc fitting off');
     if (moved && de !== null && de > 0 && layer && obj !== null) {
       if (!joined) path++;
-      layer.segs.push({ x0: x, y0: y, x1: nx, y1: ny, w, feat, obj, path });
+      layer.segs.push({ x0: x, y0: y, x1: nx, y1: ny, w, feat, obj, path, e: de });
       joined = true;
       ((e[obj] ??= {})[feat] ??= 0);
       e[obj][feat] += de;
@@ -171,7 +173,7 @@ export function measure(layers, options = {}) {
     const segs = roles[k][PART];
     if (!segs.length) return;
     const h = layer.h || 0.2;
-    const first = layer.z <= firstZ + 0.01;
+    const first = layer.z <= firstZ + 0.01 || layer.z <= (1 + o.gapLayers) * h + 0.01;
     const under = at(layer.z - h);
     const partBelow = hashSegs(under < 0 ? [] : roles[under][PART], 0.6);
     const supBelow = [];

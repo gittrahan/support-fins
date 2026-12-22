@@ -40,7 +40,7 @@ export async function slice(model, profiles, process, cacheDir, { orca = ORCA } 
     await Deno.writeFile(`${dir}/model.3mf`, model.bytes);
     const child = new Deno.Command(orca, {
       // --arrange 0: otherwise the CLI moves the part and its supports apart
-      args: ['--arrange', '0', '--slice', '0', '--debug', '2', '--outputdir', `${dir}/out`,
+      args: ['--arrange', '0', '--slice', '0', '--debug', '3', '--outputdir', `${dir}/out`,
         '--load-settings', `${dir}/machine.json;${dir}/process.json`,
         '--load-filaments', `${dir}/filament.json`, `${dir}/model.3mf`],
       cwd: dir, stdout: 'piped', stderr: 'piped',
@@ -50,7 +50,11 @@ export async function slice(model, profiles, process, cacheDir, { orca = ORCA } 
     try { gcode = await Deno.readTextFile(`${dir}/out/plate_1.gcode`); }
     catch {
       const log = new TextDecoder().decode(r.stdout) + new TextDecoder().decode(r.stderr);
-      const why = log.split('\n').filter((l) => /warning|error/i.test(l)).slice(-3).join(' | ');
+      // --debug 3 names the reason on its own line ("found slicing warnings: Object ...")
+      const lines = log.split('\n');
+      const named = lines.filter((l) => /slicing warnings|empty|can't|cannot|outside|conflict/i.test(l));
+      const why = (named.length ? named : lines.filter((l) => /error/i.test(l))).slice(-2)
+        .map((l) => l.replace(/^.*?\] */, '').replaceAll(dir, '')).join(' | ');
       throw new Error(`OrcaSlicer refused it (exit ${r.code}): ${why.slice(0, 300)}`);
     }
     await Deno.mkdir(`${cacheDir}/g`, { recursive: true });
