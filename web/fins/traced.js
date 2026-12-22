@@ -964,12 +964,14 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
     tines: q.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
     id, kind: 'prop', triRanges: q.triRanges, line: q.line, span: q.span, ...extra,
   });
+  // (`braces`: tall.js leaves a fin that has them alone. Arcs, spokes, fingers and rims
+  // ribbed themselves as they were built; Separate walls' parallel fins have no cross
+  // fins, so it ribs those)
+  const unbraced = (q) => full && opts.separateWalls === true && ['fin', 'infill', 'cross'].includes(q.traced);
   let built = {
     ...base, mode,
-    // (`braces`: tall.js leaves a fin that has them alone; Separate walls' fins have no
-    // cross fins, so it ribs them)
     triangles: t.triangles, props: t.props,
-    fins: t.props.map((q, i) => fin(q, i, { traced: q.traced, ...(full && opts.separateWalls === true ? {} : { braces: [] }) })),
+    fins: t.props.map((q, i) => fin(q, i, { traced: q.traced, ...(unbraced(q) ? {} : { braces: [] }) })),
     tines: t.tines, servedRegions: [],
   };
   // fallback 1, Auto's wedges: a broad leaning face a vertical wall can't reach. Before
