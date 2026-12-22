@@ -29,6 +29,14 @@ Deno.test('full traced: a free edge beside the one fin of a narrow ledge gets a 
   assert(auto.props.every((q) => q.traced !== 'rim'), 'Auto lays no rim');
 });
 
+Deno.test('full traced: the Rim walls\' switches turn the rim fins off', () => {
+  const res = analyze(ledge, 45, ID);
+  for (const off of [{ rimWalls: false }, { raster: false }]) {
+    const b = fins.buildFins(ledge, res, ID, { ...OPTS, mode: 'full', ...off });
+    assert(b.traced && !b.props.some((q) => q.traced === 'rim'), JSON.stringify(off));
+  }
+});
+
 Deno.test('full traced: the mode, the fill stats and the unserved count are Full\'s', () => {
   const t = loadModel('hexprism'), r = rotX(30), res = analyze(t, 45, r);
   const full = fins.buildFins(t, res, r, { ...OPTS, mode: 'full' });
