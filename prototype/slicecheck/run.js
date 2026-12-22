@@ -11,8 +11,9 @@
  *     --support-angle <deg> the slicer's threshold angle (default: the profile's, 30)
  *     --only ours,slicer,control  (default all three)
  *     --overlap <0..1> --reach <mm>   the held rule (measure.js; 0.25, 0.5)
- *     --gap-width <mm> --bad-span <mm>  what makes a bad gap, the headline (1.0, 15)
- *     --sweep               also the bad gaps with each setting moved, into --json
+ *     --gap-width <mm> --bad-span <mm>  what makes a bad gap (1.0, 12)
+ *     --void-reach <mm>     how far from anything below counts as void (6)
+ *     --sweep               also the headline with each setting moved, into --json
  *     --cache <dir>         profiles and G-code (default prototype/slicecheck/out)
  *     --json <file>         every row, with the worst runs
  *     --runs <n>            print the n worst runs under each row (default 0)
@@ -24,7 +25,9 @@
  * `ours*`: OrcaSlicer refused the site's two-object 3MF (the reason is in --json,
  * `locked`), so the row is the one-object form the CLI writes.
  *
- * The rule and its thresholds are in measure.js. Coordinates of runs are the site's:
+ * The headline is BAD (straight gaps: longest, count, total) and void mm (line far from
+ * anything below, whatever its shape). Neither sees sag, adhesion or removal, and
+ * neither has been checked against a print. The rule and thresholds are in measure.js. Coordinates of runs are the site's:
  * the posed part centred on the origin, z = 0 at its bottom. One slice at a time.
  */
 import { DEFAULTS, measure, parseGcode, roleOf } from './measure.js';
@@ -33,7 +36,7 @@ import { loadProfiles } from './profiles.js';
 import { grams, sha, slice, SOLID, SUPPORT_KINDS } from './slice.js';
 
 const VALUED = ['--poses', '--mode', '--opts', '--web', '--slicer', '--support-angle', '--only',
-  '--overlap', '--reach', '--gap-width', '--bad-span', '--cache', '--json', '--runs', '--fins'];
+  '--overlap', '--reach', '--gap-width', '--bad-span', '--void-reach', '--cache', '--json', '--runs', '--fins'];
 let SWEEPING = false;
 const opts = {}, files = [];
 for (let i = 0; i < Deno.args.length; i++) {
@@ -51,9 +54,10 @@ const ONLY = (opts.only ?? 'ours,slicer,control').split(',');
 const KINDS = (opts.slicer ?? 'tree').split(',');
 if (KINDS.some((k) => !SUPPORT_KINDS[k] || k === 'none')) throw new Error('--slicer takes tree, normal, snug');
 const RULE = { minOverlap: +(opts.overlap ?? DEFAULTS.minOverlap), supportReach: +(opts.reach ?? DEFAULTS.supportReach),
-  gapWidth: +(opts['gap-width'] ?? DEFAULTS.gapWidth), badSpan: +(opts['bad-span'] ?? DEFAULTS.badSpan) };
-/** --sweep: the bad gaps again with one setting moved at a time. */
-const SWEEP = [['reach', 'supportReach', [0.4, 0.6, 0.8, 1.0]], ['width', 'gapWidth', [0.8, 1.2, 1.5]], ['span', 'badSpan', [10, 12, 20]]];
+  gapWidth: +(opts['gap-width'] ?? DEFAULTS.gapWidth), badSpan: +(opts['bad-span'] ?? DEFAULTS.badSpan),
+  voidReach: +(opts['void-reach'] ?? DEFAULTS.voidReach) };
+/** --sweep: the headline again with one setting moved at a time. */
+const SWEEP = [['reach', 'supportReach', [0.4, 0.6, 0.8, 1.0]], ['width', 'gapWidth', [0.8, 1.2, 1.5]], ['span', 'badSpan', [10, 14, 15, 20]], ['void', 'voidReach', [4, 5, 7, 8]]];
 const cache = opts.cache ?? new URL('./out', import.meta.url).pathname;
 
 const WEB = opts.web ? new URL(opts.web.replace(/\/?$/, '/'), `file://${Deno.cwd()}/`).pathname
@@ -116,7 +120,7 @@ async function run(part, fins, supports, label, locked = false) {
   const sweep = [];
   if (SWEEPING) for (const [name, key, values] of SWEEP) for (const value of values) {
     const q = measure(gl, { ...RULE, [key]: value });
-    sweep.push({ name, value, badLongest: q.badLongest, badCount: q.badCount });
+    sweep.push({ name, value, badLongest: q.badLongest, badCount: q.badCount, voidMm: q.voidMm });
   }
   // filament: the supports object, the slicer's Support features, and walls inside
   // the part's object
@@ -129,7 +133,7 @@ async function run(part, fins, supports, label, locked = false) {
   return { ...r, sweep, conflict: solid.conflict || normal.conflict, supportG: grams(supE), totalG: grams(allE), time: n.time, strandedTris: stranded.length / 3 };
 }
 
-const COLS = [['case', 34], ['variant', 9], ['BAD long', 9], ['BAD n', 6], ['BAD mm', 7], ['far mm', 7], ['span', 6], ['longest', 8], ['>=5 n/mm', 11], ['>=20 n/mm', 11], ['unheld mm', 10], ['sup g', 7], ['total g', 8], ['time', 7]];
+const COLS = [['case', 34], ['variant', 9], ['BAD long', 9], ['BAD n', 6], ['BAD mm', 7], ['void mm', 8], ['far mm', 7], ['span', 6], ['longest', 8], ['>=5 n/mm', 11], ['>=20 n/mm', 11], ['unheld mm', 10], ['sup g', 7], ['total g', 8], ['time', 7]];
 const line = (cells) => cells.map((c, i) => String(c).padEnd(COLS[i][1])).join(' ');
 const rows = [];
 console.log(line(COLS.map((c) => c[0])));
@@ -172,7 +176,7 @@ for (const file of files) {
         continue;
       }
       const o = (T) => `${r.over[T].n}/${r.over[T].mm.toFixed(0)}`;
-      console.log(line([tag, `${v}${r.locked ? '*' : ''}${r.conflict ? '!' : ''}`, r.badLongest.toFixed(1), r.badCount, r.badMm.toFixed(0), r.farMm.toFixed(0),
+      console.log(line([tag, `${v}${r.locked ? '*' : ''}${r.conflict ? '!' : ''}`, r.badLongest.toFixed(1), r.badCount, r.badMm.toFixed(0), r.voidMm.toFixed(0), r.farMm.toFixed(0),
         r.longestStraight.toFixed(1), r.longest.toFixed(1), o(5), o(20), r.unheldMm.toFixed(0), r.supportG.toFixed(1), r.totalG.toFixed(1),
         r.time ? `${(r.time / 60).toFixed(0)}m` : '-']));
       for (const q of r.gaps.slice(0, +(opts.runs ?? 0))) {
