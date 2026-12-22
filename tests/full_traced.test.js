@@ -12,11 +12,11 @@ const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2 };
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const topoOf = (pos) => buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
 
-// A block held over another by a post at its back: a level ledge 10 mm deep, narrower
-// than the fin spacing, with three free edges.
-const ledge = topoOf(new Float32Array([...block(-30, 30, -10, 0, 0, 24), ...block(-30, 30, -0.5, 10, 20, 24)]));
+// A block held over another by a post at its back: a level ledge 8 mm deep, a narrow
+// strip that gets arcs along its middle, with three free edges.
+const ledge = topoOf(new Float32Array([...block(-30, 30, -10, 0, 0, 24), ...block(-30, 30, -0.5, 8, 20, 24)]));
 
-Deno.test('full traced: a free edge beside the one fin of a narrow ledge gets a rim fin of its own', () => {
+Deno.test('full traced: a free edge beside the one arc of a narrow ledge gets a rim fin of its own', () => {
   const res = analyze(ledge, 45, ID);
   const auto = fins.buildFins(ledge, res, ID, { ...OPTS, mode: 'auto' });
   const before = judge(ledge, res, ID, auto);
