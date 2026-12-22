@@ -8,10 +8,10 @@
       0
     ]
   },
-  "walls": 5,
+  "walls": 6,
   "tines": 0,
   "unserved": 0,
-  "triangles": 4060,
+  "triangles": 4872,
   "padTriangles": 0,
   "fins": [
     {
@@ -93,7 +93,23 @@
         20,
         0.8
       ]
+    },
+    {
+      "kind": "prop",
+      "height": 0.8,
+      "length": 40,
+      "tines": 0,
+      "from": [
+        -16,
+        -20,
+        0.8
+      ],
+      "to": [
+        -16,
+        20,
+        0.8
+      ]
     }
   ],
-  "sha256": "96952b6dfee578a450805cf82846a8b4f33675d9cc0c68de5cb283a17bbc5e45"
+  "sha256": "c5c311ec2887e5ff131ca7ef4a58597b20a36d07c58e5a48a261c5b6f0a4d755"
 }

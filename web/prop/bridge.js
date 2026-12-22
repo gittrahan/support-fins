@@ -35,7 +35,9 @@ const BRIDGED = 0.25;    // share of the free area anchored at both ends that ma
 
 /**
  * [ux, uy] for a near-flat patch, axis-aligned like the old rule. `pts` give the
- * footprint, `patchTris` the face, `support` = { topo, rot, offset }. The array's
+ * footprint, `patchTris` the face, `support` = { topo, rot, offset }, plus `turn`
+ * (radians) when pts and patchTris are in a frame turned that far from the part's
+ * (fins/levelhead.js); the answer is in that frame. The array's
  * `turned` is true when this is not what the old rule (walls along the longer
  * free run) picked, and `old` is that pick: buildProps races the two (prop/bridgerace.js).
  */
@@ -55,7 +57,9 @@ export function flatRunAxis(pts, patchTris, step, support, minSpan = PROP.minSpa
   const nx = Math.min(80, Math.ceil(spanX / gstep));
   const ny = Math.min(80, Math.ceil(spanY / gstep));
   const dx = spanX / nx, dy = spanY / ny;
-  const { topo, rot, offset } = support;
+  const { topo, rot, offset, turn = 0 } = support;
+  const C = Math.cos(turn), S = Math.sin(turn);
+  const solid = (x, y, z) => insidePart(topo, rot, offset, x * C - y * S, x * S + y * C, z);
   // FREE = face with nothing under it; ANCHOR = part in the layer below
   // (a supported cell of the face, or a post/leg just outside it)
   const FREE = 1, ANCHOR = 2;
@@ -67,8 +71,8 @@ export function flatRunAxis(pts, patchTris, step, support, minSpan = PROP.minSpa
       const y = yLo + dy * (j - MARGIN);
       const z = surfaceZAt(patchTris, x, y);
       if (z !== null) {
-        cell[i * H + j] = insidePart(topo, rot, offset, x, y, z - 0.1) ? ANCHOR : FREE;
-      } else if (insidePart(topo, rot, offset, x, y, zMean - 0.3)) {
+        cell[i * H + j] = solid(x, y, z - 0.1) ? ANCHOR : FREE;
+      } else if (solid(x, y, zMean - 0.3)) {
         cell[i * H + j] = ANCHOR;
       }
     }

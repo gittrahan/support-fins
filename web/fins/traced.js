@@ -51,7 +51,7 @@ import { bareByRegion, bareMeasure, FILL, fillReach, nearKeepOut } from './fill.
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces, SWAY } from '../sway.js';
 import { insidePart } from '../inside.js';
-import { flatRunAxis } from '../prop/bridge.js';
+import { acrossBridge } from './levelhead.js';
 
 export const TRACED = {
   spacing: 9,        // mm between parallel fins at the default Coverage
@@ -352,6 +352,18 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       tines += r.tines ?? 0; stats.walls++; stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[kind] ?? 'cross']++;
       return;
     }
+    // a low level ceiling beside a post: the squat wall's brim lands in the post and is
+    // refused as at the plate. Move the line off it before cutting it up.
+    if (extra.toWalls && !extra.shifted && !extra.endTrim && /sits at the plate/.test(r.reason ?? '')) {
+      const p0 = at(t0), p1 = at(t1), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      const nx = -(p1[1] - p0[1]) / L, ny = (p1[0] - p0[0]) / L;
+      for (const d of TRACED.shifts) {
+        const n0 = props.length, was = JSON.stringify(stats.refused), wasOn = onPart;
+        piece(kind, (t) => { const q = at(t); return [q[0] + nx * d, q[1] + ny * d]; }, len, t0, t1, { ...extra, shifted: true }, depth + 1);
+        if (props.length > n0) return;
+        stats.refused = JSON.parse(was); onPart = wasOn;
+      }
+    }
     // an end run down too near the plate for a full wall (the overrun past a sheet that
     // reaches the plate): the builder refuses the whole line, so that end is trimmed
     // back to where a wall fits and the rest is tried again. Not left to which way a
@@ -449,19 +461,6 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   };
 
   // ---- 3-4. areas: one heading, parallel fins, cross fins in place of tall ribs
-  // A level ceiling has no downhill: its first layer is bridge lines, and its fins cross
-  // them (prop/bridge.js, local issue 038 -- a fin along a bridge line holds that line
-  // only, and the rest sag). The sheet's cells are the patch it reads.
-  const acrossBridge = (list) => {
-    const patch = [], pts = [], h = TRACED.cell / 2;
-    for (const m of list) {
-      const x = m.i * TRACED.cell, y = m.j * TRACED.cell;
-      const q = [[x - h, y - h, m.z], [x + h, y - h, m.z], [x + h, y + h, m.z], [x - h, y + h, m.z]];
-      for (const k of [0, 1, 2, 0, 2, 3]) patch.push(...q[k]);
-      pts.push(...q);
-    }
-    return flatRunAxis(pts, patch, PROP.stationStep, { topo, rot, offset: result.offset });
-  };
   const heading = (list) => {
     let sx = 0, sy = 0, sm = 0, a = 0;
     for (const m of list) {
@@ -469,12 +468,11 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       sx += -m.n[0] / nz * m.a; sy += -m.n[1] / nz * m.a; sm += Math.hypot(m.n[0], m.n[1]) / nz * m.a; a += m.a;
     }
     const g = Math.hypot(sx, sy);
-    if (sm / a < TRACED.level) return { u: acrossBridge(list), coherence: 1, slope: sm / a, level: true };
-    if (g / sm < TRACED.coherent) {   // headings that cancel: the long axis
+    if (sm / a < TRACED.level || g / sm < TRACED.coherent) {   // level, or headings that cancel: the long axis
       let cx = 0, cy = 0; for (const m of list) { cx += m.i; cy += m.j; } cx /= list.length; cy /= list.length;
       let xx = 0, xy = 0, yy = 0; for (const m of list) { const dx = m.i - cx, dy = m.j - cy; xx += dx * dx; xy += dx * dy; yy += dy * dy; }
       const t = 0.5 * Math.atan2(2 * xy, xx - yy);
-      return { u: [Math.cos(t), Math.sin(t)], coherence: g / sm, slope: sm / a };
+      return { u: [Math.cos(t), Math.sin(t)], coherence: sm / a < TRACED.level ? 1 : g / sm, slope: sm / a };
     }
     return { u: [sx / g, sy / g], coherence: g / sm, slope: sm / a };
   };
@@ -509,7 +507,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       const on = A.filter((_, idx) => Math.abs(C[idx] - off) < 1.5);
       if (!on.length) continue;
       const a0 = mn(on) - O, a1 = mx(on) + O;
-      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0, { toWalls: h.level });
+      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0, { toWalls: !!S.h?.level });
     }
     // in-between fins: half a step between two fins, only along stretches where they run
     // more than infillDeg off downhill -- across a slope the gap along its level line is
@@ -776,21 +774,35 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   for (const l of owners.values()) {
     for (let x = 0; x < l.length; x++) for (let y = x + 1; y < l.length; y++) { const key = l[x] * 100003 + l[y]; both.set(key, (both.get(key) ?? 0) + 1); }
   }
-  // (a level surface shares only with level ones turned the same way: a sloped one's
-  // downhill and a level one's bridge direction are never averaged into each other)
-  for (const S of areas) S.h = heading([...S.own.values()]);
-  const sameKind = (A, B) => !A.h.level === !B.h.level && (!A.h.level || A.h.u[0] === B.h.u[0]);
   for (const [key, n] of both) {
     const a = Math.floor(key / 100003), b = key % 100003;
-    if (sameKind(areas[a], areas[b]) && n >= TRACED.groupOverlap * Math.min(areas[a].own.size, areas[b].own.size)) par[find(b)] = find(a);
+    if (n >= TRACED.groupOverlap * Math.min(areas[a].own.size, areas[b].own.size)) par[find(b)] = find(a);
   }
   const groups = new Map();
   areas.forEach((S, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(S); });
+  // a level sheet runs across its own bridge lines, whatever it is grouped with. The
+  // rest of a group keeps the heading it had with the level sheets counted in
+  for (const S of areas) {
+    const list = [...S.own.values()], h = heading(list);
+    S.h = h.slope < TRACED.level ? { ...h, u: acrossBridge(list, c, { topo, rot, offset: result.offset }), level: true } : h;
+  }
+  const parallel = (a, b) => Math.abs(a.u[0] * b.u[0] + a.u[1] * b.u[1]) > 0.999;
+  const share = (g, h) => {
+    const C = g.flatMap((S) => [...S.own.values()]).map((m) => (m.j * h.u[0] - m.i * h.u[1]) * c);
+    const shared = { h, origin: (mn(C) + mx(C)) / 2 };
+    for (const S of g) S.shared = shared;
+  };
   for (const g of groups.values()) {
     if (g.length < 2) continue;
-    const all = g.flatMap((S) => [...S.own.values()]), h = g[0].h.level ? g[0].h : heading(all), vx = -h.u[1], vy = h.u[0];
-    const C = all.map((m) => (m.i * vx + m.j * vy) * c), shared = { h, origin: (mn(C) + mx(C)) / 2 };
-    for (const S of g) S.shared = shared;
+    const h = heading(g.flatMap((S) => [...S.own.values()]));
+    share(g.filter((S) => !S.h.level || parallel(S.h, h)), h);
+    // level sheets turned off the group's heading line up among themselves
+    let off = g.filter((S) => S.h.level && !parallel(S.h, h));
+    while (off.length > 1) {
+      const same = off.filter((S) => parallel(S.h, off[0].h));
+      if (same.length > 1) share(same, off[0].h);
+      off = off.filter((S) => !same.includes(S));
+    }
   }
   for (const S of sheets) {
     stats.sheets[S.kind]++;
