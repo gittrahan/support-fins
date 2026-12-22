@@ -604,6 +604,7 @@ region-by-region Full (the rows below on arc, rim and downhill walls). Separate 
 | feature | value | rationale |
 |---|---|---|
 | which edges | the Rim walls' free outlines of level regions (`rimTracks`) | a level ledge narrower than the fin spacing gets one fin down its middle, parallel to its free edge: within reach, and the lip hangs |
+| low end | a run that ends at the floor is run down to it by bisection, not left at the last 0.5 mm station | on a steep face that station stopped a strip short, outside the 1.5 mm a wall top holds (plate Y35, ramp X60) |
 | hanging | a station the judge (`prop/judge.js`) calls a cantilever or bare against the fins laid | the outline decides, not a layout race |
 | `RIMFIN.minRun` | **10 mm** | shorter stretches would be stubs |
 | `RIMFIN.joinGap` | **6 mm** of held stations does not part a rim fin (never with Separate walls) | longer connected fins |
