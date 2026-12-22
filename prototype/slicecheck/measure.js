@@ -38,25 +38,39 @@
  * hundreds of mm. `straight` is the longest dead-straight stretch inside a run: the
  * span a single line has to cross.
  *
- * THE HEADLINE: a BAD GAP. Length alone overstates (a line running beside a fin is one
- * long unheld line), distance alone understates (lines parallel to two walls 9 mm
- * apart are junk, lines crossing the same walls are fine: the orient coupon). So a bad
- * gap needs both: a dead-straight stretch of unheld samples, each further than
- * `gapWidth` in plan from anything under it (support, fin or part centreline), at
- * least `badSpan` long.
- *   gapWidth 1.0 mm: two bead widths and a bit. A line 1 mm from the nearest thing
+ * THE HEADLINE is two numbers. Length alone overstates (a line running beside a fin
+ * is one long unheld line), distance alone understates (lines parallel to two walls
+ * 9 mm apart are junk, lines crossing the same walls are fine: the orient coupon).
+ *
+ * BAD GAP needs both: a dead-straight stretch of unheld samples, each further than
+ * `gapWidth` in plan from any support or fin line under it, at least `badSpan` long.
+ * Part below holds only by the bead-overlap rule above: a bare slope stepping more
+ * than that per layer is over air however near the last line is.
+ *   gapWidth 1.0 mm: two bead widths and a bit. A line 1 mm from the nearest support
  *     under it has at least one more bare line between itself and that thing, so the
  *     bare patch is wider than the two lines a fin's flank or end leaves.
- *   badSpan 15 mm: above the longest bridge the fins are laid out to leave (walls 9 mm
- *     apart, 12 at Coverage 0, less the wall and 2 x gapWidth: under 10 mm).
+ *   badSpan 12 mm: above the longest bridge the fins are laid out to leave (walls 9 mm
+ *     apart, 12 at Coverage 0, less the wall and 2 x gapWidth: under 10 mm), so lines
+ *     crossing a proper 12 mm pitch do not count.
  * Because gapWidth is no smaller than the reach, `supportReach` cannot change the bad
  * gaps at all up to 1.0 mm; gapWidth and badSpan are the settings that can.
+ *
+ * VOID ignores the shape of the line, which bad gaps do not (rings, zigzags and short
+ * pieces in mid-air have no long straight stretch): all unheld line further than
+ * `voidReach` in plan from anything under it, part included. 6 mm is half the 12 mm
+ * maximum fin pitch, so lines bridging between fins laid out properly do not count.
+ * (`farMm`, further than gapWidth from any support, counts those good bridges too.)
+ *
+ * NOT SEEN: these are toolpath positions, not physics. Sag, curl, bonding, a part
+ * coming loose, what removal leaves behind, and a bare patch narrower than the limits
+ * above (within voidReach of a held line and with no straight badSpan) do not show.
+ * No number here has been checked against a print.
  */
 
 export const DEFAULTS = Object.freeze({
   minOverlap: 0.25, supportReach: 0.5, gapLayers: 1, step: 0.25,
   thresholds: [5, 10, 20], worst: 8, loopChord: 0.75,
-  gapWidth: 1.0, badSpan: 15,
+  gapWidth: 1.0, badSpan: 12, voidReach: 6,
 });
 
 const num = (line, key) => {
@@ -160,6 +174,38 @@ function dist(px, py, s) {
   return Math.hypot(px - s.x0 - t * dx, py - s.y0 - t * dy);
 }
 
+/** Is any of these segments within `r` of the point? A coarse hash, searched outwards
+ *  ring by ring: voidReach is too far to pad the fine one by. */
+const COARSE = 2;
+function nearHash(lists) {
+  const map = new Map();
+  for (const segs of lists) for (const s of segs) {
+    const n = Math.max(1, Math.ceil(Math.hypot(s.x1 - s.x0, s.y1 - s.y0) / COARSE));
+    for (let k = 0; k < n; k++) {
+      const ax = s.x0 + (s.x1 - s.x0) * k / n, ay = s.y0 + (s.y1 - s.y0) * k / n;
+      const bx = s.x0 + (s.x1 - s.x0) * (k + 1) / n, by = s.y0 + (s.y1 - s.y0) * (k + 1) / n;
+      for (let i = Math.floor(Math.min(ax, bx) / COARSE); i <= Math.floor(Math.max(ax, bx) / COARSE); i++) {
+        for (let j = Math.floor(Math.min(ay, by) / COARSE); j <= Math.floor(Math.max(ay, by) / COARSE); j++) {
+          const c = key(i, j);
+          let list = map.get(c);
+          if (!list) map.set(c, list = []);
+          if (list.at(-1) !== s) list.push(s);
+        }
+      }
+    }
+  }
+  return (px, py, r) => {
+    const i = Math.floor(px / COARSE), j = Math.floor(py / COARSE), rings = Math.ceil(r / COARSE);
+    for (let d = 0; d <= rings; d++) {
+      for (let a = -d; a <= d; a++) for (let b = -d; b <= d; b++) {
+        if (Math.max(Math.abs(a), Math.abs(b)) !== d) continue;
+        for (const s of map.get(key(i + a, j + b)) ?? []) if (dist(px, py, s) <= r) return true;
+      }
+    }
+    return false;
+  };
+}
+
 function touches(map, px, py, within) {
   const list = map.get(key(Math.floor(px / CELL), Math.floor(py / CELL)));
   if (list) for (const s of list) if (dist(px, py, s) <= within(s)) return true;
@@ -169,11 +215,11 @@ function touches(map, px, py, within) {
 /**
  * @param layers  parseGcode's (or the same shape)
  * @param options DEFAULTS overrides, plus `role(seg, layer)` -> 0 part, 1 support, -1 neither
- * @returns {{ badLongest, badCount, badMm, gaps, farMm, partMm, unheldMm, longest, longestLoose, longestStraight, over: {T: {n, mm, bridge, loop, cantilever, air, straight}}, runs }}
+ * @returns {{ badLongest, badCount, badMm, gaps, voidMm, farMm, partMm, unheldMm, longest, longestLoose, longestStraight, over: {T: {n, mm, bridge, loop, cantilever, air, straight}}, runs }}
  *   runs = the `worst` longest, { len, straight, kind, feat, z, from, mid, to }
  *   gaps = the `worst` longest bad gaps, { len, width, z, feat, from, to }; width = how
- *   far the middle of the gap is from anything under it; farMm = all unheld line
- *   further than gapWidth from anything, straight or not
+ *   far the middle of the gap is from anything under it; voidMm and farMm = all
+ *   unheld line further than voidReach from anything, or gapWidth from any support
  */
 export function measure(layers, options = {}) {
   const o = { ...DEFAULTS, ...options };
@@ -187,7 +233,7 @@ export function measure(layers, options = {}) {
   const firstZ = sorted.find((l) => l.segs.length)?.z ?? 0;
   const at = (z) => sorted.findIndex((l) => Math.abs(l.z - z) < 0.05);
   const runs = [], gaps = [];
-  let partMm = 0, unheldMm = 0, farMm = 0;
+  let partMm = 0, unheldMm = 0, farMm = 0, voidMm = 0;
   sorted.forEach((layer, k) => {
     const segs = roles[k][PART];
     if (!segs.length) return;
@@ -195,14 +241,16 @@ export function measure(layers, options = {}) {
     const first = layer.z <= firstZ + 0.01 || layer.z <= (1 + o.gapLayers) * h + 0.01;
     const under = at(layer.z - h);
     const beneath = under < 0 ? [] : [...roles[under][PART]];
-    const partBelow = hashSegs(beneath, Math.max(0.6, o.gapWidth));
-    const supBelow = [];
+    const partBelow = hashSegs(beneath, 1);
+    const supBelow = [], coarse = [under < 0 ? [] : roles[under][PART]];
     for (let g = 1; g <= 1 + o.gapLayers; g++) {
       const i = at(layer.z - g * h);
       if (i < 0) continue;
       supBelow.push(hashSegs(roles[i][SUPPORT], Math.max(o.supportReach, o.gapWidth)));
       for (const s of roles[i][SUPPORT]) beneath.push(s);
+      coarse.push(roles[i][SUPPORT]);
     }
+    const anyNear = nearHash(coarse);
     const paths = [];
     for (const s of segs) {
       if (paths.at(-1)?.[0].path !== s.path) paths.push([]);
@@ -235,8 +283,7 @@ export function measure(layers, options = {}) {
             || touches(partBelow, x, y, (b) => (b.w + s.w * (1 - 2 * o.minOverlap)) / 2)
             || supBelow.some((m) => touches(m, x, y, () => o.supportReach));
           const p = { x, y, w: s.w, feat: s.feat, len: len / n, held, dir: Math.atan2(s.y1 - s.y0, s.x1 - s.x0), path: s.path };
-          p.far = !held && !touches(partBelow, x, y, () => o.gapWidth)
-            && !supBelow.some((m) => touches(m, x, y, () => o.gapWidth));
+          p.far = !held && !supBelow.some((m) => touches(m, x, y, () => o.gapWidth));
           pts.push(p);
           if (held) put(below, p);
         }
@@ -251,7 +298,12 @@ export function measure(layers, options = {}) {
     const near = (p) => beside(done, p);
     for (const [index, list] of paths.entries()) {
       let pts = sampled[index];
-      for (const p of pts) { partMm += p.len; if (p.far && !p.held) farMm += p.len; }
+      for (const p of pts) {
+        partMm += p.len;
+        if (p.held) continue;
+        if (p.far) farMm += p.len;
+        if (!anyNear(p.x, p.y, o.voidReach)) voidMm += p.len;
+      }
       const a = list[0], b = list.at(-1);
       const loop = Math.hypot(a.x0 - b.x1, a.y0 - b.y1) < 0.5 && pts.length > 2;
       const start = loop ? pts.findIndex((p) => p.held) : -1;
@@ -310,7 +362,7 @@ export function measure(layers, options = {}) {
     for (const r of runs) if (r.len >= T) { t.n++; t.mm += r.len; t[r.kind]++; }
   }
   return { badLongest: gaps[0]?.len ?? 0, badCount: gaps.length, badMm: gaps.reduce((m, g) => m + g.len, 0),
-    gaps: worstGaps, farMm, partMm, unheldMm, longest: runs[0]?.len ?? 0, longestStraight: spans.reduce((a, b) => Math.max(a, b), 0), longestLoose: runs.find((r) => r.kind !== 'bridge')?.len ?? 0,
+    gaps: worstGaps, voidMm, farMm, partMm, unheldMm, longest: runs[0]?.len ?? 0, longestStraight: spans.reduce((a, b) => Math.max(a, b), 0), longestLoose: runs.find((r) => r.kind !== 'bridge')?.len ?? 0,
     over, runs: runs.slice(0, o.worst) };
 }
 

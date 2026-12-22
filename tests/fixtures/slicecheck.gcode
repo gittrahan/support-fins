@@ -21,9 +21,13 @@ G1 X-10 Y0 F9000
 ; FEATURE: Brim
 G1 X-10 Y4 E.1
 ; stop printing object part id:0 copy 0
+; printing object part supports id:1 copy 0
+G1 E-.7 F1800
+; WIPE_START
+G1 X10.5 Y4 E-.2
+; WIPE_END
 ; stop printing object, unique label id: 8
 M625
-; printing object part supports id:1 copy 0
 ; start printing object, unique label id: 12
 M624 AQAAAAAAAAA=
 G1 X5 Y0 F9000
@@ -45,9 +49,13 @@ G1 X0 Y4 E.1
 G1 X10 Y0 F9000
 G1 X10 Y4 E.1
 ; stop printing object part id:0 copy 0
+; printing object part supports id:1 copy 0
+G1 E-.7 F1800
+; WIPE_START
+G1 X10.5 Y4 E-.2
+; WIPE_END
 ; stop printing object, unique label id: 8
 M625
-; printing object part supports id:1 copy 0
 ; start printing object, unique label id: 12
 M624 AQAAAAAAAAA=
 G1 X5 Y0 F9000

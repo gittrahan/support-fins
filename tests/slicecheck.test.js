@@ -178,6 +178,9 @@ Deno.test('slicecheck: a perimeter through a fin inside the part object is cut t
   assertEquals(layer.segs.map((s) => [s.x0, s.x1, roleOf(s)]), [[100, 118, 0], [118, 122, 1], [122, 140, 0]]);
   assertEquals(new Set(layer.segs.map((s) => s.path)).size, 3);
   near(layer.segs.reduce((m, s) => m + s.e, 0), 4, 1e-9, 'filament is shared out');
+  // the layer's plastic is below its z: the fin is looked for at mid height (0.9)
+  const top = (z1) => splitByFins([{ z: 1, h: 0.2, segs: [seg] }], cube(18, 22, 0, 2, 0, z1), [100, 50])[0].segs.length;
+  assertEquals([top(0.95), top(0.85)], [3, 1]);
 });
 
 Deno.test('slicecheck: the pose is probe.js\'s', () => {
@@ -202,14 +205,52 @@ Deno.test('slicecheck: model() says where the part landed on the plate, in all t
 });
 
 Deno.test('slicecheck: a gap is one straight stretch: a turn ends it', () => {
-  const bend = [[0, 0, 12, 0], [12, 0, 12, 12]].map((l) => [...l, 'part', 1]);
+  const bend = [[0, 0, 11, 0], [11, 0, 11, 11]].map((l) => [...l, 'part', 1]);
   const r = measure(stack([[40, 0, 40, 4]], bend));
   assertEquals(r.badCount, 0);
-  near(r.farMm, 24, 1e-6, 'all of it is far');
+  near(r.farMm, 22, 1e-6, 'all of it is far');
 });
 
-Deno.test('slicecheck: a line within the gap width of the part below is not far', () => {
-  const r = measure(stack([[0, 0, 40, 0]], [[0, 0.7, 40, 0.7]]));
-  near(r.unheldMm, 40, 1e-6, 'not held');
-  assertEquals([r.farMm, r.badCount], [0, 0]);
+Deno.test('slicecheck: the gap width excuses a line beside a fin, not one beside the part below', () => {
+  assertEquals(measure(beside(0.95)).farMm, 0);
+  near(measure(beside(1.05)).badLongest, 40, 1e-6, 'just past the gap width');
+  // a bare slope stepping 0.9 mm a layer: every line is near the last, none rests on it
+  const slope = measure(stack(...[0, 1, 2, 3].map((k) => [[0, k * 0.9, 100, k * 0.9]])));
+  near(slope.farMm, 300, 1e-6, 'slope far');
+  assertEquals([slope.badCount, slope.voidMm], [3, 0]);
+});
+
+Deno.test('slicecheck: a bad gap starts at 12 mm, and a proper 12 mm pitch is clean', () => {
+  assertEquals(measure(beside(3, 11.5)).badCount, 0);
+  assertEquals(measure(beside(3, 12.5)).badCount, 1);
+  const walls = [0, 12, 24].map((x) => [x, 0, x, 40, 'fin']);
+  const crossing = measure(stack(walls, [], [[0, 20, 24, 20]]));
+  assertEquals([crossing.badCount, crossing.voidMm], [0, 0]);
+});
+
+Deno.test('slicecheck: the void reach is a boundary, and counts either support layer and the part', () => {
+  assertEquals(measure(beside(5.9)).voidMm, 0);
+  near(measure(beside(6.1)).voidMm, 40, 1e-6, 'past the reach');
+  assertEquals(measure(stack([[0, 0, 40, 0, 'fin']], [[0, 3, 40, 3]])).voidMm, 0);
+  assertEquals(measure(stack([[0, 0, 40, 0]], [[0, 5.9, 40, 5.9]])).voidMm, 0);
+  near(measure(stack([[0, 0, 40, 0]], [], [[0, 3, 40, 3]])).voidMm, 40, 1e-6, 'part two layers down is no help');
+});
+
+/** A layer in mid-air: the only thing below is far off to one side. */
+const midair = (lines) => measure(stack([[-100, -100, -100, -90]], lines));
+
+Deno.test('slicecheck: rings, zigzags and short pieces in mid-air are void whatever their shape', () => {
+  const rings = [], zigzag = [];
+  for (let R = 1; R <= 40; R += 0.42) {
+    const n = Math.ceil(2 * Math.PI * R);
+    const at = (i) => [R * Math.cos(i / n * 2 * Math.PI), R * Math.sin(i / n * 2 * Math.PI)];
+    for (let i = 0; i < n; i++) rings.push([...at(i), ...at(i + 1), 'part', Math.round(R * 100)]);
+  }
+  for (let i = 0; i < 20; i++) zigzag.push([i * 10, (i % 2) * 3, (i + 1) * 10, ((i + 1) % 2) * 3, 'part', 1]);
+  const short = Array.from({ length: 100 }, (_, i) => [i % 5 * 20, i, i % 5 * 20 + 11, i]);
+  for (const [name, lines] of [['rings', rings], ['shallow zigzag', zigzag], ['short lines', short]]) {
+    const r = midair(lines);
+    assertEquals(r.badCount, 0, `${name}: no straight gap`);
+    near(r.voidMm, r.partMm - 10, 1e-6, name);   // all but the 10 mm leg
+  }
 });
