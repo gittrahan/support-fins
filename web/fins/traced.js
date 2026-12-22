@@ -970,7 +970,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   }
   // (Separate walls: no cross fins, which cross the fins they tie; tall fins rib instead)
   const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut,
-    rims: full, noCross: full && opts.separateWalls === true });
+    rims: full && opts.rimWalls !== false && opts.raster !== false, noCross: full && opts.separateWalls === true });
   const fin = (q, id, extra) => ({
     seatingSkipped: q.seatingSkipped ?? 0, anchorsSkipped: q.anchorsSkipped ?? 0, height: q.height, length: q.span,
     tines: q.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
