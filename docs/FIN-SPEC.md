@@ -546,8 +546,10 @@ the bridge holds at 4-8 mm spacing, along it fails at every spacing).
 |---|---|---|
 | level | mean slope under `TRACED.level` (**0.05**) | no downhill to run; the slicer bridges it |
 | direction | across the predicted bridge lines (`prop/bridge.js` `flatRunAxis`, the rows' rule) | the long axis, used before, ran along them on a housing's ceiling and on a plate of mounts |
-| groups | level sheets share a heading only with level ones turned the same way | a sloped sheet's downhill and a bridge direction are never averaged |
+| frame | the turn (whole degrees) of the smallest rectangle round the sheet, the plate's axes unless it saves more than `LEVEL.clearTurn` (**5%**) of their rectangle's area (`fins/levelhead.js`) | the rule answers x or y: a ceiling turned about z got diagonal fins, mostly refused. A disc or square has no turn of its own |
+| groups | a level sheet takes its own direction; it keeps the group's line grid only when they are parallel. A sloped sheet's heading is as before, level sheets counted in | a bore's two roof sheets run its axis by the level plate over them: taken out of the count, their walls crossed the bore |
 | ends | `sideClear` (**0.35**) + 0.05 mm from a wall standing in the fin's way | a fin across the bridge runs into walls: left to the builder, an end against one refused the whole line or cut a whole station (1 mm) off it |
+| squat foot | a level fin refused as "at the plate" is moved by `TRACED.shifts` before it is cut up | a low ledge beside a post: the brim landed in the post |
 | unchanged | narrow level strips (bands) keep their arcs along the strip | a turned strip gives stubs; not decided |
 
 ## Rim walls (Auto and Full) — `web/prop/rim.js`, `web/prop/judge.js`
