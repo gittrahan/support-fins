@@ -15,11 +15,13 @@
  *     point: one height per cell per sheet, so a tube's inside and outside are two.
  *  2. Kind. A sheet under TRACED.tinyArea is left to the fill; one no wider than
  *     TRACED.bandHalf and long is a band (a ring, a lip); the rest are areas.
- *  3. Direction. An area's fins run its area-weighted downhill heading; a level one
- *     (or a cone's ceiling, whose headings cancel) takes its long axis. Areas that
- *     overlap in plan share one heading and one line grid, so stacked surfaces'
- *     fins line up instead of cross-hatching. A surface falling away from one axis
- *     all round (a funnel) gets radial spokes.
+ *  3. Direction. An area's fins run its area-weighted downhill heading; a cone's
+ *     ceiling, whose headings cancel, takes its long axis. A level one is bridged by
+ *     the slicer, so its fins cross the predicted bridge lines (prop/bridge.js), and
+ *     run into the walls round it up to the side clearance. Areas that overlap in
+ *     plan share one heading and one line grid, so stacked surfaces' fins line up
+ *     instead of cross-hatching -- level ones only with level ones turned the same
+ *     way. A surface falling away from one axis all round (a funnel) gets radial spokes.
  *  4. Cross fins. An area whose fins pass BRACE.tallH gets straight fins across them a
  *     third in from each end, in place of per-wall ribs.
  *  5. Bands get arc fins along their centreline, never a closed loop.
@@ -49,6 +51,7 @@ import { bareByRegion, bareMeasure, FILL, fillReach, nearKeepOut } from './fill.
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces, SWAY } from '../sway.js';
 import { insidePart } from '../inside.js';
+import { flatRunAxis } from '../prop/bridge.js';
 
 export const TRACED = {
   spacing: 9,        // mm between parallel fins at the default Coverage
@@ -269,9 +272,28 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   };
   let onPart = 0;
   const piece = (kind, at, len, t0, t1, extra, depth = 0) => {
-    const lenMm = (t1 - t0) * len;
+    let lenMm = (t1 - t0) * len;
     if (lenMm < (extra.minLen ?? TRACED.minPiece)) { if (lenMm > 1) refuse('short'); return; }
     const P = (t) => { const q = at(t); return [q[0], q[1], surfAt(q[0], q[1])]; };
+    // a level ceiling's fin runs into the walls round it: end it the side clearance from
+    // the part there. Left to the builder, an end against a wall either refuses the whole
+    // line or drops a full station, leaving a strip of bridge lines unheld along the edge.
+    if (extra.toWalls) {
+      const p0 = at(t0), p1 = at(t1), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      const ux = (p1[0] - p0[0]) / L, uy = (p1[1] - p0[1]) / L, keep = PROP.sideClear + 0.05, half = PROP.th / 2;
+      const blocked = (t, dir) => {
+        const q = P(t);
+        return [-half, 0, half].some((w) => insidePart(topo, rot, result.offset,
+          q[0] + ux * dir * keep - uy * w, q[1] + uy * dir * keep + ux * w, q[2] - PROP.gap - 0.5));
+      };
+      const step = 0.1 / len;
+      let u0 = t0, u1 = t1;
+      while (u0 < u1 && blocked(u0, -1)) u0 += step;
+      while (u1 > u0 && blocked(u1, 1)) u1 -= step;
+      // (nothing long enough left -- a line running along a wall: the builder decides,
+      // with its own refusals and shifts)
+      if ((u1 - u0) * len >= TRACED.minPiece) { t0 = u0; t1 = u1; lenMm = (t1 - t0) * len; }
+    }
     const A = P(t0), B = P(t1), M = P((t0 + t1) / 2);
     if (![A, B, M].every((p) => Number.isFinite(p[2]))) { refuse('no surface at an end'); return; }
     let r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
@@ -427,6 +449,19 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   };
 
   // ---- 3-4. areas: one heading, parallel fins, cross fins in place of tall ribs
+  // A level ceiling has no downhill: its first layer is bridge lines, and its fins cross
+  // them (prop/bridge.js, local issue 038 -- a fin along a bridge line holds that line
+  // only, and the rest sag). The sheet's cells are the patch it reads.
+  const acrossBridge = (list) => {
+    const patch = [], pts = [], h = TRACED.cell / 2;
+    for (const m of list) {
+      const x = m.i * TRACED.cell, y = m.j * TRACED.cell;
+      const q = [[x - h, y - h, m.z], [x + h, y - h, m.z], [x + h, y + h, m.z], [x - h, y + h, m.z]];
+      for (const k of [0, 1, 2, 0, 2, 3]) patch.push(...q[k]);
+      pts.push(...q);
+    }
+    return flatRunAxis(pts, patch, PROP.stationStep, { topo, rot, offset: result.offset });
+  };
   const heading = (list) => {
     let sx = 0, sy = 0, sm = 0, a = 0;
     for (const m of list) {
@@ -434,17 +469,18 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       sx += -m.n[0] / nz * m.a; sy += -m.n[1] / nz * m.a; sm += Math.hypot(m.n[0], m.n[1]) / nz * m.a; a += m.a;
     }
     const g = Math.hypot(sx, sy);
-    if (sm / a < TRACED.level || g / sm < TRACED.coherent) {   // level, or headings that cancel: the long axis
+    if (sm / a < TRACED.level) return { u: acrossBridge(list), coherence: 1, slope: sm / a, level: true };
+    if (g / sm < TRACED.coherent) {   // headings that cancel: the long axis
       let cx = 0, cy = 0; for (const m of list) { cx += m.i; cy += m.j; } cx /= list.length; cy /= list.length;
       let xx = 0, xy = 0, yy = 0; for (const m of list) { const dx = m.i - cx, dy = m.j - cy; xx += dx * dx; xy += dx * dy; yy += dy * dy; }
       const t = 0.5 * Math.atan2(2 * xy, xx - yy);
-      return { u: [Math.cos(t), Math.sin(t)], coherence: sm / a < TRACED.level ? 1 : g / sm, slope: sm / a };
+      return { u: [Math.cos(t), Math.sin(t)], coherence: g / sm, slope: sm / a };
     }
     return { u: [sx / g, sy / g], coherence: g / sm, slope: sm / a };
   };
   const c = TRACED.cell, O = TRACED.overrun;
   const layArea = (S, list, shared) => {
-    const h = shared?.h ?? heading(list), [ux, uy] = h.u, vx = -uy, vy = ux;
+    const h = shared?.h ?? S.h ?? heading(list), [ux, uy] = h.u, vx = -uy, vy = ux;
     TARGET = sheetZ(S);
     const A = list.map((m) => (m.i * ux + m.j * uy) * c), C = list.map((m) => (m.i * vx + m.j * vy) * c);
     let c0 = mn(C), c1 = mx(C);
@@ -473,7 +509,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       const on = A.filter((_, idx) => Math.abs(C[idx] - off) < 1.5);
       if (!on.length) continue;
       const a0 = mn(on) - O, a1 = mx(on) + O;
-      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0);
+      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0, { toWalls: h.level });
     }
     // in-between fins: half a step between two fins, only along stretches where they run
     // more than infillDeg off downhill -- across a slope the gap along its level line is
@@ -740,15 +776,19 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   for (const l of owners.values()) {
     for (let x = 0; x < l.length; x++) for (let y = x + 1; y < l.length; y++) { const key = l[x] * 100003 + l[y]; both.set(key, (both.get(key) ?? 0) + 1); }
   }
+  // (a level surface shares only with level ones turned the same way: a sloped one's
+  // downhill and a level one's bridge direction are never averaged into each other)
+  for (const S of areas) S.h = heading([...S.own.values()]);
+  const sameKind = (A, B) => !A.h.level === !B.h.level && (!A.h.level || A.h.u[0] === B.h.u[0]);
   for (const [key, n] of both) {
     const a = Math.floor(key / 100003), b = key % 100003;
-    if (n >= TRACED.groupOverlap * Math.min(areas[a].own.size, areas[b].own.size)) par[find(b)] = find(a);
+    if (sameKind(areas[a], areas[b]) && n >= TRACED.groupOverlap * Math.min(areas[a].own.size, areas[b].own.size)) par[find(b)] = find(a);
   }
   const groups = new Map();
   areas.forEach((S, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(S); });
   for (const g of groups.values()) {
     if (g.length < 2) continue;
-    const all = g.flatMap((S) => [...S.own.values()]), h = heading(all), vx = -h.u[1], vy = h.u[0];
+    const all = g.flatMap((S) => [...S.own.values()]), h = g[0].h.level ? g[0].h : heading(all), vx = -h.u[1], vy = h.u[0];
     const C = all.map((m) => (m.i * vx + m.j * vy) * c), shared = { h, origin: (mn(C) + mx(C)) / 2 };
     for (const S of g) S.shared = shared;
   }
@@ -799,7 +839,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       if (props.length > n0 && share >= TRACED.bandHeld) for (const m of cellsOf) ringLeft.push([m.i * c, m.j * c, m.z - PROP.gap]);
       continue;
     }
-    const list = [...S.own.values()], h = heading(list);
+    const list = [...S.own.values()], h = S.h ?? heading(list);
     const rad = !S.shared && h.coherence < TRACED.coherent ? radial(list) : null;
     if (rad && rad.score > TRACED.radial) laySpokes(S, list, rad);
     else layArea(S, list, S.shared);

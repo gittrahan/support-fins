@@ -556,6 +556,19 @@ here: it stands on the slot's sill).
 | race | against the region's split tracks, like a small tube (`prop/rival.js`): the one holding more overhang stays, and the arc keeps a **tie** | the straight tracks often hold the same by the 12 mm reach while standing under a third of the strip |
 | result | the four test slots (Ø24–50, 1.2–2.5 mm walls, 20–40 mm wide): one wall each, Auto and Full, 95–100% of the ceiling right over it, top 0.2 mm under, flanks ≥ 0.7 mm off; the 864-case sweep byte-identical | |
 
+## Traced fins under a level ceiling — `web/fins/traced.js`
+
+Not printed yet as traced fins; the direction is local issue 038's coupon result (across
+the bridge holds at 4-8 mm spacing, along it fails at every spacing).
+
+| feature | value | rationale |
+|---|---|---|
+| level | mean slope under `TRACED.level` (**0.05**) | no downhill to run; the slicer bridges it |
+| direction | across the predicted bridge lines (`prop/bridge.js` `flatRunAxis`, the rows' rule) | the long axis, used before, ran along them on a housing's ceiling and on a plate of mounts |
+| groups | level sheets share a heading only with level ones turned the same way | a sloped sheet's downhill and a bridge direction are never averaged |
+| ends | `sideClear` (**0.35**) + 0.05 mm from a wall standing in the fin's way | a fin across the bridge runs into walls: left to the builder, an end against one refused the whole line or cut a whole station (1 mm) off it |
+| unchanged | narrow level strips (bands) keep their arcs along the strip | a turned strip gives stubs; not decided |
+
 ## Rim walls (Auto and Full) — `web/prop/rim.js`, `web/prop/judge.js`
 
 Not printed yet. Local issue 062 / #269: rows cross a patch one way, so along an edge
