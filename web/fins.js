@@ -33,6 +33,7 @@
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
  *   downhill.js   downhill walls kept only if the whole build is no worse (#25)
+ *   rimfins.js    Full coverage's fins under the free edges traced fins leave hanging
  *   traced.js     Traced fins (opts.traced, Auto and Full): long parallel fins per surface
  *
  * Each module imports only modules above it in this list and never fins.js.

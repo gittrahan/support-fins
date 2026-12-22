@@ -595,11 +595,19 @@ bridge there, so a rim may run along the bridge lines (Matthew).
 | result | cable reel upright 97.3 → 100% held (+28 g, 33 → 49 walls); 864-case sweep: 851 byte-identical, +7 g overall | |
 | switch | `opts.rimWalls === false` or `opts.raster === false`: off | |
 
-## Full coverage on traced fins — `web/fins/traced.js`
+## Full coverage on traced fins — `web/fins/traced.js`, `web/fins/rimfins.js`
 
-Full is Auto's traced fins, then the whole fill pass over the red still bare. `traced: false`,
-or Curved walls ticked, builds the region-by-region Full (the rows below on arc, rim and
-downhill walls). Separate walls also drops the traced cross fins.
+Full is Auto's traced fins, then a rim fin along each free edge they leave hanging, then the
+whole fill pass over the red still bare. `traced: false`, or Curved walls ticked, builds the
+region-by-region Full (the rows below on arc, rim and downhill walls). Separate walls also drops the traced cross fins.
+
+| feature | value | rationale |
+|---|---|---|
+| which edges | the Rim walls' free outlines of level regions (`rimTracks`) | a level ledge narrower than the fin spacing gets one fin down its middle, parallel to its free edge: within reach, and the lip hangs |
+| hanging | a station the judge (`prop/judge.js`) calls a cantilever or bare against the fins laid | the outline decides, not a layout race |
+| `RIMFIN.minRun` | **10 mm** | shorter stretches would be stubs |
+| `RIMFIN.joinGap` | **6 mm** of held stations does not part a rim fin (never with Separate walls) | longer connected fins |
+| `RIMFIN.arcTol` | **0.6 mm**: a piece that strays further from one line or arc is cut at its corner | each fin is built as a line or a 3-point arc |
 
 ## Downhill walls (Auto and Full) — `web/prop/downhill.js`, `web/fins/downhill.js`
 
