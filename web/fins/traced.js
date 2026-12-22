@@ -52,6 +52,7 @@ import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.
 import { buildSwayBraces, SWAY } from '../sway.js';
 import { insidePart } from '../inside.js';
 import { acrossBridge } from './levelhead.js';
+import { sameWay, splitLevelPatches } from './levelpatch.js';
 
 export const TRACED = {
   spacing: 9,        // mm between parallel fins at the default Coverage
@@ -170,7 +171,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
           // red lying flush on an up-facing face is inside the solid, not over air (a deck
           // modelled across the tops of its legs as overlapping boxes): no surface to hold
           const flush = hits(ci * TRACED.cell, cj * TRACED.cell).some((h) => h.nz > 0.5 && Math.abs(h.z - z) < 0.05);
-          lv.push((m = { z, zs: 0, ws: 0, xs: 0, ys: 0, n: [0, 0, 0], a: 0, i: ci, j: cj, flush }));
+          lv.push((m = { z, f, zs: 0, ws: 0, xs: 0, ys: 0, n: [0, 0, 0], a: 0, i: ci, j: cj, flush }));
         }
         if (m.flush) continue;
         m.zs += z * w; m.ws += w; m.z = m.zs / m.ws; m.xs += x * w; m.ys += y * w;
@@ -247,7 +248,24 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
                      keepClear: result.excludedSupportVolumes };
   const triangles = [], props = [];
   const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, ringsCapped: 0, bandsAsArea: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
-  let tines = 0, TARGET = null;
+  let tines = 0, TARGET = null, CUR = null;
+  // the sheet the next lines are laid for: their height, and its cut mates
+  const aim = (S) => { TARGET = sheetZ(S); CUR = S; };
+  // a cut is a border both sides keep to (fins/levelpatch.js): no fin of one piece runs
+  // over a mate's cells, or within the side clearance of a mate's fin
+  const pastCut = (x, y) => {
+    if (!CUR?.mates) return false;
+    const key = gk(Math.round(x / TRACED.cell), Math.round(y / TRACED.cell));
+    if (!CUR.own.has(key)) for (const T of CUR.mates) if (T !== CUR.of && T.own.has(key)) return true;
+    return nearMateFin(x, y, PROP.th + PROP.sideClear);
+  };
+  // (centre lines `gap` apart: PROP.th is the two half widths)
+  const nearMateFin = (x, y, gap) => props.some((q) => q.mates === CUR.mates && q.sheet !== (CUR.of ?? CUR)
+    && q.line.some((b, i) => {
+      const a = q.line[i - 1] ?? b, dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0;
+      return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) < gap;
+    }));
   const ringLeft = [];
   // below this the first layers self-support (draw.js squatWall: a squat wall needs minHeightSquat under the gap)
   const LOW = PROP.minHeightSquat + PROP.gap + 0.05;
@@ -347,6 +365,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       props.push({ line: r.top.map((q) => [q[0], q[1], q[2] - PROP.gap]), triRanges: [[lo, triangles.length]], height: r.height ?? 0, span: r.length ?? lenMm,
                    tines: r.tines ?? 0, seatingSkipped: r.seatingSkipped ?? 0, anchorsSkipped: r.anchorsSkipped ?? 0,
                    partAttached: !!r.partAttached, squat: !!r.squat, traced: kind,
+                   ...(CUR?.mates ? { mates: CUR.mates, sheet: CUR.of ?? CUR } : {}),
                    // (in a bore: Suggest orientation weighs these, as it does Auto's)
                    ...(r.partAttached && r.floors && inBoreWall(r.top, (i) => r.floors[i], topo, rot, result.offset) ? { inBore: true } : {}) });
       tines += r.tines ?? 0; stats.walls++; stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[kind] ?? 'cross']++;
@@ -435,7 +454,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   const run = (kind, at, len, extra = {}, maxArc = Infinity) => {
     const N = Math.ceil(len * 2), z = [];
     for (let i = 0; i <= N; i++) { const q = at(i / N); z.push(surfAt(q[0], q[1])); }
-    const ok = z.map((v, i) => Number.isFinite(v) && v > LOW && !inKeepOut(at(i / N)));
+    const ok = z.map((v, i) => Number.isFinite(v) && v > LOW && !inKeepOut(at(i / N)) && !pastCut(...at(i / N)));
     const emit = (a, b) => {
       const k = Math.max(1, Math.ceil((b - a) / N * len / maxArc));
       for (let j = 0; j < k; j++) piece(kind, at, len, (a + (b - a) * j / k) / N, (a + (b - a) * (j + 1) / k) / N, extra);
@@ -479,7 +498,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   const c = TRACED.cell, O = TRACED.overrun;
   const layArea = (S, list, shared) => {
     const h = shared?.h ?? S.h ?? heading(list), [ux, uy] = h.u, vx = -uy, vy = ux;
-    TARGET = sheetZ(S);
+    aim(S);
     const A = list.map((m) => (m.i * ux + m.j * uy) * c), C = list.map((m) => (m.i * vx + m.j * vy) * c);
     let c0 = mn(C), c1 = mx(C);
     let k, first;
@@ -565,7 +584,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     return { cx: cx * c, cy: cy * c, score: sc / sw };
   };
   const laySpokes = (S, list, ctr) => {
-    TARGET = sheetZ(S);
+    aim(S);
     const R = list.map((m) => Math.hypot(m.i * c - ctr.cx, m.j * c - ctr.cy)), r0 = mn(R), r1 = mx(R) + O;
     const N = Math.max(4, Math.round(2 * Math.PI * mx(R) / spacing));
     if (N > 720) return;   // (a centre fitted far off: no fan to lay, and never a hang)
@@ -694,7 +713,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       const f = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
       return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
     };
-    TARGET = sheetZ(S);
+    aim(S);
     const n0 = props.length;
     // arcs rib themselves, on the part too (#530: a tube's inner lip)
     run(kind, at, len, { braceTall: opts.tallRibs !== false, braceOnPart: true }, TRACED.maxArc);
@@ -765,6 +784,11 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   };
 
   // ---- lay every sheet, biggest first; areas overlapping in plan share a heading and grid
+  splitLevelPatches(sheets, shape, {
+    level: TRACED.level, bandHalf: TRACED.bandHalf, headingOf: heading,
+    cell: c, minRun: TRACED.minPiece + PROP.sideClear, tiny: TRACED.tinyArea,
+    acrossOf: (l) => acrossBridge(l, c, { topo, rot, offset: result.offset }),
+  });
   sheets.sort((p, q) => q.area - p.area);
   const areas = sheets.filter((S) => S.kind === 'area'), par = areas.map((_, i) => i);
   const find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
@@ -786,7 +810,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     const list = [...S.own.values()], h = heading(list);
     S.h = h.slope < TRACED.level ? { ...h, u: acrossBridge(list, c, { topo, rot, offset: result.offset }), level: true } : h;
   }
-  const parallel = (a, b) => Math.abs(a.u[0] * b.u[0] + a.u[1] * b.u[1]) > 0.999;
+  const parallel = (a, b) => sameWay(a.u, b.u);
   const share = (g, h) => {
     const C = g.flatMap((S) => [...S.own.values()]).map((m) => (m.j * h.u[0] - m.i * h.u[1]) * c);
     const shared = { h, origin: (mn(C) + mx(C)) / 2 };
@@ -876,12 +900,15 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
           if (n && !seen.has(k)) { seen.add(k); own.set(k, n); q.push(n); }
         }
       }
-      const F = shape({ own });
+      const F = shape({ own, mates: S.mates, of: S });
       if (F.kind !== 'band') continue;
       if (layBand(F, 'finger', TRACED.minFinger)) stats.sheets.finger++;
     }
   }
-  return { triangles, props, tines, stats, ringLeft, onPart };
+  for (const q of props) { delete q.mates; delete q.sheet; }
+  // what a cut left of each sheet, for the fill to judge on its own (tracedBuild)
+  const cutRest = sheets.filter((S) => S.cutRest).map((S) => [...S.own.values()].map((m) => [m.i * c, m.j * c, m.z, m.f]));
+  return { triangles, props, tines, stats, ringLeft, onPart, cutRest };
 }
 
 /** |signed volume| of a vertex-list soup ([x, y, z] per vertex, three per triangle), mm3. */
@@ -990,6 +1017,17 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
     || (leftRaw[ri].total >= TRACED.fillMin && leftRaw[ri].bare >= leftRaw[ri].total - 1e-6)
       ? [ri] : []
   )));
+  // a sheet cut round a level patch is two surfaces: the patch's fins don't speak for
+  // the rest, so the rest is put to the same share test by itself
+  if (t.cutRest.length) {
+    const held = reachOf(built.fins.flatMap((q) => q.line ?? []), fillReach(fillCov));
+    for (const rest of t.cutRest) {
+      const bare = rest.filter((p) => !held(p[0], p[1], p[2]));
+      if (bare.length < TRACED.fillShare * rest.length || bare.length < TRACED.fillMin) continue;
+      const faces = new Set(bare.map((p) => p[3]));
+      result.regions.forEach((g, ri) => { if (g.faces.some((f) => faces.has(f))) fillRegions.add(ri); });
+    }
+  }
   let fillWalls = 0;
   if (fillRegions.size) {
     const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true, keepOut: swayKeepOut }, built);
