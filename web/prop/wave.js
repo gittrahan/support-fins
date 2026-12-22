@@ -15,8 +15,8 @@
  *  - a wall with a station standing on the part fades out at its bottom too: its foot
  *    follows that floor to 0.2 mm, so it stays where it was measured.
  *  - off is 0 at both ends (over WAVE.endH), so an end keeps the clearance it had.
- *  - the phase comes from the plate, not the wall, so parallel fins wave in step and
- *    keep their spacing.
+ *  - the phase comes from the plate, not the wall, so parallel fins wave in step along
+ *    their middles. Where one ends beside another they don't: the caller measures that.
  * The mesh is cut at the stations and the fade's edges first, each shared edge the same
  * way from both sides, so a closed solid stays closed, cutouts included.
  *
@@ -29,7 +29,7 @@ import { PROP } from './config.js';
 
 export const WAVE = {
   amps: [1.5, 1.0, 0.6], // mm either side of the line: the first that clears is built, else flat
-  length: 20,        // mm per wave: 1.5 mm turns no tighter than ~6.8 mm, wider than the 3 mm foot
+  length: 20,        // mm per wave: 1.5 mm turns no tighter than ~3.5 mm (where it comes in at an end), wider than the 3 mm foot
   endH: 8,           // mm at each end over which the wave comes in
   fadeH: 4,          // mm of height over which it fades to straight
   tipClear: 0.5,     // mm kept straight under the tip taper

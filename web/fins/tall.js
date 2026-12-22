@@ -84,20 +84,26 @@ export function planGrid() {
       }
       return hit;
     },
-    /** The tags of the supports within sideClear of `vs`, `own` aside (fins/wavy.js). */
-    touching(vs, own = undefined) {
-      const pad = PROP.sideClear, tags = new Set();
-      for (let n = 0; n + 2 < vs.length; n += 3) {
+    /** Does `vs` come within sideClear of a support (not `own`) anywhere `may(tag, x, y, z)`
+     *  doesn't allow it? x, y: the ~1 mm piece's middle, z: the
+     *  height up to which the two run side by side (fins/wavy.js). */
+    meets(vs, own, may) {
+      const pad = PROP.sideClear;
+      let hit = false;
+      for (let n = 0; n + 2 < vs.length && !hit; n += 3) {
         pieces(vs[n], vs[n + 1], vs[n + 2], (x0, y0, x1, y1, zLo, zHi) => {
+          if (hit) return;
           cellsOf(x0 - pad, y0 - pad, x1 + pad, y1 + pad, (k) => {
+            if (hit) return;
             for (const o of cells.get(k) ?? []) {
-              if (o[6] !== own && !tags.has(o[6]) && o[4] <= zHi + pad && zLo <= o[5] + pad
-                && o[0] <= x1 + pad && x0 - pad <= o[2] && o[1] <= y1 + pad && y0 - pad <= o[3]) tags.add(o[6]);
+              if (o[6] !== own && o[4] <= zHi + pad && zLo <= o[5] + pad
+                && o[0] <= x1 + pad && x0 - pad <= o[2] && o[1] <= y1 + pad && y0 - pad <= o[3]
+                && !may(o[6], (x0 + x1) / 2, (y0 + y1) / 2, Math.min(zHi, o[5]))) { hit = true; return; }
             }
           });
         });
       }
-      return tags;
+      return hit;
     },
   };
 }

@@ -11,6 +11,7 @@ import { paintedLines, PAINT } from '../paintwalls.js';
 import { GUSSET, gussetAt, gussetDir, sideNormal } from '../gusset.js';
 import { arcThrough, arcStations } from '../drawarc.js';
 import { planGrid } from '../fins/tall.js';
+import { padUnder, waveRoom } from '../fins/wavy.js';
 import { boxGrid } from '../fins/fill.js';
 import { clickStep, shapeOr } from './drawshape.js';
 import { swayAtFace, faceIsUpright, faceTakesAnchor } from '../sway.js';
@@ -306,11 +307,22 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
     gridded = out.length;
     return !ribGrid.hits(rib);
   };
-  // A wavy wall may touch only what it already touches flat (a wall drawn across it)
-  drawOpts.waveClear = (moved, flat) => {
-    ribGrid.add(out.slice(gridded));
-    gridded = out.length;
-    return !ribGrid.hits(moved) || ribGrid.hits(flat);
+  // A wavy wall keeps off Auto's supports and the walls drawn before it, crossings aside
+  // (fins/wavy.js waveRoom), each tagged by its record so its own line can be read.
+  let waveGrid = null, waved = 0, onPad, current = null;
+  drawOpts.waveClear = (moved, flat, line) => {
+    if (!waveGrid) {
+      waveGrid = planGrid();
+      for (const rec of built?.fins ?? []) {
+        if (!gone.has(rec.id)) for (const [a, b] of rec.triRanges ?? []) waveGrid.add(built.triangles.slice(a, b), rec);
+      }
+      if (built?.padTriangles?.length) onPad = padUnder(built.padTriangles);
+    }
+    for (; walls[waved] !== current; waved++) {   // the walls stood before this one
+      const w = walls[waved];
+      waveGrid.add(out.slice(w.triStart * 3, w.triEnd * 3), w.info ?? w);
+    }
+    return waveRoom(waveGrid, null, line, (g) => g.line ?? g.top, onPad)(moved, flat);
   };
   const wa = new THREE.Vector3(), wb = new THREE.Vector3(), wm = new THREE.Vector3();
   const toArr = (v) => [v.x, v.y, v.z];
@@ -330,6 +342,7 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
     return gussetGrid;
   };
   for (const w of walls) {
+    current = w;
     // Each support remembers which triangles of the merged mesh are its own, so a
     // click on the mesh can be traced back to the support to select / remove.
     w.triStart = out.length / 3;

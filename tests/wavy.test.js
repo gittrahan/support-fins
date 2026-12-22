@@ -4,6 +4,8 @@
 // neighbours, carries its ribs, and a wall it can't bend is left exactly as it was.
 import { analyze, assert, assertClose, blockTopo, buildTopology, fins, insideCount, isClosed, isOriented, prop, rotY } from './_util.js';
 import { bendWall, seatFrame, WAVE, waveFrame, waveWall } from '../web/prop/wave.js';
+import { waveRoom } from '../web/fins/wavy.js';
+import { planGrid } from '../web/fins/tall.js';
 import { solidClearance } from '../web/inside.js';
 const { PROP } = prop;
 const { drawnWall } = await import('../web/draw.js');
@@ -136,4 +138,26 @@ Deno.test('wavy: cutouts bend with the wall and stay closed', () => {
     assert(b.wavy.waved >= 4, `waved ${b.wavy.waved}`);
     for (const f of b.fins) if (f.wave) assert(isClosed(soup(b, f)), 'open');
   } finally { fins.applyTunables({ cutout: 'none' }); }
+});
+
+// one wall beside or across another, the second waved round the first
+const pair = (a, b) => {
+  const topo = blockTopo(-60, 60, -40, 40, 60, 64);
+  const o = { topo, rot: [1, 0, 0, 0, 1, 0, 0, 0, 1], offset: { x: 0, y: 0, z: 0 } };
+  const first = drawnWall([...a[0], 60], [...a[1], 60], topo.pos, 0, o);
+  const grid = planGrid(); grid.add(first.tris, first);
+  const room = (moved, flat, line) => waveRoom(grid, null, line, (g) => g.top)(moved, flat);
+  return { first, second: drawnWall([...b[0], 60], [...b[1], 60], topo.pos, 0, { ...o, wavy: true, waveClear: room }) };
+};
+
+Deno.test('wavy: beside a flat wall whose foot it already overlaps, bodies stay apart', () => {
+  const { first, second } = pair([[-9, 2], [9, 2]], [[-30, 0], [30, 0]]);
+  assert(first.ok && second.ok, 'walls');
+  const side = Math.max(...second.tris.filter((p) => p[2] > 2 && Math.abs(p[0]) < 9).map((p) => p[1]));
+  assert(side <= 2 - PROP.th / 2 - PROP.sideClear + 1e-6, `the body reaches y ${side.toFixed(2)}, its neighbour starts at 1.5`);
+});
+
+Deno.test('wavy: a wall across another keeps its wave and the crossing', () => {
+  const { second } = pair([[0, -30], [0, 30]], [[-30, 0], [30, 0]]);
+  assert(second.wavy, 'a crossing stopped the wave');
 });
