@@ -19,6 +19,7 @@
 import { bodyCut } from './prop/bodycut.js';
 import { seatPartWall } from './prop/foot-seat.js';
 import { arcStations, arcThrough, DRAW_MIN_RADIUS } from './drawarc.js';
+import { waveWall } from './prop/wave.js';
 import { PROP, PART_BAND, footFor, surfaceZsAt as gridZsAt, surfaceHitsAt as gridHitsAt, sweep, sweepSquat, braceWall, floorLine, moldLine, contourTop, lowerSag, settleTop, emitTines, tineStepFor, crestOn, crestPart, trimmedEnds } from './prop.js';
 import { withLevels } from './prop/levels.js';
 
@@ -187,6 +188,7 @@ export function drawnLine(a, b, tris, step = PROP.stationStep, band = Infinity, 
  * `opts.under`: follow only down-facing surfaces (drawnLine) -- the fill pass's walls;
  *   a line with none over any station is refused, "no surface found" (#475).
  * `opts.plateOnly`: never stand on the part; a line with part under it is refused (#218).
+ * `opts.wavy`: bend the body into a wave below the tip (prop/wave.js; `wavy` says it took).
  * `opts.brace`: a wall that stands on the plate over BRACE.aspect x its length gets
  *   ribs at the plate (prop/brace.js; `braces` counts them). `opts.braceTall`: one
  *   over BRACE.tallH, or over BRACE.slimH and aspect x its length, gets face ribs
@@ -233,8 +235,21 @@ function drawnWallOn(a, b, tris, zBed, opts) {
                 tineStepFor(opts.tineDensity), minTop, opts.layerHeight ?? PROP.tineH)
     : 0;
   const withBraces = (line, floorZ) => opts.brace || opts.braceTall
-    ? braceWall(line, floorZ, tris, zBed, out, opts.braceClear, { slim: !!opts.brace, tall: !!opts.braceTall, onPart: !!opts.braceOnPart })
+    ? braceWall(line, floorZ, tris, zBed, out, opts.braceClear, { slim: !!opts.brace, tall: !!opts.braceTall, onPart: !!opts.braceOnPart, shift: wave && line.map((p) => wave.shift(p[0], p[1])) })
     : 0;
+  // Wavy fins (prop/wave.js, `opts.wavy`): bends the wall standing in `out` from `from` on,
+  // after its cut check and before its ribs, which stand on the bent body. Clear of the
+  // part, and of other supports by `opts.waveClear(moved, flat)`; else it stays flat.
+  let wave = null;
+  const withWave = (line, floors, from) => {
+    if (!opts.wavy) return;
+    const flat = out.slice(from);
+    wave = waveWall(flat, line, floors, opts.topo ? { topo: opts.topo, rot: opts.rot, offset: opts.offset } : null,
+      (moved) => !opts.waveClear || opts.waveClear(moved, flat));
+    if (!wave) return;
+    out.length = from;
+    for (const p of wave.tris) out.push(p);
+  };
   // A built body that runs inside the part (prop/bodycut.js) is refused, saying where and
   // over which stations, so a caller that may build two walls can part it there
   // (fins/stepsplit.js). Needs the topology; the live preview omits it and stays as drawn,
@@ -298,9 +313,10 @@ function drawnWallOn(a, b, tris, zBed, opts) {
       // no flange there, it is the one that most needs a brace (Isaac's hands)
       const braceTop = seated.route ? seated.top : topPA;
       const braceFloor = seated.route ? seated.floor : floor;
+      if (!seated.route) withWave(topPA, floor.map((q) => q[2]), before);
       const braces = withBraces(braceTop, (i) => braceFloor[i][2]);
       const tines = withTines(topPA);
-      return { ok: true, tris: out, length: len, height, partAttached: true, seatingSkipped: seated.seatingSkipped ?? 0, anchorsSkipped: seated.anchorsSkipped ?? 0, tines, braces, top: braceTop,
+      return { ok: true, tris: out, length: len, height, partAttached: true, seatingSkipped: seated.seatingSkipped ?? 0, anchorsSkipped: seated.anchorsSkipped ?? 0, tines, braces, ...(wave ? { wavy: true } : {}), top: braceTop,
                floors: braceFloor.map((f) => f[2]) };
     }
   }
@@ -359,9 +375,10 @@ function drawnWallOn(a, b, tris, zBed, opts) {
   if (cut) return cut;
   let height = 0;
   for (const p of line) height = Math.max(height, p[2] - PROP.gap - zBed);
+  withWave(line, line.map(() => zBed), plateAt);
   const braces = withBraces(line, () => zBed);
   const tines = withTines(line);
-  return { ok: true, tris: out, length: len, height, tines, braces, top: line, floors: line.map(() => zBed) };
+  return { ok: true, tris: out, length: len, height, tines, braces, ...(wave ? { wavy: true } : {}), top: line, floors: line.map(() => zBed) };
 }
 
 /**

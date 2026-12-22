@@ -409,6 +409,24 @@ and gets ribs at the plate. Only these numbers are new; the rest are the wall's 
 | clearance | `sideClear` (0.35) off the part, out past the tip; off every other support (joined flanges allowed, as fill walls) | a fused rib doesn't break away |
 | order | after every fill wall is placed | ribs built as walls went in took plate the next walls needed (Isaac 12 → 10 walls) |
 
+## Wavy fins (Wavy fins, off by default) — `web/prop/wave.js`, `web/fins/wavy.js`
+
+Not from the video. A straight wall's body bent into a sine, like corrugated card, once
+every wall is placed: the same walls, contact line, gap and tines as the flat build, for
+~5% more plastic in a bent wall. Beam arithmetic on the section, not a print: ~40x a flat
+0.6 mm sheet's stiffness across its thin side at 1.5 mm. **Not print-tested yet.**
+
+| what | number | why |
+|---|---|---|
+| amplitude | `WAVE.amps` 1.5, then 1.0, then 0.6 mm either side | stiffness goes with depth squared; a tight spot takes the shallower wave, then stays flat |
+| wavelength | `WAVE.length` 20 mm, phase from the plate | turns no tighter than ~6.8 mm, so the 3 mm foot never folds; parallel fins wave in step and keep their spacing |
+| straight at the top | tip taper + `tipClear` 0.5, then fades in over `fadeH` 4 mm | contact, gap and tines don't move; ~20° off upright, no overhang |
+| straight at the bottom | `footClear` 2 mm + the same fade, only on a wall with a station on the part | its foot is molded to that floor |
+| ends | the wave comes in over `endH` 8 mm | an end keeps the clearance it had |
+| left flat | under `minLen` 20 mm long or `minH` 15 mm tall, a line that already curves, a wall with ribs in its mesh | too short to hold a wave, too low to sway, or stiff already |
+| clearance | no triangle nearer the part than `sideClear` unless it already was; touches no support it didn't touch flat | a cross fin's crossing stays, nothing new fuses |
+| order | after sway braces, before the tall-wall ribs | ribs stand on the bent body |
+
 ## Tall-wall ribs (Brace tall walls) — `web/fins/tall.js`, `web/prop/brace.js`
 
 Not printed yet. A user: "you're definitely going to want some sort of bracing for fins

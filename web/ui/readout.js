@@ -380,6 +380,7 @@ function updateFinReadout(built, ms) {
   const removedTxt = removedN ? ` (${t('{n} removed', { n: removedN })})` : '';
   const sw = built.sway;
   const ribTxt = built.tallRibs ? ` · ${tn('{n} wall rib', '{n} wall ribs', built.tallRibs)}` : '';
+  const wavyTxt = built.wavy?.waved ? ` · ${t('{n} wavy', { n: built.wavy.waved })}` : '';
   const swayTxt = sw?.count
     ? `${autoTxt || drawnTxt ? ' + ' : ''}${tn('{n} sway brace', '{n} sway braces', sw.count)}`
       + (sw.tines ? ` · ${t('{n} brace tines', { n: sw.tines })}` : '')
@@ -392,7 +393,7 @@ function updateFinReadout(built, ms) {
   const bridgedOnly = bridged > 0 && !n && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
     && lastResult?.regions.length === 0 && !built.unserved && !built.floating?.length
     && !(built.seating?.kind === 'point' && !built.pad);
-  box.textContent = (autoTxt + ribTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded
+  box.textContent = (autoTxt + ribTxt + wavyTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded
     ? (built.leftBare?.regions
       ? t('none: every overhang is marked Leave bare')
       : tn('none needed: small hole left for bridging', 'none needed: small holes left for bridging', built.smallHoleRegions))

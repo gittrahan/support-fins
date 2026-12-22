@@ -47,6 +47,7 @@ import { FIN } from './fins/config.js';
 import { buildPad, PAD } from './fins/pad.js';
 import { bedContact, forgetSeated, seatedPartTris, seatingOf } from './fins/seating.js';
 import { braceTallWalls } from './fins/tall.js';
+import { waveWalls } from './fins/wavy.js';
 import { lastResortWalls } from './fins/shortwalls.js';
 import { bareArea, fillCoverage, heldRegions } from './fins/fill.js';
 import { findIslands } from './islands.js';
@@ -160,6 +161,8 @@ export function applyTunables(t = {}) {
  *                      (a slicer plugin). Tines, the crest and the bed pad then sit
  *                      on those layers instead of the uniform layerHeight grid.
  *                      Left out (the site): the grid, as before.
+ * @param opts.wavyFins bend the walls into a wave below their tips (fins/wavy.js); off
+ *                      by default. built.wavy says how many of the walls took it.
  * @param opts.leaveBare points on the part ([x, y, z], the topology's frame) whose
  *                      overhang is to print unsupported (fins/leavebare.js): Auto and
  *                      Full place nothing there. built.leftBare says what they marked.
@@ -184,6 +187,9 @@ function buildFinsLevelled(topo, result, rot, opts) {
     : leaveBare ? Uint8Array.from(result.coverageClasses, (c) => (c === HOLE ? 1 : 0)) : result.excludedSupportFaces;
   // what the user left bare, said apart from what no wall could reach (ui/readout.js)
   built.leftBare = leaveBare ? { regions: result.leftBareRegions, area: maskArea(topo, leaveBare), mask: leaveBare } : null;
+  // Wavy fins (fins/wavy.js): off unless asked for. Turned walls are rebuilt from their
+  // own recipe below, so they stay flat.
+  if (opts.mode !== 'draw' && opts.wavyFins === true && !opts.turning) waveWalls(topo, result, rot, built);
   // Tall walls get face ribs, last, around everything placed (fins/tall.js). Draw
   // ribs its own walls on the page (draw.js braceTall).
   if (opts.mode !== 'draw' && opts.tallRibs !== false) braceTallWalls(topo, result, rot, built);

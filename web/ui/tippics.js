@@ -246,6 +246,11 @@ export const TIP_PICS = {
     + '<rect class="tp-sup" x="116" y="16" width="8" height="102"/>'
     + '<path class="tp-sup" d="M116 118 L84 118 L116 50 Z"/><path class="tp-sup" d="M124 118 L156 118 L124 50 Z"/>'),
 
+  // Wavy fins: a fin seen from the side and above, flat (dashed) and waved.
+  'wavy-fins': svg(slab(20, 220, 6, 10)
+    + '<path class="tp-sup" d="M24 72 Q48 44 72 72 T120 72 T168 72 T216 72 L216 82 Q192 110 168 82 T120 82 T72 82 T24 82 Z"/>'
+    + '<line class="tp-mark" x1="24" y1="77" x2="216" y2="77"/>'),
+
   // Brace walls above: walls over this height get ribs; shorter ones don't.
   'tall-ribs-height': svg(BED
     + '<rect class="tp-sup" x="56" y="70" width="8" height="48"/>'

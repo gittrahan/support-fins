@@ -52,6 +52,7 @@ export function drawWall(positions, a, b, options = {}) {
     // the print's layer boundaries, for this wall only; null: the layerHeight grid
     levels: opts.levels ?? null,
     plateOnly: opts.plateOnly, topo, rot: IDENTITY3, offset: off,
+    wavy: opts.wavyFins === true,         // off unless asked for (prop/wave.js)
     braceTall: opts.tallRibs !== false,   // tall walls get face ribs, as on the site (prop/brace.js)
   });
   if (!r.ok) return { ok: false, reason: r.reason };

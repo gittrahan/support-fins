@@ -170,6 +170,7 @@ export function braceCrossRib(out, tris, o, d, zBed, height, maxReach, lean, cle
  * `kinds`: which rules may fire -- `slim` (over BRACE.aspect x its length: ends and a
  * face pair), `tall` (over BRACE.tallH, or over BRACE.slimH and aspect x its length:
  * face pairs along it) and `onPart` (stations standing on the part take ribs too).
+ * `kinds.shift`: per station, how far a wavy wall's body stands off its line (prop/wave.js).
  */
 export function braceWall(top, floorZ, tris, zBed, out, clear = () => true, kinds = { slim: true }) {
   const n = top.length;
@@ -204,7 +205,8 @@ export function braceWall(top, floorZ, tris, zBed, out, clear = () => true, kind
     const stem = Math.min(rise * (top[i][2] - PROP.gap - base), top[i][2] - PROP.gap - PROP.tipH - 1 - base);
     if (stem < PROP.baseH + 1) continue;
     for (let reach = reach0; reach >= BRACE.minReach; reach /= 2) {
-      const r = rib(tris, [top[i][0], top[i][1]], d, base, stem, reach, PROP.th, onPart ? fz : null);
+      const [ox, oy] = kinds.shift?.[i] ?? [0, 0];
+      const r = rib(tris, [top[i][0] + ox, top[i][1] + oy], d, base, stem, reach, PROP.th, onPart ? fz : null);
       if (r && clear(r)) { out.push(...r); built++; break; }
     }
   }
