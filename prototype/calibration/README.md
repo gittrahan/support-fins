@@ -106,6 +106,15 @@ tall walls (if R50's free upper half still wobbles, the rise goes up). If every 
 stands at 120 mm, the knob stays off.
 - **waiting on print.**
 
+### wavy/ -- does a waved fin stand tall better than a flat or a ribbed one? (Wavy fins, prop/wave.js)
+Six free-standing 120 mm walls, 60 mm long and 0.6 mm thick (Auto's fin), thin side facing
+a bed slinger's Y, fast (200 mm/s, 10000 mm/s2). Two of each, mirrored so the place on the
+plate can't pass for the kind. Bars on the plate at the left end: 1 FLAT, 2 RIBS
+(`BRACE.tallRise`), 3 WAVY (1.5 mm either side, 20 mm long). Score each: stood / fell; the
+height where a fingernail first catches; how far the top gives when pushed; snaps off clean.
+If FLAT is clean to the top the plate says nothing: run it faster. `build.js` needs no gen.py.
+- **waiting on print.**
+
 ### foot/ -- how should a wall on the part meet the part?
 Six ledges 15 mm up, a 12 mm wall under each, 1 mm in from the free edge. Ledge k
 carries k dots (`print/` is the as-printed build, from commit a2e5a80 which still had teeth): 1 welded (the old default), 2 gap 0.2, 3 gap 0.3, 4 teeth every 3 mm,
