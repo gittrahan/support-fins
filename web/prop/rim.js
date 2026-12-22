@@ -38,21 +38,26 @@ export const RIM = {
   // its edges (the flush end rows, #143/#269); a rim round a tilted face just
   // rings it with walls (tube X25: 8 for 4).
   levelDeg: 10,
+  // deg between an edge's two faces for a SLOPED region's edge to count: its outline
+  // is mostly where the surface just steepens past the angle, which hangs nothing
+  sharpDeg: 45,
 };
 
 /**
  * The rim tracks for a region (`faces`, its seated triangles `regionTris`), or []
- * when it has no free edge.
+ * when it has no free edge. `anySlope`: a sloped region's sharp free edges too -- for a
+ * caller that lays a rim only where the edge still hangs (fins/rimfins.js), so a
+ * face whose walls already run to its edges gets no ring of them.
  */
-export function rimTracks(topo, result, rot, faces, regionTris, step = PROP.stationStep) {
+export function rimTracks(topo, result, rot, faces, regionTris, step = PROP.stationStep, { anySlope = false } = {}) {
   const level = -Math.cos((RIM.levelDeg * Math.PI) / 180), n = topo.nrm;
   let flat = 0, all = 0;
   for (const f of faces) {
     all += topo.area[f];
     if (rot[2] * n[f * 3] + rot[5] * n[f * 3 + 1] + rot[8] * n[f * 3 + 2] <= level) flat += topo.area[f];
   }
-  if (flat < all / 2) return [];
-  const segs = freeEdges(topo, result, rot, new Set(faces));
+  if (flat < all / 2 && !anySlope) return [];
+  const segs = freeEdges(topo, result, rot, new Set(faces), flat < all / 2 ? RIM.sharpDeg : 0);
   const tracks = [];
   const gap = Math.max(1, Math.round(RIM.pieceGap / step));
   for (const chain of chains(segs)) {
@@ -99,9 +104,11 @@ export function clipToRim(rows, rim) {
   return out.filter((t) => t.length >= PROP.minStations);
 }
 
-// the patch's free outline edges, seated: [[p, q], ...]
-function freeEdges(topo, result, rot, own) {
-  const { pos, adjA, adjB } = topo, off = result.offset;
+// the patch's free outline edges, seated: [[p, q], ...]. `sharp` > 0: only where the
+// two faces turn by more than that many degrees
+function freeEdges(topo, result, rot, own, sharp = 0) {
+  const { pos, adjA, adjB, nrm } = topo, off = result.offset;
+  const turn = Math.cos((sharp * Math.PI) / 180);
   const S = (o) => seat(pos, o, rot, off, [0, 0, 0]);
   const segs = [];
   for (let k = 0; k < adjA.length; k++) {
@@ -111,6 +118,7 @@ function freeEdges(topo, result, rot, own) {
     // the overhang carries on -- unless only as a sliver the engine drops (the lower
     // half of a rounded edge: the reel's round lip, beyond the flat patch's edge)
     if (result.over[n] && result.kept[n]) continue;
+    if (sharp && nrm[o * 3] * nrm[n * 3] + nrm[o * 3 + 1] * nrm[n * 3 + 1] + nrm[o * 3 + 2] * nrm[n * 3 + 2] > turn) continue;
     const shared = sharedEdge(pos, o, n);
     if (!shared) continue;
     const [p, q] = shared.map(S);

@@ -6,8 +6,10 @@
  * level ledge narrower than the spacing gets one fin down its middle, parallel to
  * the edge, and the edge hangs past it with nothing to bridge to -- every point
  * within reach, and the lip still curls (the judge, prop/judge.js, calls it a
- * cantilever). So the outline decides: prop/rim.js traces a level region's free
- * edges in pieces that can be pulled out, and a fin goes along each stretch of one
+ * cantilever). The same happens along the side of a slope, where the fins run
+ * beside the edge and the line grid stops short of it. So the outline decides:
+ * prop/rim.js traces a region's free edges, level or sloped (sharp ones), in pieces that can be
+ * pulled out, and a fin goes along each stretch of one
  * that no fin laid so far holds. A rim on a free edge takes precedence; no layout
  * is raced against it.
  */
@@ -66,7 +68,7 @@ export function rimRuns(topo, result, rot, tris, walls, { join = true } = {}) {
   for (const region of result.regions) {
     const regionTris = [];
     for (const f of region.faces) for (let k = 0; k < 9; k++) regionTris.push(tris[f * 9 + k]);
-    for (const track of rimTracks(topo, result, rot, region.faces, regionTris)) {
+    for (const track of rimTracks(topo, result, rot, region.faces, regionTris, undefined, { anySlope: true })) {
       const hangs = track.map(([x, y, z]) => { const c = held(x, y, z); return c === 'cant' || c === 'bare'; });
       // runs of hanging stations, held gaps under joinGap bridged
       let from = null, to = null, hung = 0;
