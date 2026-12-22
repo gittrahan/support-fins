@@ -44,6 +44,11 @@ Deno.test('full traced: `traced: false` and ticked Curved walls build the region
     const b = fins.buildFins(t, res, r, { ...OPTS, mode: 'full', ...extra });
     assert(b.mode === 'full' && !b.traced && b.fill, JSON.stringify(extra));
   }
+  // and Curved walls judges its curves against that same Full, not against the traced one
+  const curved = fins.buildFins(t, res, r, { ...OPTS, mode: 'full', curvedWalls: true });
+  const old = fins.buildFins(t, res, r, { ...OPTS, mode: 'full', curvedWalls: true, traced: false });
+  assert(curved.triangles.length === old.triangles.length
+    && curved.triangles.every((v, i) => v.every((x, k) => x === old.triangles[i][k])), 'ticked Curved walls differs from the old Full');
 });
 
 Deno.test('full traced: a part seated on a point with the pad off gets no walls', () => {
