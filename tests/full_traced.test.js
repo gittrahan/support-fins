@@ -116,3 +116,10 @@ Deno.test('full traced: a fin on a steep face runs down to the floor, leaving no
     assert(b.bare.area < 1, `${name}: ${b.bare.area.toFixed(0)} mm2 bare`);
   }
 });
+
+Deno.test('full traced: a slope\'s sharp side edge past the last fin gets a rim fin', () => {
+  const t = loadModel('ushape'), r = rotX(30), res = analyze(t, 45, r);
+  const b = fins.buildFins(t, res, r, { ...OPTS, mode: 'full' });
+  assert(b.props.some((q) => q.traced === 'rim'), 'no rim fin');
+  assert(judge(t, res, r, b).cant < 20, `${judge(t, res, r, b).cant.toFixed(0)} mm2 cantilevered`);
+});
