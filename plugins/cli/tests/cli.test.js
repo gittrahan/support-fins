@@ -251,7 +251,8 @@ Deno.test('cli: --mode full is the website\'s Full coverage', async () => {
   const mine = computeFins(pose(readSTL(LBRACKET), [0, 35, 0]), { mode: 'full' }).triangles;
   const site = Float32Array.from(web.triangles.flat(2));
   assert(site.length > 0 && site.every((v, i) => v === mine[i]), 'Full walls differ from the site\'s');
-  assert(r.stats.braces > auto.braces, `Full ${r.stats.braces} walls, Auto ${auto.braces}`);
+  // (Full is Auto's fins plus whatever they leave red -- nothing on this part)
+  assert(r.stats.braces >= auto.braces, `Full ${r.stats.braces} walls, Auto ${auto.braces}`);
 });
 
 Deno.test('cli: flags reach the engine in the site\'s units', async () => {

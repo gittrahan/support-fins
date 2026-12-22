@@ -8,7 +8,7 @@ import { loadModel, analyze, fins, insideCount, rotX, assert } from './_util.js'
 
 const { headingField } = await import('../web/fins/field.js');
 
-const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2, mode: 'full' };
+const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2, mode: 'full', traced: false };
 const build = (name, rot, o = {}) => {
   const topo = loadModel(name), res = analyze(topo, 45, rot);
   return { topo, res, b: fins.buildFins(topo, res, rot, { ...OPTS, ...o }) };
@@ -50,7 +50,7 @@ Deno.test('rows: no row is inside the part, and rows keep sideClear off every ot
   // tines off: a tine's end kisses the surface, so its vertices sit ON it
   const rot = rotX(40);
   const { topo, res, b } = build('sphere', rot, { tines: false });
-  const a = fins.buildFins(topo, res, rot, { ...OPTS, tines: false, mode: 'auto', traced: false });
+  const a = fins.buildFins(topo, res, rot, { ...OPTS, tines: false, mode: 'auto' });
   assert(b.fill.rows > 0);
   const n = insideCount(topo, rot, res.offset, b.triangles.slice(a.triangles.length));
   assert(n === 0, `${n} fill vertices inside the part`);

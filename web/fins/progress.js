@@ -46,7 +46,9 @@ export const budgetUsed = (s) => Math.min(1, Math.max(s.walls / FILL.maxWalls, s
  * unless the phase changes). `now` is injectable for tests.
  */
 export function liveProgress(opts, post, { now = () => performance.now(), every = 100 } = {}) {
-  const builds = opts.downhill === undefined && opts.raster !== false ? 2 : 1;
+  // (traced fins, the default, build once: fins.js)
+  const traced = opts.traced !== false && opts.curvedWalls !== true;
+  const builds = !traced && opts.downhill === undefined && opts.raster !== false ? 2 : 1;
   const runs = opts.longWalls !== false && (opts.coverage ?? 0.5) >= FILL.sparseBelow ? 2 : 1;
   const per = 1 + 2 * runs, total = builds * per;
   let autos = 0, fills = 0, frac = 0, last = -Infinity, phase = 'auto', shown = 0;

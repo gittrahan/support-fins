@@ -33,6 +33,8 @@
  * leaning face the walls don't hold, then the fill pass (fill.js) under a region they
  * left mostly bare -- a lattice's struts, a surface no line fitted. A gap the lines
  * missed by a little is not filled: that scatters stubs, the look this replaces.
+ * FULL COVERAGE (mode 'full') is this build with, in place of that fallback, the whole
+ * fill pass: every red face gets something there.
  *
  * THICKNESS. Traced fins are one line: TRACED.thFrac of the wall width (0.6 of the
  * 1.0 mm two-line wall at a 0.4 nozzle, which the slicer lays as one 0.6 line). On a
@@ -88,6 +90,8 @@ export const TRACED = {
   gripZ: 5,
 };
 
+// a wall's kind (`traced`) -> its count in stats (a cross fin's is `cross`)
+const KIND = { fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' };
 const gk = (i, j) => i * 100003 + j;
 const mn = (a) => a.reduce((p, q) => (q < p ? q : p), Infinity);
 const mx = (a) => a.reduce((p, q) => (q > p ? q : p), -Infinity);
@@ -350,7 +354,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
         if (props.length > n0) {
           if (globalThis.__TINECAP) globalThis.__TINECAP.length = k0;
           stats.walls -= props.length - n0;
-          for (const q of added) stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[q.traced] ?? 'cross']--;
+          for (const q of added) stats[KIND[q.traced] ?? 'cross']--;
           props.length = n0; triangles.length = m0; tines = c0;
         }
         stats.refused = JSON.parse(was); onPart = wasOn;
@@ -368,7 +372,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
                    ...(CUR?.mates ? { mates: CUR.mates, sheet: CUR.of ?? CUR } : {}),
                    // (in a bore: Suggest orientation weighs these, as it does Auto's)
                    ...(r.partAttached && r.floors && inBoreWall(r.top, (i) => r.floors[i], topo, rot, result.offset) ? { inBore: true } : {}) });
-      tines += r.tines ?? 0; stats.walls++; stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[kind] ?? 'cross']++;
+      tines += r.tines ?? 0; stats.walls++; stats[KIND[kind] ?? 'cross']++;
       return;
     }
     // a low level ceiling beside a post: the squat wall's brim lands in the post and is
@@ -431,7 +435,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
         if (props.length > n0) {
           if (globalThis.__TINECAP) globalThis.__TINECAP.length = k0;
           stats.walls -= props.length - n0;
-          for (const q of props.slice(n0)) stats[{ fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' }[q.traced] ?? 'cross']--;
+          for (const q of props.slice(n0)) stats[KIND[q.traced] ?? 'cross']--;
           props.length = n0; triangles.length = m0; tines = c0;
         }
       }
@@ -554,7 +558,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       }
     }
     // (the Brace tall walls box unticked, opts.tallRibs false: plain fins, no cross fins)
-    if (opts.tallRibs !== false && props.slice(before).some((q) => q.height > BRACE.tallH)) {
+    if (opts.tallRibs !== false && !opts.noCross && props.slice(before).some((q) => q.height > BRACE.tallH)) {
       const a0 = mn(A), a1 = mx(A), at = a1 - a0 > 40 ? [a0 + (a1 - a0) / 3, a0 + 2 * (a1 - a0) / 3] : [(a0 + a1) / 2];
       for (const s of at) {
         const e0 = c0 - O, e1 = c1 + O;
@@ -927,11 +931,12 @@ function meshVolume(tris) {
  *  wall width. Parallel and cross fins carry no face ribs (the cross fins tie them); arcs
  *  and spokes rib themselves (drawnWall braceTall, on the part too) and fill walls get tall.js's ribs as in Full.
  *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
- *  fill pass merged onto `built`. */
+ *  fill pass merged onto `built`. `opts.mode` 'full' is Full coverage (the header). */
 export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) {
   const withTines = opts.tines ?? true;
   const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
-  if (base.seating?.kind === 'point' && !base.pad) return { ...base, mode: 'auto' };
+  const full = opts.mode === 'full', mode = full ? 'full' : 'auto';
+  if (base.seating?.kind === 'point' && !base.pad) return { ...base, mode };
   // Sway on: where the braces will stand, before any fin takes their columns (they are
   // built last, in fins.js, against the walls placed here)
   let swayKeepOut;
@@ -940,15 +945,20 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
       layerHeight: opts.layerHeight, avoid: { walls: [] } });
     swayKeepOut = pre.ribs.map((r) => ({ foot: r.foot, need: r.halfW + SWAY.wallHalf + SWAY.clearance + PROP.th + 1 }));
   }
-  const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut });
+  // (Separate walls: no cross fins, which cross the fins they tie; tall fins rib instead)
+  const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut,
+    noCross: full && opts.separateWalls === true });
   const fin = (q, id, extra) => ({
     seatingSkipped: q.seatingSkipped ?? 0, anchorsSkipped: q.anchorsSkipped ?? 0, height: q.height, length: q.span,
     tines: q.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
     id, kind: 'prop', triRanges: q.triRanges, line: q.line, span: q.span, ...extra,
   });
   let built = {
-    ...base, mode: 'auto',
-    triangles: t.triangles, props: t.props, fins: t.props.map((q, i) => fin(q, i, { traced: q.traced, braces: [] })),
+    ...base, mode,
+    // (`braces`: tall.js leaves a fin that has them alone; Separate walls' fins have no
+    // cross fins, so it ribs them)
+    triangles: t.triangles, props: t.props,
+    fins: t.props.map((q, i) => fin(q, i, { traced: q.traced, ...(full && opts.separateWalls === true ? {} : { braces: [] }) })),
     tines: t.tines, servedRegions: [],
   };
   // fallback 1, Auto's wedges: a broad leaning face a vertical wall can't reach. Before
@@ -1003,15 +1013,15 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
     wedgeTines += w.tines;
   }
   if (wedgeTris.length) built = { ...built, triangles: [...built.triangles, ...wedgeTris], tines: built.tines + wedgeTines };
-  // fallback 2, the fill: only where the traced fins left a region mostly bare (a gap they
+  // fallback 2 (Auto), the fill: only where the traced fins left a region mostly bare (a gap they
   // missed by a little stays a gap -- filling it scatters stubs, the look this replaces).
   // At least the default density: a sparse slider must not starve a region they skipped.
   const fillCov = Math.max(coverage, FIN.coverDefault);
   // (a band its arcs mostly hold counts as held here: its gaps -- a capped ring's quarter,
   // a stretch the builder refused -- would only get stubs back from the fill)
-  const left = bareByRegion(topo, result, rot, { coverage: fillCov },
+  const left = full ? [] : bareByRegion(topo, result, rot, { coverage: fillCov },
     t.ringLeft.length ? { ...built, fins: [...built.fins, { kind: 'prop', line: t.ringLeft }] } : built);
-  const leftRaw = t.ringLeft.length ? bareByRegion(topo, result, rot, { coverage: fillCov }, built) : left;
+  const leftRaw = !full && t.ringLeft.length ? bareByRegion(topo, result, rot, { coverage: fillCov }, built) : left;
   const fillRegions = new Set(left.flatMap((r, ri) => (
     (r.bare >= TRACED.fillShare * r.total && r.bare >= TRACED.fillMin)
     || (leftRaw[ri].total >= TRACED.fillMin && leftRaw[ri].bare >= leftRaw[ri].total - 1e-6)
@@ -1029,10 +1039,16 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
     }
   }
   let fillWalls = 0;
-  if (fillRegions.size) {
+  if (!full && fillRegions.size) {
     const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true, keepOut: swayKeepOut }, built);
     fillWalls = f.fill.walls;
     built = { ...f, fill: undefined };
+  }
+  // Full coverage: the whole fill pass (fill.js) under whatever red is left, rows and
+  // island starts included -- so no fallback of its own first
+  if (full) {
+    opts.progress?.auto(built.triangles);   // a live build (progress.js): the fins are in
+    built = withFill({ ...opts, tines: withTines, coverage, keepOut: swayKeepOut }, built);
   }
   const fins = built.fins;
   const bare = bareAfterWedges(topo, rot, result, [], wedgeTris);

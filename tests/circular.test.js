@@ -96,15 +96,16 @@ Deno.test('circular: recognised small holes stay exempt beside a circular recess
   const hole = circularBore({ diameter: 4 }).map((v, i) => v + (i % 3 === 0 ? 100 : 0));
   // Exercise both region orders: automaticTargets filters hole regions before
   // the circular placement race indexes the remaining ones.
-  for (const mode of ['auto', 'full']) for (const parts of [[hole, recess], [recess, hole]]) {
-    const options = { mode, threshold: 70, coverage: 1, gap: 0.3,
+  const builds = [{ mode: 'auto' }, { mode: 'full' }, { mode: 'full', traced: false }];
+  for (const build of builds) for (const parts of [[hole, recess], [recess, hole]]) {
+    const options = { ...build, threshold: 70, coverage: 1, gap: 0.3,
       bedPad: false, tines: true, tineDensity: 1 };
     const single = computeFins(recess, options);
     const mixed = computeFins(Float64Array.from(parts.flatMap((p) => Array.from(p))), options);
     assert(mixed.stats.smallHoleRegions === 1, 'the neighbouring bore must stay exempt');
-    // (Full's walls are pinned exactly; Auto's traced fins are laid on a 1 mm grid, so
-    // a recess that a second part moves off whole millimetres gets its own layout)
-    if (mode === 'full') {
+    // (the region-by-region walls are pinned exactly; traced fins are laid on a 1 mm grid,
+    // so a recess that a second part moves off whole millimetres gets its own layout)
+    if (build.traced === false) {
       assert(mixed.stats.braces + mixed.stats.props === single.stats.braces + single.stats.props);
       assert(mixed.stats.tines === single.stats.tines);
     } else assert(mixed.stats.braces + mixed.stats.props > 0, 'the recess lost its walls');

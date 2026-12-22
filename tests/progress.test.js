@@ -7,7 +7,9 @@ import { loadModel, analyze, fins, rotX, assert } from './_util.js';
 
 const { liveProgress, stopOpts, flatTris } = await import('../web/fins/progress.js');
 
-const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2, mode: 'full' };
+// (`traced: false`: two downhill builds and many fill walls, so every part of the bar
+// runs; the traced default is pinned at the end)
+const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2, mode: 'full', traced: false };
 
 // The staircase at X40 (tests/fill.test.js's part): Auto leaves red the fill walls take.
 const topo = loadModel('staircase');
@@ -76,4 +78,26 @@ Deno.test('progress: stopOpts keeps a request that names its downhill build or t
   assert(stopOpts({}, 3).downhill === true);
   const o = stopOpts({ longWalls: true, progress: {} }, 4);
   assert(o.longWalls === false && o.fillStopAt === 4 && o.progress === undefined);
+});
+
+Deno.test('progress: Full on traced fins (the default) posts its fins first, builds nothing different and fills the bar once', () => {
+  const t = loadModel('hexprism'), r = rotX(30), a = analyze(t, 45, r);
+  const opts = { ...OPTS, traced: undefined };
+  const msgs = [];
+  let clock = 0;
+  const progress = liveProgress(opts, (m) => msgs.push(m), { now: () => (clock += 50) });
+  const built = fins.buildFins(t, a, r, { ...opts, progress });
+  const alone = fins.buildFins(t, a, r, opts);
+  assert(same(flatTris(alone.triangles), flatTris(built.triangles)), 'fin triangles changed');
+  assert(msgs.filter((m) => m.type === 'auto').length === 1, 'one post of the fins');
+  const posted = msgs.filter((m) => m.type === 'wall');
+  assert(posted.length === progress.shown, `walls posted ${posted.length}, shown ${progress.shown}`);
+  const stop = fins.buildFins(t, a, r, stopOpts(opts, 0));
+  assert(stop.fins.every((f) => !f.fill), 'stopped at none, fill walls built');
+  const autoTris = msgs.find((m) => m.type === 'auto').tris;
+  assert(same(flatTris(stop.triangles.slice(0, autoTris.length / 3)), autoTris), 'Stop rebuilds other fins');
+  const ticks = msgs.filter((m) => m.type === 'tick');
+  // one build, not two: the first fill run starts a fifth of the way along (one
+  // layout, two fill runs), not a tenth
+  assert(Math.max(...ticks.map((m) => m.frac)) >= 0.2 && ticks.every((m) => m.frac < 1), 'bar');
 });

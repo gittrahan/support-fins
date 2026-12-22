@@ -33,7 +33,7 @@
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
  *   downhill.js   downhill walls kept only if the whole build is no worse (#25)
- *   traced.js     Traced fins (opts.traced, Auto): long parallel fins per surface
+ *   traced.js     Traced fins (opts.traced, Auto and Full): long parallel fins per surface
  *
  * Each module imports only modules above it in this list and never fins.js.
  */
@@ -362,8 +362,10 @@ function buildFinsCore(topo, result, rot, opts = {}) {
   // leaning-fin machinery (rankSites / chooseSpan / buildFin) was deleted once
   // nothing reached it; git history has it.
   // Traced fins (fins/traced.js, Auto's default; `traced: false` opts out): the seating and pad as Draw builds them,
-  // then its own walls, with Auto's wedges and the fill pass as fallbacks
-  if (mode === 'auto' && opts.traced !== false) {
+  // then its own walls, with Auto's wedges and the fill pass as fallbacks. Full coverage
+  // is the same with the whole fill pass on top; ticked Curved walls keeps its
+  // region-by-region walls (prop/curved.js bends those, traced fins are straight)
+  if ((mode === 'auto' || (mode === 'full' && opts.curvedWalls !== true)) && opts.traced !== false) {
     const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
     return tracedBuild(topo, result, rot, opts, {
       base: buildFinsCore(topo, result, rot, { ...opts, mode: 'draw' }),

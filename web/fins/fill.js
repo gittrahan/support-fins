@@ -1,7 +1,8 @@
 /**
  * FULL COVERAGE -- the fill pass (local issue 036; Matthew 2026-10-05: "if we have
  * red overhang we have to have something, somehow"). Runs after Auto's walls,
- * wedges and last resort, in mode 'full' only, so Auto is unchanged.
+ * wedges and last resort in mode 'full' (on traced fins, the default, after them and
+ * the wedges: fins/traced.js); traced Auto also runs it under a region left mostly bare.
  *
  * What it aims at is the coverage scoreboard's number: the MUST red (coverage.js
  * classify -- every overhang face but a tiny hole's ceiling and the near-plate
