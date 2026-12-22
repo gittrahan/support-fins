@@ -595,6 +595,12 @@ bridge there, so a rim may run along the bridge lines (Matthew).
 | result | cable reel upright 97.3 → 100% held (+28 g, 33 → 49 walls); 864-case sweep: 851 byte-identical, +7 g overall | |
 | switch | `opts.rimWalls === false` or `opts.raster === false`: off | |
 
+## Full coverage on traced fins — `web/fins/traced.js`
+
+Full is Auto's traced fins, then the whole fill pass over the red still bare. `traced: false`,
+or Curved walls ticked, builds the region-by-region Full (the rows below on arc, rim and
+downhill walls). Separate walls also drops the traced cross fins.
+
 ## Downhill walls (Auto and Full) — `web/prop/downhill.js`, `web/fins/downhill.js`
 
 Not printed yet. Issue #25: walls that run down an overhang and follow it to the plate,

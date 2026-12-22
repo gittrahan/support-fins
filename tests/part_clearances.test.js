@@ -57,8 +57,8 @@ Deno.test('part clearances: adapter validates controls and resets them between c
 }));
 
 Deno.test('part clearances: a measured side gap admits or refuses the wall, in the engine and adapter', () => withSettings(() => {
-  // The pocket sides are at y=+-1.1. Its one central wall is 1 mm wide in Full (0.6 mm
-  // of air each side) and Auto's traced fin 0.6 mm wide (0.8 mm): the default 0.35 mm
+  // The pocket sides are at y=+-1.1. Its one central traced fin is 0.6 mm wide (0.8 mm
+  // of air each side) in Auto and Full alike: the default 0.35 mm
   // is admitted, and a requirement just past the measured air is not.
   const pocket = new Float32Array([...block(-20,20,-5,5,0,5), ...block(-20,20,-5,5,15,17),
     ...block(-20,20,-5,-1.1,5,15), ...block(-20,20,1.1,5,5,15)]);
@@ -74,7 +74,7 @@ Deno.test('part clearances: a measured side gap admits or refuses the wall, in t
       if (original[i+2] > 5.01 && original[i+2] < 14) sides.push(Math.abs(original[i+1]));
     }
     const measured = 1.1 - Math.max(...sides);
-    const want = mode === 'full' ? 0.6 : 1.1 - PROP.th * TRACED.thFrac / 2;
+    const want = 1.1 - PROP.th * TRACED.thFrac / 2;
     assert(Math.abs(measured - want) < 0.01, `${mode}: unexpected flank gap ${measured}, want ${want}`);
     for (const sideClearance of [0.35, Math.min(1, measured + 0.05), 0.35]) {
       const settings = {...opts,sideClearance}, actual = computeFins(pocket,settings).triangles;

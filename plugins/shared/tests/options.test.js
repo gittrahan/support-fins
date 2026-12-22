@@ -242,7 +242,7 @@ Deno.test('dialog defaults build exactly the engine defaults', () => {
 // A model tilted about Y. The lbracket at 35 deg gets walls, tines and a pad, so every
 // option shows -- but Plate only needs a wall standing on the part, which it has none
 // of: the portal on its side at Y90 stands its one wall on its lower leg. Long walls
-// needs rows that change the fill: the cylinder at X40.
+// needs rows that change the fill: the cylinder at Y35.
 function posed(name = 'lbracket', deg = 35, rot = rotY) {
   const pos = readSTL(Deno.readFileSync(`${MODELS}${name}.stl`)), m = rot(deg);
   const out = new Float64Array(pos.length);
@@ -271,7 +271,7 @@ Deno.test('every option reaches the geometry (no dead dialog control)', () => {
   const bar = Float64Array.from(readSTL(Deno.readFileSync(`${MODELS}bar.stl`)));  // upright: braced
   try {
     const plain = computeFins(lbracket, {}).triangles;
-    const portal = posed('portal', 90), rowed = posed('cylinder', 40, rotX), sphere = posed('sphere', 0);
+    const portal = posed('portal', 90), rowed = posed('cylinder', 35), sphere = posed('sphere', 0);
     const mixed = posed('portal', 60, rotX);  // the same wall reaches the part and the plate
     const braced = computeFins(bar, { sway: { on: true } }).triangles;
     const bored = Float64Array.from(readSTL(Deno.readFileSync(new URL('../../../tests/fixtures/counterbore_down.stl', import.meta.url))));
@@ -290,6 +290,8 @@ Deno.test('every option reaches the geometry (no dead dialog control)', () => {
           : o.key === 'separateWalls'   // the sphere has joined fill walls and bases
             ? changesFins(sphere, o, computeFins(sphere, { mode: 'full' }).triangles,
                 (v) => computeFins(sphere, { mode: 'full', separateWalls: v }))
+          : o.key === 'mode'   // Full adds only where Auto's fins leave red: the cylinder at Y35
+            ? changesFins(rowed, o, computeFins(rowed, {}).triangles, (v) => computeFins(rowed, { mode: v }))
           : ['sideClearance', 'bottomGap', 'bottomAnchors'].includes(o.key)
             ? changesFins(pocket, o, computeFins(pocket, {}).triangles, (v) => computeFins(pocket, { [o.key]: v }))
           : o.key === 'bridgeCounterbores'   // a downward counterbore's ring: Full fins it (Auto leaves it bare)
@@ -316,8 +318,9 @@ Deno.test('Full coverage ignores the coverage slider and Auto ignores Long walls
   const full = computeFins(lbracket, { mode: 'full' }).triangles;
   assert(same(full, computeFins(lbracket, { mode: 'full', coverage: 0 }).triangles), 'Full read coverage 0');
   assert(same(full, computeFins(lbracket, { mode: 'full', coverage: 1 }).triangles), 'Full read coverage 1');
-  assert(!same(full, computeFins(lbracket, {}).triangles), 'Full built the same fins as Auto');
+  // (on a part Auto's fins leave red: on the lbracket there is none, and Full is Auto)
+  const rowed = posed('cylinder', 35), auto = computeFins(rowed, {}).triangles;
+  assert(!same(computeFins(rowed, { mode: 'full' }).triangles, auto), 'Full built the same fins as Auto');
   // and Long walls is Full's alone: hidden in Auto, so it must not move Auto's fins
-  const rowed = posed('cylinder', 40, rotX), auto = computeFins(rowed, {}).triangles;
   assert(same(auto, computeFins(rowed, { longWalls: false }).triangles), 'Auto read Long walls');
 });

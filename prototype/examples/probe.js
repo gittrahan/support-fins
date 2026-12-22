@@ -16,7 +16,7 @@
  *     --opts <json>                      extra buildFins options merged into the call
  *     --angle <deg>                      the Overhang slider (default 45)
  *     --mode auto|full                   the Placement mode built (default auto; full = Full
- *                                        coverage, Auto plus fins/fill.js)
+ *                                        coverage: Auto plus fins/fill.js)
  *
  * `judge%` / `cant`: the 062 judge (judge.js) -- must-hold held as a bridge or within a
  * short cantilever, and the bare cantilever area held% counts as held.
