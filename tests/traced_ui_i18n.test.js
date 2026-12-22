@@ -31,3 +31,15 @@ Deno.test('traced UI: the Long walls and Full coverage tooltips say what Full do
     assert(dict[rows] && dict[rows] !== rows, `${lang}: missing the Long walls tooltip`);
   }
 });
+
+Deno.test('traced UI: Curved walls says it switches Full coverage\'s layout, and its "dropped" line is true', async () => {
+  const tip = tipOf('curved-walls-fld');
+  assert(/swaps its long fins for walls under each overhang region/.test(tip), `the tooltip hides the switch: ${tip}`);
+  const said = 'Curved walls: straight walls do better than curves here, so Full coverage built straight walls under each overhang region. Untick Curved walls for its long fins, or switch to Auto for curves.';
+  const src = await Deno.readTextFile(new URL('../web/ui/readout.js', import.meta.url));
+  assert(src.includes(said), 'web/ui/readout.js no longer says this; update the key');
+  for (const lang of ['nl', 'de', 'pt', 'zh', 'ar']) {
+    const { default: dict } = await import(`../web/i18n/${lang}.js`);
+    assert(dict[said] && dict[said] !== said, `${lang}: missing the Curved walls line`);
+  }
+});
