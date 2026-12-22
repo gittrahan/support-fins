@@ -547,6 +547,9 @@ export default {
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "تدعيم الجدران الأعلى من",
   "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "تحصل الجدران الأعلى من هذا الارتفاع على أضلاع على الوجهين. 5 سم أو أكثر؛ الافتراضي 10 سم.",
+  "Wavy fins": "زعانف متموجة",
+  "{n} wavy": "{n} متموجة",
+  "Bend straight fins into a gentle wave below the tip, like corrugated card, so tall ones sway less as they print, for about 5% more plastic. The top edge that holds the part stays straight. Fins that are short, low, already curved or in a tight spot stay flat.": "يثني الزعانف المستقيمة في موجة خفيفة أسفل الطرف، مثل الورق المقوى المموّج، كي تتمايل الزعانف العالية أقل أثناء الطباعة، مقابل نحو 5% بلاستيك إضافي. تبقى الحافة العلوية التي تحمل القطعة مستقيمة. وتبقى الزعانف القصيرة أو المنخفضة أو المنحنية أصلًا أو الموجودة في مكان ضيق مسطحة.",
   "Walls taller than the selected height are braced so they don't sway as they print: Auto ties its fins together with cross fins and ribs its arcs, and other walls get triangular ribs at the plate off both faces. Untick for plain walls.": "تُدعَّم الجدران الأعلى من الارتفاع المحدد كي لا تتمايل أثناء الطباعة: يربط الوضع التلقائي زعانفه بزعانف عرضية ويضيف أضلاعًا لأقواسه، وتحصل الجدران الأخرى على أضلاع مثلثة عند لوح الطباعة من الجهتين. ألغِ التحديد لجدران عادية.",
   "Stand tapered buttress ribs against the upright sides of a tall part, tied on with tines all the way up, so it doesn't drift or wobble as it grows. Hover an upright side to preview one, and click to add it.": "أضف دعامات تقوية مخروطية بمحاذاة الجوانب الرأسية للقطعة الطويلة، وثبّتها بأسنان على امتداد الارتفاع كله لمنع انزياح القطعة أو تمايلها كلما ارتفعت أثناء الطباعة. مرّر المؤشر فوق جانب رأسي لمعاينة دعامة، وانقر لإضافتها.",
   "Cross-rib height": "ارتفاع الأضلاع العرضية",

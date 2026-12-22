@@ -285,6 +285,7 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
                      levels: pageLevels(),
                      plateOnly: el('plate-only').checked,
                      braceTall: el('tall-ribs').checked,
+                     wavy: el('wavy-fins').checked,
                      topo: topology, rot, offset: res.offset };
   // A tall drawn wall's ribs keep sideClear off the walls drawn before it and off
   // Auto's supports and pad when they're on screen (draw.js braceTall): a rib fused
@@ -304,6 +305,12 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
     ribGrid.add(out.slice(gridded));   // walls drawn since the last rib
     gridded = out.length;
     return !ribGrid.hits(rib);
+  };
+  // A wavy wall may touch only what it already touches flat (a wall drawn across it)
+  drawOpts.waveClear = (moved, flat) => {
+    ribGrid.add(out.slice(gridded));
+    gridded = out.length;
+    return !ribGrid.hits(moved) || ribGrid.hits(flat);
   };
   const wa = new THREE.Vector3(), wb = new THREE.Vector3(), wm = new THREE.Vector3();
   const toArr = (v) => [v.x, v.y, v.z];
@@ -481,6 +488,7 @@ function updatePreview(hitPoint) {
     }
     const r = drawnWall([ga.x, ga.y, ga.z], [gb.x, gb.y, gb.z], tris, 0,
                         { braceTall: el('tall-ribs').checked,   // the ghost shows its ribs
+                          wavy: el('wavy-fins').checked,
                           ...(gm ? { through: [gm.x, gm.y, gm.z] } : {}) });
     if (r.ok) { ghostMesh = meshFrom(r.tris, ghostMaterial); ghostMesh?.layers.disable(MODEL); }
     // a curve says at once why it can't bend that tight; a straight wall in progress

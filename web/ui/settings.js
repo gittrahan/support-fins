@@ -336,6 +336,8 @@ el('tall-ribs-height').addEventListener('change', () => {
   el('tall-ribs-height').value = String(BRACE.tallH / 10);
   debouncedRefresh();
 });
+// Wavy fins: Auto's in the Worker (fins/wavy.js), drawn ones on the page.
+el('wavy-fins').addEventListener('change', () => refreshFins());
 // Curved walls (#25): read by Auto's build in the Worker (finbuild.js finOpts).
 el('curved-walls').addEventListener('change', () => { syncCoverageUI(); refreshFins(); });
 el('step-bores').addEventListener('change', () => refreshFins());

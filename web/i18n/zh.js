@@ -641,6 +641,9 @@ export default {
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "加固起始高度",
   "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "超过此高度的墙会在两面添加加固肋。至少 5 cm，默认 10 cm。",
+  "Wavy fins": "波浪鳍片",
+  "{n} wavy": "{n} 片波浪形",
+  "Bend straight fins into a gentle wave below the tip, like corrugated card, so tall ones sway less as they print, for about 5% more plastic. The top edge that holds the part stays straight. Fins that are short, low, already curved or in a tight spot stay flat.": "把直鳍片在尖端以下弯成平缓的波浪形，像瓦楞纸板一样，让高鳍片打印时少晃动，塑料约多用 5%。托住零件的顶边保持笔直。较短、较矮、本身已弯曲或位置狭窄的鳍片保持平直。",
   "Walls taller than the selected height are braced so they don't sway as they print: Auto ties its fins together with cross fins and ribs its arcs, and other walls get triangular ribs at the plate off both faces. Untick for plain walls.": "高于所选高度的墙会被加固，打印时不会晃动：Auto 用横向鳍片把鳍片连在一起并给弧形鳍片加肋，其他墙在打印板处两侧加三角肋。取消勾选则为普通墙。",
   "Stand tapered buttress ribs against the upright sides of a tall part, tied on with tines all the way up, so it doesn't drift or wobble as it grows. Hover an upright side to preview one, and click to add it.": "在高瘦零件的直立侧面立起锥形扶壁肋，并沿全高用齿连接，使零件在打印过程中不会漂移或晃动。将鼠标悬停在直立侧面上可预览防晃撑，点击即可添加。",
   "Cross-rib height": "十字肋高度比例",

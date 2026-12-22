@@ -373,6 +373,11 @@ braces, unchanged capped/short geometry, expanded-foot collisions with the part
 and existing supports, collision-limited height/depth, real Auto worker on/off
 requests, removal ownership and STL/component-3MF export with interface tags.
 Full brace depth starts off in the browser; legacy goldens stay unchanged.
+`wavy.test.js` checks the wavy fins: off is the plain build; on, every fin, tine, contact
+vertex and bare area is the flat build's, bent bodies stay closed, keep their thickness and
+come no nearer the part, ribs stand on the bent body, and a wall that can't wave is untouched.
+`wavy_i18n.test.js` holds its strings to every locale.
+
 `rounded_feet.test.js` checks inscribed corner arcs and overlapping segment joints,
 ordinary/squat/wedge/Sway bodies and interface contacts, clearance, removal ranges,
 opt-in-to-legacy reset and STL/component-3MF export on a synthetic metre-high post.

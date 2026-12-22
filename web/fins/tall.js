@@ -84,12 +84,27 @@ export function planGrid() {
       }
       return hit;
     },
+    /** The tags of the supports within sideClear of `vs`, `own` aside (fins/wavy.js). */
+    touching(vs, own = undefined) {
+      const pad = PROP.sideClear, tags = new Set();
+      for (let n = 0; n + 2 < vs.length; n += 3) {
+        pieces(vs[n], vs[n + 1], vs[n + 2], (x0, y0, x1, y1, zLo, zHi) => {
+          cellsOf(x0 - pad, y0 - pad, x1 + pad, y1 + pad, (k) => {
+            for (const o of cells.get(k) ?? []) {
+              if (o[6] !== own && !tags.has(o[6]) && o[4] <= zHi + pad && zLo <= o[5] + pad
+                && o[0] <= x1 + pad && x0 - pad <= o[2] && o[1] <= y1 + pad && y0 - pad <= o[3]) tags.add(o[6]);
+            }
+          });
+        });
+      }
+      return tags;
+    },
   };
 }
 
 /** The highest part surface under station p (a wall's centreline point, z the wall's
  *  top), or zBed: where that station's wall stands. */
-function floorAt(tris, p, zBed) {
+export function floorAt(tris, p, zBed) {
   let f = zBed;
   for (const z of surfaceZsAt(tris, p[0], p[1])) if (z < p[2] - 0.5 && z > f) f = z;
   return f;
@@ -138,7 +153,7 @@ export function braceTallWalls(topo, result, rot, built) {
       if (grid.hits(t, k)) return false;
       grid.add(t, k);              // the next wall's ribs keep clear of these
       return true;
-    }, { tall: true, onPart: true });
+    }, { tall: true, onPart: true, shift: f.wave?.shift });
     if (!n) continue;
     const at = triangles.length;
     for (const v of out) triangles.push(v);
