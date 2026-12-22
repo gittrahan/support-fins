@@ -52,6 +52,57 @@ Deno.test('bridge direction: when the old walls win the race, their region still
   assert(b.unserved === 0, `${b.unserved} unserved regions`);
 });
 
+// Auto's traced fins (fins/traced.js, the default) read the same rule for a level
+// ceiling, where they used to run along its long axis: along the bridge lines.
+const traced = (tris) => {
+  const topo = topoOf(tris), res = analyze(topo, 45, I);
+  const b = fins.buildFins(topo, res, I, { mode: 'auto', bedPad: true, tines: true, coverage: 0.5 });
+  return b.props.filter((q) => q.traced === 'fin').map((q) => {
+    const xs = q.line.map((p) => p[0]), ys = q.line.map((p) => p[1]);
+    return Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys) ? 'x' : 'y';
+  });
+};
+
+Deno.test('bridge direction, traced: a two-legged bridge gets fins across the leg-to-leg line', () => {
+  all(traced(new Float32Array([...block(0, 28, -10, 0, 0, 27), ...block(0, 28, 14, 24, 0, 27),
+                               ...block(0, 28, 0, 14, 25, 27)])), 'x', 'wide gap');
+});
+
+Deno.test('bridge direction, traced: a cantilever gets fins across its longer side', () => {
+  const tris = new Float32Array([...block(0, 28, -10, 0, 0, 27), ...block(0, 28, 0, 14, 25, 27)]);
+  all(traced(tris), 'y', 'wide cantilever');
+  // ...and each runs into the post: the side clearance from it, not refused whole for
+  // its end station against it, nor cut a station short
+  const topo = topoOf(tris), b = fins.buildFins(topo, analyze(topo, 45, I), I, { mode: 'auto', bedPad: true });
+  for (const q of b.props.filter((w) => w.traced === 'fin')) {
+    const len = Math.abs(q.line.at(-1)[1] - q.line[0][1]);
+    assert(len >= 13 && len <= 13.65, `a fin of ${len.toFixed(2)} mm under a 14 mm ledge`);
+  }
+});
+
+Deno.test('bridge direction, traced: a plate on a pillar gets fins across its longer side', () => {
+  // (44 x 28: narrower round the pillar and the plate is a ring, which gets arcs)
+  all(traced(new Float32Array([...block(20, 24, 12, 16, 0, 25.01), ...block(0, 44, 0, 28, 25, 27)])), 'y', 'pillar plate');
+});
+
+Deno.test('bridge direction, traced: a level ceiling and a slope overlapping in plan do not share a heading', () => {
+  // the wide cantilever over a 30 deg slope falling along x: the slope's fins stay
+  // downhill (x), the ledge's cross its bridge (y)
+  const slab = (z0, x0, x1, y0, y1, rise) => {
+    const v = (x, y, t) => [x, y, z0 + rise * (x - x0) / (x1 - x0) + t];
+    const c = [v(x0, y0, 0), v(x1, y0, 0), v(x1, y1, 0), v(x0, y1, 0), v(x0, y0, 2), v(x1, y0, 2), v(x1, y1, 2), v(x0, y1, 2)];
+    return [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]]
+      .flatMap((f) => f.flatMap((i) => c[i]));
+  };
+  const tris = new Float32Array([...block(0, 28, -10, 0, 0, 62), ...block(0, 28, -0.5, 14, 60, 62), ...slab(20, 0, 28, -0.5, 14, 16)]);
+  const topo = topoOf(tris), res = analyze(topo, 45, I);
+  const b = fins.buildFins(topo, res, I, { mode: 'auto', bedPad: true, tines: true });
+  const dir = (q) => (Math.abs(q.line.at(-1)[0] - q.line[0][0]) >= Math.abs(q.line.at(-1)[1] - q.line[0][1]) ? 'x' : 'y');
+  const lay = b.props.filter((q) => q.traced === 'fin');
+  all(lay.filter((q) => q.line[0][2] > 50).map(dir), 'y', 'the ledge');
+  all(lay.filter((q) => q.line[0][2] < 45).map(dir), 'x', 'the slope');
+});
+
 // closed cylinder along +Y, axis at (cx, cz): a peg small enough to be a small tube
 const cylinderY = (cx, cz, r, y0, y1, n = 48) => {
   const ring = (y) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos(2 * Math.PI * i / n), y, cz + r * Math.sin(2 * Math.PI * i / n)]);

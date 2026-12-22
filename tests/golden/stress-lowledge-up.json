@@ -8,108 +8,92 @@
       0
     ]
   },
-  "walls": 6,
+  "walls": 5,
   "tines": 0,
   "unserved": 0,
-  "triangles": 4992,
+  "triangles": 4060,
   "padTriangles": 0,
   "fins": [
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 41,
+      "length": 40,
       "tines": 0,
       "from": [
-        -17.5,
-        -19,
+        24,
+        -20,
         0.8
       ],
       "to": [
-        23.5,
-        -19,
+        24,
+        20,
         0.8
       ]
     },
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 41,
+      "length": 40,
       "tines": 0,
       "from": [
-        -17.5,
-        -11.4,
+        15.6,
+        -20,
         0.8
       ],
       "to": [
-        23.5,
-        -11.4,
+        15.6,
+        20,
         0.8
       ]
     },
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 41,
+      "length": 40,
       "tines": 0,
       "from": [
-        -17.5,
-        -3.8,
+        7.2,
+        -20,
         0.8
       ],
       "to": [
-        23.5,
-        -3.8,
+        7.2,
+        20,
         0.8
       ]
     },
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 41,
+      "length": 40,
       "tines": 0,
       "from": [
-        -17.5,
-        3.8,
+        -1.2,
+        -20,
         0.8
       ],
       "to": [
-        23.5,
-        3.8,
+        -1.2,
+        20,
         0.8
       ]
     },
     {
       "kind": "prop",
       "height": 0.8,
-      "length": 41,
+      "length": 40,
       "tines": 0,
       "from": [
-        -17.5,
-        11.4,
+        -9.6,
+        -20,
         0.8
       ],
       "to": [
-        23.5,
-        11.4,
-        0.8
-      ]
-    },
-    {
-      "kind": "prop",
-      "height": 0.8,
-      "length": 41,
-      "tines": 0,
-      "from": [
-        -17.5,
-        19,
-        0.8
-      ],
-      "to": [
-        23.5,
-        19,
+        -9.6,
+        20,
         0.8
       ]
     }
   ],
-  "sha256": "b2265f9701efa6f2dfcb52db3d06493cf606dbff500b9ef919a0caeb925a6f0c"
+  "sha256": "96952b6dfee578a450805cf82846a8b4f33675d9cc0c68de5cb283a17bbc5e45"
 }
