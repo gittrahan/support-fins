@@ -4,6 +4,8 @@
 
 import { loadModel, analyze, fins, rotX, assert, block, buildTopology } from './_util.js';
 
+import { PROP } from '../web/prop.js';
+
 const { judge } = await import('../prototype/examples/judge.js');
 
 const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2 };
@@ -71,6 +73,35 @@ Deno.test('full traced: tines off, Separate walls and Sway each still build', ()
   assert(apart.traced.cross === 0, `Separate walls: ${apart.traced.cross} cross fins`);
   const swayed = fins.buildFins(t, res, r, { ...OPTS, mode: 'full', sway: { on: true } });
   assert(swayed.sway && swayed.fins.length > 0, 'sway');
+});
+
+Deno.test('full traced: Separate walls ribs each wall once, vertical tines too', () => {
+  // a 130 mm post holding a ledge: its arcs and rim rib themselves as they're built,
+  // and tall.js used to rib them a second time in the same place. Parallel fins have no
+  // cross fins under Separate walls, so tall.js is theirs.
+  const tall = (depth) => topoOf(new Float32Array([...block(-30, 30, -10, 0, 0, 134), ...block(-30, 30, -0.5, depth, 130, 134)]));
+  const repeats = (tris) => {
+    const seen = new Set();
+    for (let i = 0; i < tris.length; i += 3) seen.add([0, 1, 2].map((j) => tris[i + j].map((v) => v.toFixed(3)).join()).sort().join('|'));
+    return tris.length / 3 - seen.size;
+  };
+  try {
+    for (const tineDir of ['horizontal', 'vertical']) {
+      PROP.tineDir = tineDir;   // the page ticks Separate walls for vertical (resin) tines
+      for (const depth of [7, 30]) {
+        const t = tall(depth), b = fins.buildFins(t, analyze(t, 45, ID), ID, { ...OPTS, mode: 'full', separateWalls: true });
+        const what = `${tineDir}, ${depth} mm ledge`;
+        assert(repeats(b.triangles) === 0, `${what}: ${repeats(b.triangles)} triangles built twice`);
+        const own = b.fins.filter((f) => ['arc', 'spoke', 'finger', 'rim'].includes(f.traced));
+        assert(own.every((f) => f.braces && !f.ribs), `${what}: a wall that ribs itself was ribbed again`);
+        const flat = b.fins.filter((f) => f.traced === 'fin');
+        assert(depth === 7 || flat.some((f) => f.ribs > 0), `${what}: no parallel fin ribbed`);
+        assert(depth === 30 || own.length, `${what}: precondition, arcs or a rim`);
+      }
+    }
+  } finally {
+    PROP.tineDir = 'horizontal';
+  }
 });
 
 Deno.test('full traced: deterministic -- the same build twice', () => {
