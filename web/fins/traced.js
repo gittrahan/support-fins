@@ -466,13 +466,25 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       const k = Math.max(1, Math.ceil((b - a) / N * len / maxArc));
       for (let j = 0; j < k; j++) piece(kind, at, len, (a + (b - a) * j / k) / N, (a + (b - a) * (j + 1) / k) / N, extra);
     };
+    // Full: a run that ends at the floor runs down to it, not to the last half-mm station
+    // (on a steep face that station stops a strip short, past the 1.5 mm a wall top holds)
+    const toFloor = (i, out) => {
+      if (!opts.rims || !(z[out] <= LOW)) return i;
+      let good = i, bad = out;
+      for (let k = 0; k < 6; k++) {
+        const m = (good + bad) / 2, q = at(m / N);
+        if (surfAt(q[0], q[1]) > LOW && !inKeepOut(q)) good = m; else bad = m;
+      }
+      return good;
+    };
+    const span = (a, b) => emit(toFloor(a, a - 1), toFloor(b, b + 1));
     let start = null;
     for (let i = 0; i <= N; i++) {
       const brk = !ok[i] || (i > 0 && ok[i - 1] && Math.abs(z[i] - z[i - 1]) > TRACED.jump);
-      if (start !== null && brk) { emit(start, i - 1); start = null; }
+      if (start !== null && brk) { span(start, i - 1); start = null; }
       if (ok[i] && start === null) start = i;
     }
-    if (start !== null) emit(start, N);
+    if (start !== null) span(start, N);
   };
   // the sheet's height near (x,y): its own cell, else the nearest within 2 cells (the overrun)
   const sheetZ = (S, reach = 2) => (x, y) => {

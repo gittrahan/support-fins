@@ -2,7 +2,7 @@
 // each free edge it leaves hanging (fins/rimfins.js), then the whole fill pass
 // (fins/fill.js). The region-by-region Full (`traced: false`) is tests/fill.test.js.
 
-import { loadModel, analyze, fins, rotX, assert, block, buildTopology } from './_util.js';
+import { loadModel, analyze, fins, rotX, rotY, assert, block, buildTopology } from './_util.js';
 
 import { PROP } from '../web/prop.js';
 
@@ -108,4 +108,11 @@ Deno.test('full traced: deterministic -- the same build twice', () => {
   const res = analyze(ledge, 45, ID), o = { ...OPTS, mode: 'full' };
   const a = fins.buildFins(ledge, res, ID, o), b = fins.buildFins(ledge, res, ID, o);
   assert(a.triangles.length === b.triangles.length && a.triangles.every((v, i) => v.every((x, k) => x === b.triangles[i][k])), 'differs');
+});
+
+Deno.test('full traced: a fin on a steep face runs down to the floor, leaving no strip along the plate', () => {
+  for (const [name, rot] of [['plate', rotY(35)], ['ramp', rotX(60)]]) {
+    const t = loadModel(name), b = fins.buildFins(t, analyze(t, 45, rot), rot, { ...OPTS, mode: 'full' });
+    assert(b.bare.area < 1, `${name}: ${b.bare.area.toFixed(0)} mm2 bare`);
+  }
 });
