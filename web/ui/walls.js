@@ -307,25 +307,36 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
     gridded = out.length;
     return !ribGrid.hits(rib);
   };
-  // A wavy wall keeps off Auto's supports and the walls drawn before it, crossings aside
-  // (fins/wavy.js waveRoom), each tagged by its record so its own line can be read.
-  let waveGrid = null, waved = 0, onPad, current = null;
+  // A wavy wall keeps off Auto's supports and every other drawn wall, crossings aside
+  // (fins/wavy.js waveRoom). The drawn walls are all stood flat first, so one drawn after
+  // it counts too, whether or not that one can wave; then as each stands, its bent self.
+  let waveGrid = null, onPad, current = null;
+  const lines = new Map();
   drawOpts.waveClear = (moved, flat, line) => {
     if (!waveGrid) {
       waveGrid = planGrid();
       for (const rec of built?.fins ?? []) {
         if (!gone.has(rec.id)) for (const [a, b] of rec.triRanges ?? []) waveGrid.add(built.triangles.slice(a, b), rec);
+        lines.set(rec, rec.line);
       }
       if (built?.padTriangles?.length) onPad = padUnder(built.padTriangles);
+      for (const w of walls) {
+        const r = w.kind ? null : stand(w, { wavy: false });
+        if (r?.ok) { waveGrid.add(r.tris, w); lines.set(w, r.top); }
+      }
     }
-    for (; walls[waved] !== current; waved++) {   // the walls stood before this one
-      const w = walls[waved];
-      waveGrid.add(out.slice(w.triStart * 3, w.triEnd * 3), w.info ?? w);
-    }
-    return waveRoom(waveGrid, null, line, (g) => g.line ?? g.top, onPad)(moved, flat);
+    if (!waveRoom(waveGrid, current, line, (g) => lines.get(g), onPad)(moved, flat)) return false;
+    waveGrid.add(moved, current);
+    return true;
   };
   const wa = new THREE.Vector3(), wb = new THREE.Vector3(), wm = new THREE.Vector3();
   const toArr = (v) => [v.x, v.y, v.z];
+  const stand = (w, more = {}) => {
+    const a = toArr(toWorld(w.a, wa)), b = toArr(toWorld(w.b, wb));
+    // a painted wall was checked following down-facing surfaces only (`under`): re-stood the same way
+    const wallOpts = w.under ? { ...drawOpts, under: true } : drawOpts;
+    return drawnWall(a, b, tris, 0, { ...wallOpts, ...(w.m ? { through: toArr(toWorld(w.m, wm)) } : {}), ...more });
+  };
   // Everything a hand-placed brace has to keep clear of: Auto's braces and walls
   // (when Auto's supports are on screen), then each hand-placed brace as it is
   // re-stood, so a rotation that brings two together is reported rather than fused.
@@ -374,12 +385,7 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
       w.triEnd = out.length / 3;
       continue;
     }
-    toWorld(w.a, wa);
-    toWorld(w.b, wb);
-    // a painted wall was checked following down-facing surfaces only (`under`): re-stood the same way
-    const wallOpts = w.under ? { ...drawOpts, under: true } : drawOpts;
-    const r = drawnWall([wa.x, wa.y, wa.z], [wb.x, wb.y, wb.z], tris, 0,
-                        w.m ? { ...wallOpts, through: toArr(toWorld(w.m, wm)) } : wallOpts);
+    const r = stand(w);
     w.ok = r.ok;
     w.info = r;
     if (r.ok) for (const t of r.tris) out.push(t);
