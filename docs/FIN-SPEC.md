@@ -569,6 +569,10 @@ the bridge holds at 4-8 mm spacing, along it fails at every spacing).
 | groups | a level sheet takes its own direction; it keeps the group's line grid only when they are parallel. A sloped sheet's heading is as before, level sheets counted in | a bore's two roof sheets run its axis by the level plate over them: taken out of the count, their walls crossed the bore |
 | ends | `sideClear` (**0.35**) + 0.05 mm from a wall standing in the fin's way | a fin across the bridge runs into walls: left to the builder, an end against one refused the whole line or cut a whole station (1 mm) off it |
 | squat foot | a level fin refused as "at the plate" is moved by `TRACED.shifts` before it is cut up | a low ledge beside a post: the brim landed in the post |
+| level patch | a sloped sheet's level part that is an area by the sheets' own kind test, wider than a band (`TRACED.bandHalf`) and running another way than the sheet's heading (the grid-sharing test, `sameWay`) is its own sheet (`fins/levelpatch.js`) | one mean slope gave a 46 mm ceiling inside a curved surface the downhill heading, not its bridge's. A barrel's level crown already runs that way: cutting it only lost coverage |
+| no short piece | a patch stays in its sheet where cutting it would leave a connected piece of the rest (`TRACED.tinyArea` or more) without `TRACED.minPiece` + `sideClear` of run along the sheet's fins, taken as the middle run of the piece's grid lines | a 6 mm riser between two treads has no room for a fin of its own: stubs, or bare |
+| cut | a fin of one piece stops at the other's cells and keeps `sideClear` from its fins | the overrun doubled walls end to end at the border, which fuses them |
+| the rest | an area still, not measured again, with a heading from its own cells; in Auto the fill's share test (`TRACED.fillShare`) is also put to it alone | the patch's fins held enough of the region to stop the fill the rest had relied on |
 | unchanged | narrow level strips (bands) keep their arcs along the strip | a turned strip gives stubs; not decided |
 
 ## Rim walls (Auto and Full) — `web/prop/rim.js`, `web/prop/judge.js`
