@@ -47,7 +47,7 @@ Deno.test('slicecheck: a bridge of known span, with and without a wall across it
   near(measure(stack(legs, [deck(2)])).longest, 19.4, 0.5, 'bare');
   const walled = measure(stack([...legs, [10, 0, 10, 4, 'fin']], legs, [deck(2)]));
   near(walled.longest, 9.2, 0.5, 'halved');
-  assertEquals(walled.over[5], { n: 2, mm: walled.over[5].mm, bridge: 2, loop: 0, cantilever: 0, air: 0 });
+  assertEquals(walled.over[5], { n: 2, mm: walled.over[5].mm, bridge: 2, loop: 0, cantilever: 0, air: 0, straight: 2 });
 });
 
 Deno.test('slicecheck: a wall along the bridge lines holds only the lines near it', () => {
@@ -89,4 +89,21 @@ Deno.test('slicecheck: inside the union of two overlapping boxes, at a height', 
   const inside = insideAt([...box(0, 2), ...box(1, 3)], 1.5);
   assert(inside(0.5, 1) && inside(1.5, 1) && inside(2.5, 1), 'the union');
   assert(!inside(3.5, 1) && !inside(1.5, 2.5) && !insideAt(box(0, 2), 4)(1, 1), 'outside it');
+});
+
+Deno.test('slicecheck: a zigzag over air adds up as a run, its straight span does not', () => {
+  const path = [[0, 0, 0, 4], [0, 2, 15, 2], [15, 2, 15, 2.4], [15, 2.4, 0, 2.4]].map((l) => [...l, 'part', 1]);
+  const r = measure(stack([[0, 0, 0, 4]], path.slice(1)));
+  assert(r.longest > 29, `run ${r.longest}`);
+  near(r.longestStraight, 14.6, 0.5, 'span');
+});
+
+Deno.test('slicecheck: a wall beside a held wall may hang out by one line, infill may not', () => {
+  const two = (feat) => {
+    const layers = stack([[0, 0, 20, 0]], [[0, 0, 20, 0], [0, 0.45, 20, 0.45], [0, 0.9, 20, 0.9]]);
+    for (const s of layers[1].segs) s.feat = feat;
+    return measure(layers).unheldMm;
+  };
+  near(two('Overhang wall'), 20, 0.5, 'the second line out still counts');
+  near(two('Bridge'), 40, 0.5, 'bridge lines beside a held line');
 });

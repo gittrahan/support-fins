@@ -17,21 +17,29 @@
  *     is half the pitch of the slicer's own support interface lines (0.92 mm with the
  *     A1 profile): a line that runs between two of them rests on the sheet they make,
  *     and the same allowance is given to fins.
- * Nothing else holds: not a line beside it on the same layer, not a tine at its own
- * height.
+ *   - it is a PERIMETER line, and a line held from below by one of the rules above
+ *     runs beside it on the same layer (within 1.1 widths): the outermost wall of a
+ *     chamfer or a fillet hangs out, bonded to the wall inside it. One line's width
+ *     only; it does not pass on to the next, and it never applies to infill or bridge
+ *     lines, so parallel roof lines between two fins still count.
+ * Nothing else holds: not a tine at its own height.
  *
  * A RUN is a stretch of consecutive unheld samples along one continuous path. An end
  * of a run is anchored when the path goes on into a held sample, or the end touches a
  * held line already printed on this layer. Two anchored ends: a `bridge`. One: a
  * `cantilever`. None: `air` (drawn in mid-air). A run anchored at both ends whose
- * ends are much closer together than it is long (under `straight` of its length) is
+ * ends are much closer together than it is long (under `loopChord` of its length) is
  * not a bridge but a `loop`: it goes out over air and comes back, as the walls of an
  * unsupported ledge do.
+ *
+ * A run follows the bead, so zigzag bridge infill over one patch of air adds up to
+ * hundreds of mm. `straight` is the longest dead-straight stretch inside a run: the
+ * span a single line has to cross.
  */
 
 export const DEFAULTS = Object.freeze({
   minOverlap: 0.25, supportReach: 0.5, gapLayers: 1, step: 0.25,
-  thresholds: [5, 10, 20], worst: 8, straight: 0.75,
+  thresholds: [5, 10, 20], worst: 8, loopChord: 0.75,
 });
 
 const num = (line, key) => {
@@ -143,8 +151,8 @@ function touches(map, px, py, within) {
 /**
  * @param layers  parseGcode's (or the same shape)
  * @param options DEFAULTS overrides, plus `role(seg, layer)` -> 0 part, 1 support, -1 neither
- * @returns {{ partMm, unheldMm, longest, longestLoose, over: {T: {n, mm, bridge, loop, cantilever, air}}, runs }}
- *   runs = the `worst` longest, { len, kind, feat, z, from, mid, to }
+ * @returns {{ partMm, unheldMm, longest, longestLoose, longestStraight, over: {T: {n, mm, bridge, loop, cantilever, air, straight}}, runs }}
+ *   runs = the `worst` longest, { len, straight, kind, feat, z, from, mid, to }
  */
 export function measure(layers, options = {}) {
   const o = { ...DEFAULTS, ...options };
@@ -176,16 +184,23 @@ export function measure(layers, options = {}) {
       if (paths.at(-1)?.[0].path !== s.path) paths.push([]);
       paths.at(-1).push(s);
     }
-    const done = new Map();     // held samples already printed on this layer, by cell
-    const near = (p) => {
+    const put = (map, p) => {
+      const c = key(Math.floor(p.x / CELL), Math.floor(p.y / CELL));
+      if (!map.has(c)) map.set(c, []);
+      map.get(c).push(p);
+    };
+    const beside = (map, p) => {
       const i = Math.floor(p.x / CELL), j = Math.floor(p.y / CELL);
       for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-        for (const q of done.get(key(a, b)) ?? []) if (Math.hypot(p.x - q.x, p.y - q.y) <= p.w * 1.1) return true;
+        for (const q of map.get(key(a, b)) ?? []) if (Math.hypot(p.x - q.x, p.y - q.y) <= p.w * 1.1) return true;
       }
       return false;
     };
-    for (const list of paths) {
-      let pts = [];
+    // first what is held from below, for every line of the layer: a perimeter may lean
+    // on one of those whichever of the two is printed first
+    const below = new Map();
+    const sampled = paths.map((list) => {
+      const pts = [];
       for (const s of list) {
         const len = Math.hypot(s.x1 - s.x0, s.y1 - s.y0), n = Math.max(1, Math.ceil(len / o.step));
         for (let i = 0; i < n; i++) {
@@ -193,9 +208,21 @@ export function measure(layers, options = {}) {
           const held = first
             || touches(partBelow, x, y, (b) => (b.w + s.w * (1 - 2 * o.minOverlap)) / 2)
             || supBelow.some((m) => touches(m, x, y, () => o.supportReach));
-          pts.push({ x, y, w: s.w, feat: s.feat, len: len / n, held });
+          const p = { x, y, w: s.w, feat: s.feat, len: len / n, held, dir: Math.atan2(s.y1 - s.y0, s.x1 - s.x0) };
+          pts.push(p);
+          if (held) put(below, p);
         }
       }
+      return pts;
+    });
+    for (const pts of sampled) {
+      const lean = pts.filter((p) => !p.held && / wall$/.test(p.feat) && beside(below, p));
+      for (const p of lean) p.held = true;
+    }
+    const done = new Map();     // held samples already printed on this layer, by cell
+    const near = (p) => beside(done, p);
+    for (const [index, list] of paths.entries()) {
+      let pts = sampled[index];
       for (const p of pts) partMm += p.len;
       const a = list[0], b = list.at(-1);
       const loop = Math.hypot(a.x0 - b.x1, a.y0 - b.y1) < 0.5 && pts.length > 2;
@@ -214,28 +241,30 @@ export function measure(layers, options = {}) {
         unheldMm += len;
         const p0 = piece[0], p1 = piece.at(-1);
         const chord = Math.hypot(p1.x - p0.x, p1.y - p0.y) + (p0.len + p1.len) / 2;
-        const kind = before && after ? (len >= 2 && chord < o.straight * len ? 'loop' : 'bridge')
+        const kind = before && after ? (len >= 2 && chord < o.loopChord * len ? 'loop' : 'bridge')
           : before || after ? 'cantilever' : 'air';
-        runs.push({ len, kind,
+        let straight = 0, acc = 0, dir = null;
+        for (const p of piece) {
+          if (dir === null || Math.abs(Math.atan2(Math.sin(p.dir - dir), Math.cos(p.dir - dir))) > 0.03) { acc = 0; dir = p.dir; }
+          acc += p.len;
+          straight = Math.max(straight, acc);
+        }
+        runs.push({ len, straight, kind,
           feat: piece[piece.length >> 1].feat, z: layer.z,
           from: xyz(piece[0]), mid: xyz(piece[piece.length >> 1]), to: xyz(piece.at(-1)) });
         i = j;
       }
-      for (const p of pts) {
-        if (!p.held) continue;
-        const c = key(Math.floor(p.x / CELL), Math.floor(p.y / CELL));
-        if (!done.has(c)) done.set(c, []);
-        done.get(c).push(p);
-      }
+      for (const p of pts) if (p.held) put(done, p);
     }
   });
   runs.sort((a, b) => b.len - a.len);
+  const spans = runs.map((r) => r.straight);
   const over = {};
   for (const T of o.thresholds) {
-    const t = over[T] = { n: 0, mm: 0, bridge: 0, loop: 0, cantilever: 0, air: 0 };
+    const t = over[T] = { n: 0, mm: 0, bridge: 0, loop: 0, cantilever: 0, air: 0, straight: spans.filter((v) => v >= T).length };
     for (const r of runs) if (r.len >= T) { t.n++; t.mm += r.len; t[r.kind]++; }
   }
-  return { partMm, unheldMm, longest: runs[0]?.len ?? 0, longestLoose: runs.find((r) => r.kind !== 'bridge')?.len ?? 0,
+  return { partMm, unheldMm, longest: runs[0]?.len ?? 0, longestStraight: spans.reduce((a, b) => Math.max(a, b), 0), longestLoose: runs.find((r) => r.kind !== 'bridge')?.len ?? 0,
     over, runs: runs.slice(0, o.worst) };
 }
 
