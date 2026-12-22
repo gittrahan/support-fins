@@ -7,7 +7,7 @@
  *     --mode full|auto      our Placement (default full)
  *     --opts <json>         engine options merged into computeFins, e.g. '{"longWalls":false}'
  *     --web <checkout>/web  build ours with another checkout's engine
- *     --slicer tree|normal|snug   the slicer's supports (default tree)
+ *     --slicer tree,normal,snug   the slicer's supports, one row each (default tree)
  *     --support-angle <deg> the slicer's threshold angle (default: the profile's, 30)
  *     --only ours,slicer,control  (default all three)
  *     --overlap <0..1> --reach <mm>   the held rule (measure.js; 0.25, 0.5)
@@ -38,8 +38,8 @@ for (let i = 0; i < Deno.args.length; i++) {
 if (!files.length) throw new Error('usage: run.js part.stl... (see the header)');
 const POSES = (opts.poses ?? 'up,X30').split(',');
 const ONLY = (opts.only ?? 'ours,slicer,control').split(',');
-const KIND = opts.slicer ?? 'tree';
-if (!SUPPORT_KINDS[KIND] || KIND === 'none') throw new Error('--slicer takes tree, normal or snug');
+const KINDS = (opts.slicer ?? 'tree').split(',');
+if (KINDS.some((k) => !SUPPORT_KINDS[k] || k === 'none')) throw new Error('--slicer takes tree, normal, snug');
 const RULE = { minOverlap: +(opts.overlap ?? DEFAULTS.minOverlap), supportReach: +(opts.reach ?? DEFAULTS.supportReach) };
 const cache = opts.cache ?? new URL('./out', import.meta.url).pathname;
 
@@ -158,10 +158,10 @@ async function run(part, fins, supports, label) {
   console.error(`  ${label}: ${solid.cached && normal.cached ? 'cached' : 'sliced'} ${((performance.now() - t0) / 1000).toFixed(0)}s`);
   // the same rule with twice the reach: what is left unheld even read kindly
   const lax = measure(g.layers, { ...RULE, supportReach: 2 * RULE.supportReach, role });
-  return { ...r, lax: { longest: lax.longest, unheldMm: lax.unheldMm, over: lax.over }, supportG: grams(supE), totalG: grams(allE), time: n.time, strandedTris: stranded.length / 3 };
+  return { ...r, lax: { longest: lax.longest, longestStraight: lax.longestStraight, unheldMm: lax.unheldMm, over: lax.over }, supportG: grams(supE), totalG: grams(allE), time: n.time, strandedTris: stranded.length / 3 };
 }
 
-const COLS = [['case', 34], ['variant', 9], ['longest', 8], ['loose', 7], ['>=5 n/mm', 11], ['>=10 n/mm', 11], ['>=20 n/mm', 11], ['air/cant/loop', 13], ['unheld mm', 10], ['lax long', 8], ['lax >=10', 9], ['sup g', 7], ['total g', 8], ['time', 7]];
+const COLS = [['case', 34], ['variant', 9], ['span', 6], ['spans>=10', 9], ['longest', 8], ['loose', 7], ['>=5 n/mm', 11], ['>=10 n/mm', 11], ['>=20 n/mm', 11], ['air/cant/loop', 13], ['unheld mm', 10], ['lax span', 8], ['lax >=10', 9], ['sup g', 7], ['total g', 8], ['time', 7]];
 const line = (cells) => cells.map((c, i) => String(c).padEnd(COLS[i][1])).join(' ');
 const rows = [];
 console.log(line(COLS.map((c) => c[0])));
@@ -180,10 +180,10 @@ for (const file of files) {
     if (!fitsA1(size)) { console.log(line([tag, '-', `skipped: ${size.map((v) => v.toFixed(0)).join(' x ')} mm does not fit the A1`])); continue; }
     const variants = {
       ours: () => run(built.part, built.fins, 'none', 'ours'),
-      slicer: () => run(built.part, [], KIND, 'slicer'),
       control: () => run(built.part, [], 'none', 'control'),
+      ...Object.fromEntries(KINDS.map((k) => [k, () => run(built.part, [], k, k)])),
     };
-    for (const v of ONLY) {
+    for (const v of ONLY.flatMap((v) => (v === 'slicer' ? KINDS : [v]))) {
       let r;
       try {
         if (v === 'ours' && !fitsA1(extent(built.part, built.fins))) throw new Error('part + fins do not fit the A1');
@@ -194,13 +194,13 @@ for (const file of files) {
         continue;
       }
       const o = (T) => `${r.over[T].n}/${r.over[T].mm.toFixed(0)}`;
-      console.log(line([tag, v === 'slicer' ? KIND : v, r.longest.toFixed(1), r.longestLoose.toFixed(1), o(5), o(10), o(20),
-        `${r.over[5].air}/${r.over[5].cantilever}/${r.over[5].loop}`, r.unheldMm.toFixed(0), r.lax.longest.toFixed(1), r.lax.over[10].n, r.supportG.toFixed(1), r.totalG.toFixed(1),
+      console.log(line([tag, v, r.longestStraight.toFixed(1), r.over[10].straight, r.longest.toFixed(1), r.longestLoose.toFixed(1), o(5), o(10), o(20),
+        `${r.over[5].air}/${r.over[5].cantilever}/${r.over[5].loop}`, r.unheldMm.toFixed(0), r.lax.longestStraight.toFixed(1), r.lax.over[10].n, r.supportG.toFixed(1), r.totalG.toFixed(1),
         r.time ? `${(r.time / 60).toFixed(0)}m` : '-']));
       for (const q of r.runs.slice(0, +(opts.runs ?? 0))) {
-        console.log(`    ${q.len.toFixed(1)} mm ${q.kind} (${q.feat}) z ${q.z}  ${q.from.slice(0, 2)} -> ${q.to.slice(0, 2)}`);
+        console.log(`    ${q.len.toFixed(1)} mm (straight ${q.straight.toFixed(1)}) ${q.kind} (${q.feat}) z ${q.z}  ${q.from.slice(0, 2)} -> ${q.to.slice(0, 2)}`);
       }
-      rows.push({ case: tag, variant: v === 'slicer' ? KIND : v, ...r, stats: v === 'ours' ? built.stats : undefined });
+      rows.push({ case: tag, variant: v, ...r, stats: v === 'ours' ? built.stats : undefined });
       if (opts.json) await Deno.writeTextFile(opts.json, JSON.stringify({ rule: RULE, rows }, null, 1));
     }
   }
