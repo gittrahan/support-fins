@@ -1,9 +1,31 @@
-// Full coverage on traced fins (the default): Auto's traced layout, then the whole
-// fill pass (fins/fill.js). The region-by-region Full (`traced: false`) is tests/fill.test.js.
+// Full coverage on traced fins (the default): Auto's traced layout, a rim fin along
+// each free edge it leaves hanging (fins/rimfins.js), then the whole fill pass
+// (fins/fill.js). The region-by-region Full (`traced: false`) is tests/fill.test.js.
 
-import { loadModel, analyze, fins, rotX, assert } from './_util.js';
+import { loadModel, analyze, fins, rotX, assert, block, buildTopology } from './_util.js';
+
+const { judge } = await import('../prototype/examples/judge.js');
 
 const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2 };
+const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const topoOf = (pos) => buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
+
+// A block held over another by a post at its back: a level ledge 10 mm deep, narrower
+// than the fin spacing, with three free edges.
+const ledge = topoOf(new Float32Array([...block(-30, 30, -10, 0, 0, 24), ...block(-30, 30, -0.5, 10, 20, 24)]));
+
+Deno.test('full traced: a free edge beside the one fin of a narrow ledge gets a rim fin of its own', () => {
+  const res = analyze(ledge, 45, ID);
+  const auto = fins.buildFins(ledge, res, ID, { ...OPTS, mode: 'auto' });
+  const before = judge(ledge, res, ID, auto);
+  const full = fins.buildFins(ledge, res, ID, { ...OPTS, mode: 'full' });
+  const after = judge(ledge, res, ID, full);
+  assert(before.cant > 50, `precondition: Auto leaves the edge hanging (${before.cant.toFixed(0)} mm2)`);
+  assert(after.cant < 0.1 * before.cant, `cantilever ${before.cant.toFixed(0)} -> ${after.cant.toFixed(0)} mm2`);
+  const rims = full.props.filter((q) => q.traced === 'rim');
+  assert(rims.length >= 1 && rims.every((q) => q.span >= 10), `rim fins ${rims.map((q) => q.span.toFixed(0))}`);
+  assert(auto.props.every((q) => q.traced !== 'rim'), 'Auto lays no rim');
+});
 
 Deno.test('full traced: the mode, the fill stats and the unserved count are Full\'s', () => {
   const t = loadModel('hexprism'), r = rotX(30), res = analyze(t, 45, r);
@@ -47,7 +69,7 @@ Deno.test('full traced: tines off, Separate walls and Sway each still build', ()
 });
 
 Deno.test('full traced: deterministic -- the same build twice', () => {
-  const t = loadModel('hexprism'), r = rotX(30), res = analyze(t, 45, r), o = { ...OPTS, mode: 'full' };
-  const a = fins.buildFins(t, res, r, o), b = fins.buildFins(t, res, r, o);
+  const res = analyze(ledge, 45, ID), o = { ...OPTS, mode: 'full' };
+  const a = fins.buildFins(ledge, res, ID, o), b = fins.buildFins(ledge, res, ID, o);
   assert(a.triangles.length === b.triangles.length && a.triangles.every((v, i) => v.every((x, k) => x === b.triangles[i][k])), 'differs');
 });

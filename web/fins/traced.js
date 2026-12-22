@@ -25,6 +25,8 @@
  *  4. Cross fins. An area whose fins pass BRACE.tallH gets straight fins across them a
  *     third in from each end, in place of per-wall ribs.
  *  5. Bands get arc fins along their centreline, never a closed loop.
+ *  6. Full coverage only (opts.rims): fins along the free edges those leave hanging
+ *     (rimfins.js).
  *  In-between fins go half a step between two fins only where they run more than
  *  TRACED.infillDeg off downhill (a tilted cone's sides). The Coverage slider sets the
  *  spacing (spacingSparse .. spacing .. spacingDense).
@@ -33,8 +35,8 @@
  * leaning face the walls don't hold, then the fill pass (fill.js) under a region they
  * left mostly bare -- a lattice's struts, a surface no line fitted. A gap the lines
  * missed by a little is not filled: that scatters stubs, the look this replaces.
- * FULL COVERAGE (mode 'full') is this build with, in place of that fallback, the whole
- * fill pass: every red face gets something there.
+ * FULL COVERAGE (mode 'full') is this build with step 6's rim fins and, in place of
+ * that fallback, the whole fill pass: every red face gets something there.
  *
  * THICKNESS. Traced fins are one line: TRACED.thFrac of the wall width (0.6 of the
  * 1.0 mm two-line wall at a 0.4 nozzle, which the slicer lays as one 0.6 line). On a
@@ -53,6 +55,7 @@ import { bareByRegion, bareMeasure, FILL, fillReach, nearKeepOut } from './fill.
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces, SWAY } from '../sway.js';
 import { insidePart } from '../inside.js';
+import { rimRuns } from './rimfins.js';
 import { acrossBridge } from './levelhead.js';
 import { sameWay, splitLevelPatches } from './levelpatch.js';
 
@@ -91,7 +94,7 @@ export const TRACED = {
 };
 
 // a wall's kind (`traced`) -> its count in stats (a cross fin's is `cross`)
-const KIND = { fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers' };
+const KIND = { fin: 'parallel', arc: 'arcs', spoke: 'spokes', infill: 'infill', finger: 'fingers', rim: 'rims' };
 const gk = (i, j) => i * 100003 + j;
 const mn = (a) => a.reduce((p, q) => (q < p ? q : p), Infinity);
 const mx = (a) => a.reduce((p, q) => (q > p ? q : p), -Infinity);
@@ -251,7 +254,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
                      plateOnly: opts.plateOnly === true, topo, rot, offset: result.offset,
                      keepClear: result.excludedSupportVolumes };
   const triangles = [], props = [];
-  const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, ringsCapped: 0, bandsAsArea: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
+  const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, rims: 0, ringsCapped: 0, bandsAsArea: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
   let tines = 0, TARGET = null, CUR = null;
   // the sheet the next lines are laid for: their height, and its cut mates
   const aim = (S) => { TARGET = sheetZ(S); CUR = S; };
@@ -909,6 +912,14 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       if (layBand(F, 'finger', TRACED.minFinger)) stats.sheets.finger++;
     }
   }
+  // ---- 6. rims (Full coverage): a fin along each stretch of a level region's free edge
+  // the fins above leave hanging (fins/rimfins.js)
+  if (opts.rims) {
+    for (const r of rimRuns(topo, result, rot, tris, props.map((q) => q.line), { join: !opts.noCross })) {
+      TARGET = r.z; CUR = null;   // (a rim belongs to no cut)
+      run('rim', r.at, r.len, { braceTall: opts.tallRibs !== false, braceOnPart: true });   // already in pieces
+    }
+  }
   for (const q of props) { delete q.mates; delete q.sheet; }
   // what a cut left of each sheet, for the fill to judge on its own (tracedBuild)
   const cutRest = sheets.filter((S) => S.cutRest).map((S) => [...S.own.values()].map((m) => [m.i * c, m.j * c, m.z, m.f]));
@@ -947,7 +958,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   }
   // (Separate walls: no cross fins, which cross the fins they tie; tall fins rib instead)
   const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut,
-    noCross: full && opts.separateWalls === true });
+    rims: full, noCross: full && opts.separateWalls === true });
   const fin = (q, id, extra) => ({
     seatingSkipped: q.seatingSkipped ?? 0, anchorsSkipped: q.anchorsSkipped ?? 0, height: q.height, length: q.span,
     tines: q.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
