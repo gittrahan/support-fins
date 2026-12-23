@@ -163,3 +163,8 @@ Deno.test('overlap: two voids inside an outer shell with a hole stay voids', () 
   const t = topoOf(holed, flip(block(4, 12, 5, 15, 5, 15)), flip(block(8, 16, 5, 15, 5, 15)));
   assert(!at(t, 10, 11.3, 8.1), 'in both voids, the ray leaving through the hole');
 });
+
+Deno.test('overlap: a void across two solids takes no part in cancelling the other', () => {
+  const t = topoOf(OUTER, block(4, 24, 1, 19, 1, 19), flip(block(6, 14, 5, 15, 5, 15)), flip(block(8, 30, 6, 14, 6, 14)));
+  assert(!at(t, 10, 11.3, 9.1), 'in both voids');
+});

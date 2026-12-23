@@ -378,6 +378,9 @@ vertex and bare area is the flat build's, bent bodies stay closed, keep their th
 come no nearer the part, ribs stand on the bent body, and a wall that can't wave is untouched.
 `wavy_i18n.test.js` holds its strings to every locale.
 
+`overlap.test.js` checks parts made of solids pushed into each other: no fin is built
+buried in them, and cavities, negative shells and open shells still read as open air.
+
 `rounded_feet.test.js` checks inscribed corner arcs and overlapping segment joints,
 ordinary/squat/wedge/Sway bodies and interface contacts, clearance, removal ranges,
 opt-in-to-legacy reset and STL/component-3MF export on a synthetic metre-high post.
