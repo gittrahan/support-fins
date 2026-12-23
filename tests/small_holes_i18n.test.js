@@ -3,6 +3,9 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 // These messages include both the existing bridging advice and the completed
 // generation's headline/legend. Each locale must supply its own plural forms.
 const keys = [
+  "Amber: overhangs under {area} mm²",
+  "Only small overhangs this way up.",
+  "⚠ Small overhangs (under {area} mm²): {n} shaded amber. Some may remain unsupported. Check support coverage after generation.",
   "recognised small-hole ceilings are left unsupported to keep their openings clear; check bridging in the slicer",
   "{n} small-hole ceilings left unsupported for bridging — check the slicer preview and print settings.",
   "none needed: small holes left for bridging",
