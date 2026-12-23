@@ -65,6 +65,7 @@ import { headingField } from './field.js';
 import { rowWalls } from './rows.js';
 import { wallsAcrossCuts } from './stepsplit.js';
 import { heldCapture, keepTines, restoreTines } from './heldtines.js';
+import { boxInAreas, nearArea, trisInAreas } from './keepout.js';
 
 export const FILL = {
   sample: 1.0,       // mm: leftover red is merged into points this far apart
@@ -94,16 +95,19 @@ export const FILL = {
 // `opts.stocky` (Auto's traced fallback, fins/traced.js): a wall under minSpan stays no
 // taller than maxShortAspect x its length, Auto's last-resort rule -- not a toothpick.
 // Full builds without it, as it always has.
-// `opts.keepOut` (Auto's traced fallback with Sway on): the brace feet found before any
+// `opts.swayKeepOut` (Auto's traced fallback with Sway on): the brace feet found before any
 // wall, [{ foot: [a, b], need }] -- a fill wall within `need` of one is refused, as the
 // traced fins stop short of them
 function inKeepOut(r, keepOut) {
   return (r.top ?? []).some((p) => nearKeepOut(p, keepOut));
 }
 
-/** True when plan point p is within `need` of a brace foot in keepOut ([{ foot: [a, b], need }]). */
+/** True when point p is within `need` of a brace foot in keepOut ([{ foot: [a, b], need }]),
+ *  or of the user's Keep out areas ({ areas, need(p) }: the wall's own foot there). */
 export function nearKeepOut(p, keepOut) {
-  for (const { foot: [a, b], need } of keepOut) {
+  for (const k of keepOut) {
+    if (k.areas) { if (nearArea(p[0], p[1], k.areas, k.need(p))) return true; continue; }
+    const { foot: [a, b], need } = k;
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
     const t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
     if (Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t) < need) return true;
@@ -590,8 +594,9 @@ function boxesOf(a, b, c, fn, depth = 0) {
  *  part (a 185 mm pot) makes ~55 million boxes across its grids, and as array objects
  *  with a tag and a stamp they ran out of a 4 GB heap (5.2 GB resident in a bigger heap;
  *  2.4 GB as typed arrays). Each box is six float64s (the same numbers, so every
- *  answer is the same), a tag index and a stamp; each cell holds box indices. */
-export function boxGrid() {
+ *  answer is the same), a tag index and a stamp; each cell holds box indices.
+ *  `areas`: the user's Keep out areas (keepout.js), taken as full at every height. */
+export function boxGrid(areas = null) {
   const C = 3, CZ = 3, grid = new Map();
   let stamp = 0;           // hits(): marks a stored box already gathered for this triangle
   // 13 bits a cell index (+-12 m at 3 mm); a collision past that only adds candidates
@@ -644,6 +649,7 @@ export function boxGrid() {
       for (let i = 0; i + 2 < tris.length; i += 3) boxesOf(tris[i], tris[i + 1], tris[i + 2], put);
     },
     hitsBox(b, skip = null) {
+      if (areas && boxInAreas(b[0], b[1], b[3], b[4], areas)) return true;
       let hit = false;
       cellsOf(b, 0, (k) => {
         if (hit) return;
@@ -669,6 +675,7 @@ export function boxGrid() {
     // (Long walls rows: ~90% of the check's comparisons on the #50 Lissajous, profiled). A triangle
     // with nothing near is not split at all.
     hits(tris, pad, shared = false, skip = null) {
+      if (areas && trisInAreas(tris, areas)) return true;
       // `near` (box indices) is refilled per triangle below, before `test` reads it
       let hit = false;
       const near = [];
@@ -711,7 +718,7 @@ export function boxGrid() {
  * and its ribs (its own wall excepted; joined flanges allowed, as for the walls).
  * Appends to `triangles`, adds each wall's ribs as a second triRange; returns the count.
  */
-function braceFill(props, floors, triangles, tris, autoTris, shared = true) {
+function braceFill(props, floors, triangles, tris, autoTris, shared = true, areas = null) {
   let autoGrid = null;
   const grids = props.map(() => null);
   const gridOf = (k) => {
@@ -726,7 +733,7 @@ function braceFill(props, floors, triangles, tris, autoTris, shared = true) {
     if (!floors[k]) return;
     const out = [];
     const clear = (t) => {
-      if (!autoGrid) { autoGrid = boxGrid(); autoGrid.add(autoTris); }
+      if (!autoGrid) { autoGrid = boxGrid(areas); autoGrid.add(autoTris); }
       if (autoGrid.hits(t, PROP.sideClear, shared)) return false;
       for (let j = 0; j < props.length; j++) if (j !== k && gridOf(j).hits(t, PROP.sideClear, shared)) return false;
       return true;
@@ -912,7 +919,7 @@ function fillOnce(topo, result, rot, opts, built) {
   const tris = seatedPartTris(topo, rot, result.offset);
   // the model's length (opts.longWalls, on unless false: the Long walls box), for the rows
   const field = opts.longWalls !== false ? headingField(topo, result, rot) : null;
-  const others = boxGrid();
+  const others = boxGrid(opts.areas);
   others.add(built.triangles ?? []);
   // Reserve the excluded cavity as well as excluding its roof as a target.
   // Otherwise removing its old wall opens a route for Full's fill candidates,
@@ -1034,7 +1041,7 @@ function fillOnce(topo, result, rot, opts, built) {
           if (r.ok && touchesSmallHole(result, r.top)) continue;
           const why = !r.ok ? r.reason.split(' — ')[0].split(' -- ')[0]
             : opts.stocky && toothpick(r) ? 'toothpick'
-            : opts.keepOut && inKeepOut(r, opts.keepOut) ? 'a sway brace stands there'
+            : opts.swayKeepOut && inKeepOut(r, opts.swayKeepOut) ? 'a sway brace stands there'
             : others.hits(r.tris, PROP.sideClear, local && shared, joined ? isFill : null) ? 'touches a support' : null;
           if (why) {
             stats.refused[why] = (stats.refused[why] ?? 0) + 1;
@@ -1112,7 +1119,8 @@ function fillOnce(topo, result, rot, opts, built) {
       // (the red only: a row is along the model's length, an island start is a point)
       const r = rowWalls({ pts: red, heading: field(x / w, y / w) ?? 0, R, tris, drawOpts, minGain: FILL.minGain,
         fits: (t) => !touchesSmallHole(result, t.top) && !others.hits(t.tris, PROP.sideClear, shared), keep: (t) => keep(t),
-        room: () => stats.walls < FILL.maxWalls, nFaces: topo.nFaces });
+        room: () => stats.walls < FILL.maxWalls, nFaces: topo.nFaces,
+        blocked: opts.areas ? (t) => trisInAreas(t.tris, opts.areas) : undefined });
       stats.rows = r.walls;
       stats.rowBuilds = r.builds;
     }
@@ -1168,7 +1176,7 @@ function fillOnce(topo, result, rot, opts, built) {
     if (stats.walls >= stopAt && isl.some((p) => !held(p) && !dead.has(p))) stats.stopped = true;
     stats.islandsCapped = !stats.stopped && full() && isl.some((p) => !held(p) && !dead.has(p));
   }
-  stats.ribs = braceFill(props, floors, triangles, tris, built.triangles ?? [], shared);
+  stats.ribs = braceFill(props, floors, triangles, tris, built.triangles ?? [], shared, opts.areas);
   props.forEach((q, k) => { for (const [a, b] of q.triRanges.slice(1)) others.add(triangles.slice(a, b), { fill: true, k }); });
   stats.ties = tieFill(props, floors, triangles, tris, others, shared);
   const leftIsl = isl.filter((p) => !held(p));

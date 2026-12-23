@@ -18,6 +18,7 @@ import { lastBuilt, refreshFins } from './finbuild.js';
 import { setGizmo } from './pose.js';
 import { paintOverhangs } from './part.js';
 import { cancelBare } from './leavebare.js';
+import { cancelKeep } from './keepout.js';
 import { syncMore } from './more.js';
 
 export let finsVisible = false;
@@ -539,6 +540,7 @@ for (const id of ['spinner-cancel', 'live-cancel']) {
 el('augment-toggle').addEventListener('click', () => {
   if (removeMode) cancelRemove();
   cancelBare();        // Leave bare's clicks would take the wall's
+  cancelKeep();        // and so would Keep out's
   drawAugment = !drawAugment;
   setDrawMsg('');
   clearPreview();

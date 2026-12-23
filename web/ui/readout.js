@@ -5,6 +5,7 @@ import { t, tn } from './i18n.js';
  */
 import { FIN, PAD } from '../fins.js';
 import { bareArea, fillReach } from '../fins/fill.js';
+import { keepCleared } from './keepout.js';
 import { printabilityStats } from '../fins/printability.js';
 import { PROP } from '../prop.js';
 import { separateSupportRoles } from '../support-roles.js';
@@ -526,7 +527,8 @@ function updateFinReadout(built, ms) {
     } else if (fl.bareBefore < 1 && n) {
       help.push(t('Auto already reaches every overhang here, so Full coverage added nothing.'));
     }
-    const bare = Math.round(fl.unservedArea);
+    // (what is over a Keep out area is said by its own line below)
+    const bare = Math.round(Math.max(0, fl.unservedArea - (built.keepOut?.bare ?? 0)));
     if (fl.stopped) {
       // Stop on a live build (ui/livebuild.js): the walls shown, not the best layout
       lead.push(t('Full coverage was stopped early, with {area} mm² of overhang still bare — change any setting to build it in full', { area: bare }));
@@ -544,7 +546,7 @@ function updateFinReadout(built, ms) {
       help.push(tn('Curved walls: added {n} wall under overhang the curves left bare.',
                    'Curved walls: added {n} walls under overhang the curves left bare.', cf.walls));
     }
-    const bare = Math.round(cf.unservedArea);
+    const bare = Math.round(Math.max(0, cf.unservedArea - (built.keepOut?.bare ?? 0)));
     if (cf.capped) {
       lead.push(t('Curved walls stopped at the wall limit with {area} mm² of overhang still bare — untick it, or switch to Full coverage', { area: bare }));
     } else if (bare >= 1) {
@@ -580,6 +582,11 @@ function updateFinReadout(built, ms) {
                  '{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it',
                  built.leftBare.regions, { area: Math.round(built.leftBare.area) }));
   }
+  // Keep out (ui/keepout.js): what the areas cost, or that a tilt took them away
+  if (built.keepOut?.bare >= 1) {
+    lead.push(t('{area} mm² of overhang over your Keep out areas has no support: no fin could reach it from beside them', { area: Math.round(built.keepOut.bare) }));
+  }
+  if (keepCleared) lead.push(t('tilting the part cleared your Keep out areas — Undo brings both back'));
   if (built.smallHoleRegions) {
     lead.push(tn('{n} small-hole ceiling left unsupported for bridging — check the slicer preview and print settings.',
                  '{n} small-hole ceilings left unsupported for bridging — check the slicer preview and print settings.',

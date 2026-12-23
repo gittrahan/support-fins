@@ -12,6 +12,7 @@ import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
 import { setSection, followPart } from './section.js';
 import { showToolbar } from './toolbar.js';
 import { removeMode, cancelRemove, resetRemovals } from './remove.js';
+import { poseKeepOut, resetKeep } from './keepout.js';
 import { pageBareMask, resetBare } from './leavebare.js';
 import { resetHistory } from './history.js';
 import { importNote, renderImportNote, forgetImport } from './io.js';
@@ -147,6 +148,7 @@ function resetPartState() {
   // them here alongside the walls, or loading a new STL silently drops fins.
   resetRemovals();
   resetBare();       // nor do Leave bare's marks (ui/leavebare.js)
+  resetKeep();       // or Keep out's areas (ui/keepout.js)
   // Nor does an armed remove mode: it hides the rotate rings and turns every click
   // on the new part into a fin pick, so the part looked stuck until Esc.
   if (removeMode) cancelRemove();
@@ -384,6 +386,7 @@ export function shade() {
   // about that fixed point; the drag-end handler re-seats once, on release. The
   // face SHADING below still updates live either way, so the diagnosis never stalls.
   if (!gizmo.dragging) part.position.set(res.offset.x, res.offset.y, res.offset.z);
+  poseKeepOut(!gizmo.dragging);     // before the build below: a tilt drops the Keep out areas
 
   const size = new THREE.Vector3(res.size.x, res.size.y, res.size.z);
   report(partName, size);

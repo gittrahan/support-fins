@@ -97,12 +97,12 @@ function swapRanges(built, swaps) {
 }
 
 /** Wave the walls of `built` in place; `built.wavy` says how many of its walls did. */
-export function waveWalls(topo, result, rot, built) {
+export function waveWalls(topo, result, rot, built, areas = null) {
   const fins = built.fins ?? [], walls = fins.filter((f) => f.kind === 'prop' && f.triRanges?.length);
   built.wavy = { waved: 0, walls: walls.length };
   if (!walls.length) return built;
   const tris = seatedPartTris(topo, rot, result.offset), part = { topo, rot, offset: result.offset };
-  const grid = planGrid(), soup = (f) => f.triRanges.flatMap(([a, b]) => built.triangles.slice(a, b));
+  const grid = planGrid(areas), soup = (f) => f.triRanges.flatMap(([a, b]) => built.triangles.slice(a, b));
   const flat = new Map(fins.map((f) => [f, f.triRanges ? soup(f) : []]));
   for (const [f, vs] of flat) grid.add(vs, f);
   const onPad = built.padTriangles?.length ? padUnder(built.padTriangles) : () => false;

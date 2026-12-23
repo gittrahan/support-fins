@@ -36,6 +36,7 @@ import { kissEnds } from './kiss.js';
 import { braceCrossRib, BRACE } from './prop/brace.js';
 import { PROP } from './prop/config.js';
 import { levelCell, levelsOn, withLevels } from './prop/levels.js';
+import { trisInAreas } from './fins/keepout.js';
 import { clip, lowestHit, maxSInBox } from './swayhit.js';
 import { cropForRib } from './swaycrop.js';
 import { columnPatch, partSlab } from './swaycolumn.js';
@@ -861,6 +862,7 @@ export function buildSwayBraces(topo, result, rot, opts = {}) {
   // Auto has usually placed props and wedges before this runs, and a rib that
   // merges with one of them is a support that no longer breaks away in pieces.
   const { walls } = avoidance(opts.avoid);
+  const areas = opts.areas ?? null;   // the user's Keep out areas (fins/keepout.js)
   const ribs = [];
   const out = [];
   let tines = 0, skipped = 0;
@@ -871,8 +873,8 @@ export function buildSwayBraces(topo, result, rot, opts = {}) {
         const uc = u + du;
         if (uc < p.u0 || uc > p.u1) continue;
         const r = buildSwayRib(p, uc, partTris, topo, rot, result.offset,
-                              { ...opts, crossClear: armClear(ribs, walls) });
-        if (r.ok && !clashes(r, ribs) && !swayClashesWall(r, walls)) { placed = r; break; }
+                              { ...opts, crossClear: areas ? ((ok) => (t) => ok(t) && !trisInAreas(t, areas))(armClear(ribs, walls)) : armClear(ribs, walls) });
+        if (r.ok && !(areas && trisInAreas(r.tris, areas)) && !clashes(r, ribs) && !swayClashesWall(r, walls)) { placed = r; break; }
       }
       if (!placed) { skipped++; continue; }
       ribs.push(placed);

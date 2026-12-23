@@ -115,6 +115,7 @@ export function reportCoverage(built, res) {
     unserved: built.unserved || undefined,
     smallHoles: built.smallHoleRegions || undefined,
     leftBare: built.leftBare?.regions || undefined,   // marked Leave bare by hand
+    keepOut: built.keepOut?.count || undefined,       // Keep out areas drawn on the plate
     floating: built.floating?.length || undefined,
     pad: built.pad ? (built.pad.style ?? 'on') : 'off',
   };

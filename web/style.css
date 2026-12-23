@@ -743,6 +743,9 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   font-size: 10px;
 }
 .draw-btns { display: flex; gap: 6px; }
+/* Add a fin, Remove fins, Leave bare, Keep out: two to a line, never squeezed to a word a line */
+#remove-fins-controls .draw-btns { flex-wrap: wrap; }
+#remove-fins-controls .draw-btns .btn { flex: 1 1 40%; }
 
 /* No single control in the topbar may wrap its own text onto a second line (a
    two-line button makes the bar jump in height as its contents change); the bar

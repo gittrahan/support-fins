@@ -16,6 +16,7 @@
 import { BRACE, braceWall, PROP } from '../prop.js';
 import { surfaceZsAt } from '../prop/surface.js';
 import { seatedPartTris } from './seating.js';
+import { trisInAreas } from './keepout.js';
 
 const CELL = 2.0;   // mm: the clash grid's plan cell
 const SPLIT = 1.0;  // mm: triangles are split to this across in plan before they're compared
@@ -46,9 +47,10 @@ function pieces(p, q, r, fn, depth = 0) {
  * upper shelf doesn't see a bed pad or another support far below it, and tines high
  * on a wall don't block a lower rib. Coarser than fill.js's 3D boxGrid in height
  * only, on the safe side (a rib is refused under a leaning wedge it might have
- * cleared); that grid cost 4 s on bigplate Y35.
+ * cleared); that grid cost 4 s on bigplate Y35. `areas`: the user's Keep out areas
+ * (keepout.js), taken as full at every height.
  */
-export function planGrid() {
+export function planGrid(areas = null) {
   const cells = new Map();
   const key = (i, j) => (i + 32768) * 65536 + (j + 32768);
   const cellsOf = (x0, y0, x1, y1, fn) => {
@@ -68,6 +70,7 @@ export function planGrid() {
     },
     /** Does another support (not `own`) stand within sideClear of the rib `vs`? */
     hits(vs, own = undefined) {
+      if (areas && trisInAreas(vs, areas)) return true;
       const pad = PROP.sideClear;
       let hit = false;
       for (let n = 0; n + 2 < vs.length && !hit; n += 3) {
@@ -88,6 +91,7 @@ export function planGrid() {
      *  doesn't allow it? x, y: the ~1 mm piece's middle, z: the
      *  height up to which the two run side by side (fins/wavy.js). */
     meets(vs, own, may) {
+      if (areas && trisInAreas(vs, areas)) return true;
       const pad = PROP.sideClear;
       let hit = false;
       for (let n = 0; n + 2 < vs.length && !hit; n += 3) {
@@ -120,7 +124,7 @@ export function floorAt(tris, p, zBed) {
  * Add the ribs to `built` (buildFins' result, seated frame, bed at z 0) in place:
  * triangles appended, each braced fin's triRanges grown, `built.tallRibs` the count.
  */
-export function braceTallWalls(topo, result, rot, built) {
+export function braceTallWalls(topo, result, rot, built, areas = null) {
   const fins = built.fins ?? [];
   // tall, or tall enough AND slim (#530): braceWall decides which from the line itself
   const tall = fins.filter((f) => f.kind === 'prop' && !f.braces
@@ -147,7 +151,7 @@ export function braceTallWalls(topo, result, rot, built) {
   // walls standing on an elevated shelf). These ribs rise tallRise (prop/brace.js)
   const zTop = maxRibTop + PROP.sideClear;
   const low = (p, q, r) => Math.min(p[2], q[2], r[2]) <= zTop;
-  const grid = planGrid();
+  const grid = planGrid(areas);
   fins.forEach((f, k) => { for (const [a, b] of f.triRanges ?? []) grid.add(built.triangles.slice(a, b), k, low); });
   if (built.padTriangles?.length) grid.add(built.padTriangles, null, low);
   const triangles = [...built.triangles];

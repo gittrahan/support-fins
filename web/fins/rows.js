@@ -44,7 +44,7 @@ export const ROWS = {
  * -- the caller's wall cap not yet hit. `nFaces` scales the search budget. Plate only
  * rides in drawOpts (drawnWall refuses a row over the part). Returns { walls, builds }.
  */
-export function rowWalls({ pts, heading, R, tris, drawOpts, fits, keep, minGain, room, nFaces = 0 }) {
+export function rowWalls({ pts, heading, R, tris, drawOpts, fits, keep, minGain, room, nFaces = 0, blocked }) {
   const ux = Math.cos(heading), uy = Math.sin(heading);
   const acr = (p) => -uy * p[0] + ux * p[1], alo = (p) => ux * p[0] + uy * p[1];
   if (!pts.length) return { walls: 0, builds: 0 };
@@ -82,7 +82,7 @@ export function rowWalls({ pts, heading, R, tris, drawOpts, fits, keep, minGain,
       if (builds >= maxBuilds) return null;
       builds++;
       const r = drawnWall(at(p), at(q), tris, 0, search);
-      return r.ok ? r : null;
+      return r.ok && !blocked?.(r) ? r : null;   // (`blocked`: into a Keep out area, split it there)
     };
     const leaves = [];
     const split = (p, q) => {

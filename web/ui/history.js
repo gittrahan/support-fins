@@ -7,6 +7,7 @@
 import { el } from './dom.js';
 import { controls } from './scene.js';
 import { removedSigs, restoreRemovals, syncRemoveUI } from './remove.js';
+import { copyAreas, restoreKeep, syncKeepUI } from './keepout.js';
 import { bareMarks, restoreBare, syncBareUI } from './leavebare.js';
 import { loadDir, replaceLoadDir, updateLoadArrowMesh, syncLoadUI } from './strength.js';
 import { setLayPlacing, setGizmo } from './pose.js';
@@ -86,6 +87,7 @@ function snapshot() {
     finMode, finsVisible, drawAugment,
     removedSigs: [...removedSigs],
     bareMarks: bareMarks.map((p) => [...p]),
+    keepAreas: copyAreas(),
     form: { ...settled },
   };
 }
@@ -180,6 +182,7 @@ export function restoreState(s) {
   replaceLoadDir(s.load ? s.load.clone() : null);
   restoreRemovals(s.removedSigs);
   restoreBare(s.bareMarks);
+  restoreKeep(s.keepAreas);
   setLayPlacing(false);
   controls.enabled = true;
   updateLoadArrowMesh();
@@ -198,6 +201,7 @@ export function restoreState(s) {
   syncDrawControls();
   syncRemoveUI();
   syncBareUI();
+  syncKeepUI();
   setGizmo();
   el('rot-delta').textContent = '';
   hideSuggestions();

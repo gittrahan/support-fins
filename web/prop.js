@@ -57,6 +57,7 @@
  * Each module imports only modules above it in this list and never prop.js.
  */
 import { insidePart } from './inside.js';
+import { clipLines, footReach } from './fins/keepout.js';
 import { PROP } from './prop/config.js';
 import { clipToRim, rimTracks } from './prop/rim.js';
 import { JUDGE, judgeRuler } from './prop/judge.js';
@@ -365,6 +366,8 @@ function buildPass(topo, result, rot, opts, raster) {
       // Matthew's call). Single-row faces (spacing 0) can't sag, so they don't warn.
       if (wantSparse && lines.length && lines.spacing > PROP.maxUnsupportedSpan) tally.sagRisk = true;
     }
+    // Keep out (fins/keepout.js): the stations whose foot would stand in an area go
+    if (opts.areas) lines = clipLines(lines, opts.areas, (p) => footReach(p[2]));
     if (!lines.length) { skipped.noLine++; continue; }
 
     // An index loop, not for...of over a copy: a raster track's leftover pieces

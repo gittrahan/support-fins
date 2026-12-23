@@ -29,6 +29,7 @@ import { liveStart, liveMessage, liveEnd, liveStopping, liveWalls } from './live
 import { stopOpts } from '../fins/progress.js';
 import { syncSupportFindings } from './supportfindings.js';
 import { bareOpt } from './leavebare.js';
+import { keepOpt } from './keepout.js';
 
 export let finMesh = null;
 export let padMesh = null;
@@ -147,6 +148,8 @@ export function finOpts(isl = islands) {
            coverage: finMode === 'full' ? FIN.coverDefault : el('coverage').valueAsNumber / 100,
            // the overhangs marked Leave bare (ui/leavebare.js): Auto and Full build round them
            leaveBare: autoLike() ? bareOpt() : undefined,
+           // the areas of the plate no support may stand in (ui/keepout.js)
+           keepOut: autoLike() ? keepOpt() : undefined,
            // Auto places sway braces itself; in Draw they are clicked on by hand.
            sway: autoLike() && el('sway').checked ? { on: true, ...swayOpts() } : undefined,
            // The clearances have to travel WITH the request: the build runs in a
