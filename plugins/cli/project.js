@@ -9,7 +9,7 @@ import { projectNozzle } from './project-nozzle.js';
 import { projectPrintability } from './project-printability.js';
 import { supportDiagnosticLine } from '../shared/engine/report.js';
 import { negativeComponents, projectPositions, projectModel } from './project-analysis.js';
-import { strandProject } from './project-stranded.js';
+import { startsAboveBed, strandProject } from './project-stranded.js';
 import { turningSettings, projectBridgeAngle } from './project-turning-settings.js';
 import { turnProjectFins, plateFinCache, turningBounds, turningBoundsOverlap, validateTurningNeighbor } from './project-turning.js';
 import { bakeProjectObject } from './project-bake-input.js';
@@ -411,6 +411,11 @@ async function processProject(input, args, io, report) {
         if (p.byObject) {
           const { component, part } = solid(name, triangles, offset);
           warn(`object ${p.number} (${p.name}) prints by object: its fins are a part of it, so their tines weld to it`);
+          if (startsAboveBed(offset)) {
+            refused = 'floating';
+            notes.push('the fins start above the bed, because part of the object under them was not analysed or the object floats, '
+              + 'and as a part of the model the slicer may print them in mid-air without a warning. Do not print this plate without checking it in the slicer preview');
+          }
           if (generated.baked) {
             const edits = sequentialEdits(generated.baked, p, { rootXML, configRoot: config, allocate,
               exists: (n) => zip.entries.has(n) || derived.has(n), prefix, support: component,
@@ -585,6 +590,6 @@ async function processProject(input, args, io, report) {
   warn('project preserved; slice it again in Bambu Studio before printing.');
   const refused = report.data().summary.unprintable;
   return { input, output, objects: results, report: `${results.length - refused} objects processed, `
-    + (refused ? `${refused} with supports the slicer may refuse, ` : '')
+    + (refused ? `${refused} with supports the slicer may refuse or print in mid-air, ` : '')
     + `${results.filter((r) => r.triangles).length} support parts added; re-slice in Bambu Studio` };
 }

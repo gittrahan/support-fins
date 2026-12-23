@@ -7,6 +7,10 @@ import { strandedFrom, splitAt, negativesReach, PLATE_Z } from '../../web/threem
 /** One role of `extras` from readThreeMFParts, as negativesReach reads it. */
 const soup = (flat) => Array.from({ length: flat.length / 3 }, (_, i) => [flat[3 * i], flat[3 * i + 1], flat[3 * i + 2]]);
 
+/** The model the fins were built against (-offset.z is its lowest point) starts above
+ *  the bed: a part under it wasn't analysed, or the object floats. */
+export const startsAboveBed = (offset) => -offset.z > PLATE_Z;
+
 /**
  * @param triangles  the engine's flat triangles; `offset` takes them to print space
  * @param negatives  async () => the object's negative parts, as flat print-space positions.
@@ -14,10 +18,9 @@ const soup = (flat) => Array.from({ length: flat.length / 3 }, (_, i) => [flat[3
  * @returns {{ own, onPart, refused }} flat print-space triangles (offset already applied):
  *   `own` for the supports object, `onPart` for a part of the model. `refused`: nothing
  *   moves, all stay in `own` and a slicer may refuse that object. Either
- *   'floating': the model the fins were built against (-offset.z is its lowest point)
- *   starts above the bed, so walls joining it could print on nothing (a part under it
- *   that wasn't analysed, or the object floats); or 'negative': walls are stranded but a
- *   negative part reaches them, and in the model they would be cut away.
+ *   'floating': startsAboveBed, so walls joining the model could print on nothing; or
+ *   'negative': walls are stranded but a negative part reaches them, and in the model
+ *   they would be cut away.
  */
 export async function strandProject(triangles, offset, negatives) {
   const points = [];
@@ -25,7 +28,7 @@ export async function strandProject(triangles, offset, negatives) {
     points.push([triangles[i] - offset.x, triangles[i + 1] - offset.y, triangles[i + 2] - offset.z]);
   }
   const keep = (refused) => ({ own: points.flat(), onPart: [], refused });
-  if (-offset.z > PLATE_Z) return keep('floating');
+  if (startsAboveBed(offset)) return keep('floating');
   const [own, onPart] = splitAt(points, strandedFrom(points));
   if (onPart.length && negativesReach((await negatives()).map((p) => ({ kind: 'negative', tris: soup(p) })), onPart)) {
     return keep('negative');

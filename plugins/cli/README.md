@@ -148,7 +148,9 @@ so check them in the slicer preview. They can't join the model when a negative p
 reaches them (it would cut them away), or when the fins start above the bed because
 part of the object under them wasn't analysed or the object floats (walls in the model
 could print on nothing): the object is reported `unprintable`, the project is still
-written and the exit code is 1.
+written and the exit code is 1. Fins that start above the bed on a plate that prints by
+object get the same status: they are a part of the model there, so the slicer may print
+them in mid-air without refusing the plate.
 
 `--list-objects` shows a plate summary followed by the original build-item
 numbers, names, resource IDs and plate IDs. `--list-plates` shows just the summary:
@@ -504,7 +506,7 @@ objects during generation, and adds:
 | --- | --- |
 | `compatible` / `incompatible` | Check accepted the object / found a blocking problem. No fins generated. |
 | `processed` | Generation completed for this object with support geometry. |
-| `unprintable` | Support geometry was written, but the slicer may refuse its supports object (empty layers or nothing on the bed) because its fins couldn't safely join the model. Exit 1. |
+| `unprintable` | Support geometry was written, but the slicer may refuse its supports object (empty layers or nothing on the bed) because its fins couldn't safely join the model, or, printing by object, the fins start above the bed. Exit 1. |
 | `no_supports` | Generation completed with no support geometry. This does not prove support is unnecessary. |
 | `skipped` | Default-mode generation left an unsupported or failed object unchanged. |
 | `failed` | An explicitly selected object failed, aborting generation. |
