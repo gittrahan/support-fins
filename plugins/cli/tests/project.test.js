@@ -233,13 +233,13 @@ Deno.test('project turning: transformed negative assemblies and unselected neigh
     const source = await fixture(await turnFixture({ mirror, together: true,
       cutters: [{ positions: block(-1, 1, -1, 1, 1, 3) }] }));
     const r = await cli(source, [...turnFlags, '--object', '1']);
-    assert(r.code === 0 && r.result.objects[0].stats.turnedFins === 1, r.err.join('\n'));
+    assert(writtenUnprintable(r) && r.result.objects[0].stats.turnedFins === 1, r.err.join('\n'));
     const zip = new ProjectZip(source), result = new ProjectZip(r.fs.get('part-fins-project.3mf'));
     equal(await zip.read('3D/Objects/cutter0.model'), await result.read('3D/Objects/cutter0.model'), 'cutter changed');
     const colliding = new Uint8Array(await (await zip.patch(new Map([[ROOT,
       (await zip.text(ROOT)).replace('1 0 0 0 1 0 0 0 1 400 50 0', '1 0 0 0 1 0 0 0 1 30 40 0')]]))).arrayBuffer());
     const blocked = await cli(colliding, [...turnFlags, '--object', '1']);
-    assert(blocked.code === 0 && blocked.result.objects[0].stats.turnedFins === 0
+    assert(writtenUnprintable(blocked) && blocked.result.objects[0].stats.turnedFins === 0
       && blocked.result.objectResults[0].warnings.some((s) => s.includes('another plate object')), 'unselected collision ignored');
   }
 });
@@ -700,6 +700,65 @@ for (const [label, member, replace, message] of [
   });
 }
 
+// Fins that stand on the part can leave the supports object with empty layers or
+// nothing on the bed, which Bambu Studio and OrcaSlicer refuse (write.js strandedFrom).
+// `bore`: every wall stands on the slab. `gap`: one wall reaches the bed under a low
+// ledge, and another stands on a tall block, above it.
+const stranded = {
+  bore: () => Float64Array.from([block(0, 60, 0, 20, 0, 3), block(0, 4, 0, 20, 3, 40), block(4, 40, 0, 20, 36, 40)]
+    .flatMap((b) => Array.from(b))),
+  gap: () => Float64Array.from([block(0, 60, 0, 20, 0, 24), block(0, 4, 0, 20, 24, 60), block(4, 40, 0, 20, 56, 60),
+    block(-20, 0, 0, 20, 12, 16)].flatMap((b) => Array.from(b))),
+};
+async function finned(source, flags = []) {
+  const r = await cli(source, ['--object', '1', ...flags]);
+  const zip = new ProjectZip(r.fs.get(r.result.output));
+  const xml = await zip.text(SUPPORTS), cfg = xmlTree(await zip.text(CONFIG));
+  // each supports.model object's name and z span, in the model's local frame
+  const solids = Object.fromEntries([...xml.matchAll(/<object id="\d+" type="model" name="([^"]*)"[^>]*>([\s\S]*?)<\/object>/g)]
+    .map((m) => [m[1], [...m[2].matchAll(/<vertex [^>]*\bz="([^"]*)"/g)].map((v) => +v[1])]));
+  const parts = children(children(cfg, 'object')[0], 'part').map((p) => [metadata(p).name, p.attrs.subtype, metadata(p).extruder]);
+  return { ...r, zip, solids, parts };
+}
+
+for (const [shape, ownObject] of [['bore', false], ['gap', true]]) {
+  Deno.test(`project: fins a slicer would refuse as their own object join the model (${shape})`, async () => {
+    const r = await finned(await fixture({ positions: stranded[shape](), upright: true }), ['--fin-extruder', '2']);
+    assert(r.code === 0, r.err.join('\n'));
+    assert((r.result.objects[0].supportObject !== null) === ownObject, 'wrong supports object');
+    assert(('Part 10 supports' in r.solids) === ownObject, Object.keys(r.solids).join());
+    assert(r.solids['Part 10 supports on part']?.length, 'no fins joined the model');
+    const moved = r.parts.find((p) => p[0] === 'Part 10 supports on part');
+    assert(moved?.[1] === 'normal_part' && moved[2] === '2', JSON.stringify(r.parts));
+    assert(r.result.objectResults[0].status === 'processed'
+      && r.result.objectResults[0].warnings.some((s) => s.includes('part of the model')), 'not warned');
+    const triangles = (await r.zip.text(SUPPORTS)).match(/<triangle /g).length;
+    assert(triangles === r.result.objects[0].triangles, 'triangles lost');
+    if (ownObject) {
+      // the fixture's build transform only translates an upright part, on the plate
+      const z = r.solids['Part 10 supports'].sort((a, b) => a - b);
+      assert(z[0] <= 0.05, `supports start at ${z[0]}`);
+    }
+    // reading the output back leaves the moved fins out of the model
+    const members = new Map(await Promise.all([...r.zip.entries.keys()].map(async (n) => [n, await r.zip.read(n)])));
+    const back = readThreeMFParts(members, { buildIndex: 0, doublePrecision: true, outwardWinding: true }).objects[0];
+    assert(back.positions.length === stranded[shape]().length, 'fins read back as model');
+  });
+}
+
+Deno.test('project: stranded fins a negative part reaches stay apart, warned and not a success', async () => {
+  // a cutter inside the block the upper wall runs through, clear of the faces
+  const cutter = { positions: block(-6, 58, 8, 12, 30, 34) };
+  const source = await fixture({ positions: stranded.gap(), upright: true, cutters: [cutter] });
+  const r = await finned(source);
+  assert(r.code === 1 && r.result.outputWritten, `exit ${r.code}: ${r.err.join('\n')}`);
+  assert(!('Part 10 supports on part' in r.solids) && 'Part 10 supports' in r.solids, 'fins moved under a cutter');
+  const o = r.result.objectResults[0];
+  assert(o.status === 'unprintable' && r.result.summary.unprintable === 1 && r.result.summary.processed === 0, JSON.stringify(o));
+  assert(o.warnings.some((s) => s.includes('may refuse')) && r.err.some((s) => s.includes('may refuse')), 'not warned');
+  assert(r.result.report.includes('0 objects processed, 1 with supports the slicer may refuse'), r.result.report);
+});
+
 Deno.test('project: mirrored build keeps its pose and outward supports', async () => {
   const r = await cli(await fixture({ mirror: true }), ['--object', '1']);
   assert(r.code === 0 && r.result.objects[0].triangles > 0, r.err.join('\n'));
@@ -973,7 +1032,7 @@ async function diskProject(fn, options = {}) {
             save: async (n, data) => { await cache.save(n, data); saved.push(n); } });
         },
       });
-      return { code, out, err, hits, saved, result: code === 0 ? JSON.parse(out[0]) : null };
+      return { code, out, err, hits, saved, result: out[0] ? JSON.parse(out[0]) : null };
     };
     await fn({ dir, input, source, call });
   } finally { await Deno.remove(dir, { recursive: true }); }
@@ -1120,6 +1179,10 @@ Deno.test('project resume: a killed subprocess leaves durable checkpoints reusab
 
 // Negative parts: actual printable bodies plus independent cutter components.
 const cavity = () => ({ positions: block(2, 18, -1, 21, 2, 12) });
+// Walls standing inside a cut cavity start above the bed, and can't join the model
+// (the cutter would cut them away): the slicer refuses that supports object, so the
+// project is written but the run exits 1.
+const writtenUnprintable = (r) => r.code === 1 && r.result.outputWritten && r.result.summary.unprintable > 0;
 const normalizedXML = (s) => s.replace(/p:UUID="[^"]*"/g, 'p:UUID="same"');
 const nodeText = (xml, id, inResources = false) => {
   const root = xmlTree(xml), parent = inResources ? child(root, 'resources') : root;
@@ -1133,7 +1196,7 @@ for (const mode of ['auto', 'full']) for (const mirror of [false, true]) {
       positions: block(0, 2, 0, 4, 0, 4), transform: '-1 0 0 0 1 0 0 0 1 20 8 3', repeat: 2,
     }] });
     const r = await cli(source, ['--object', '1', '--mode', mode]);
-    assert(r.code === 0 && r.result.objects[0].triangles > 0, r.err.join('\n'));
+    assert(writtenUnprintable(r) && r.result.objects[0].triangles > 0, r.err.join('\n'));
     const original = new ProjectZip(source), saved = new ProjectZip(r.fs.get(r.result.output));
     // ZIP headers and compressed mesh payloads, not merely equivalent decoded meshes.
     for (const name of ['3D/Objects/a.model', '3D/Objects/b.model', '3D/Objects/cutter0.model',
@@ -1164,7 +1227,7 @@ for (const mode of ['auto', 'full']) for (const mirror of [false, true]) {
     const cfg = xmlTree(await saved.text(CONFIG)), supportID = r.result.objects[0].supportObject;
     assert(children(child(cfg, 'plate'), 'model_instance').some((i) => metadata(i).object_id === supportID), 'wrong support plate');
     assert(metadata(children(cfg, 'object').find((o) => o.attrs.id === supportID)).enable_support === '0', 'support object has native supports');
-    assert(r.result.objectResults.length === 1 && r.result.objectResults[0].status === 'processed', 'unexpected report');
+    assert(r.result.objectResults.length === 1 && r.result.objectResults[0].status === 'unprintable', 'unexpected report');
   });
 }
 
@@ -1181,7 +1244,7 @@ function cylinder(diameter) {
 for (const diameter of [5, 10]) for (const mode of ['auto', 'full']) {
   Deno.test(`project negatives: ${diameter} mm cut-created bore retains ${mode} small-hole policy`, async () => {
     const r = await cli(await fixture({ upright: true, cutters: [{ positions: cylinder(diameter) }] }), ['--object', '1', '--mode', mode]);
-    assert(r.code === 0, r.err.join('\n'));
+    assert(diameter === 10 && mode === 'auto' ? writtenUnprintable(r) : r.code === 0, r.err.join('\n'));
     const o = r.result.objects[0];
     assert(o.stats.smallHoleRegions === (diameter === 5 ? 1 : 0), 'cut-created bore misclassified');
     assert((o.triangles === 0) === (diameter === 5), 'small bore filled or larger cavity lost supports');
@@ -1282,10 +1345,10 @@ Deno.test('project negatives resume: interruption/final-write failure reuse comp
     const writeFailed = await call(['--resume'], (c) => c, () => { throw new Error('output unavailable'); });
     assert(writeFailed.code === 1 && writeFailed.hits.join() === '1' && writeFailed.saved.join() === '2', 'subtraction was repeated');
     const resumed = await call(['--resume', '-o', `${dir}/resumed.3mf`]);
-    assert(resumed.code === 0 && resumed.hits.join() === '1,2' && !resumed.saved.length, resumed.err.join('\n'));
+    assert(writtenUnprintable(resumed) && resumed.hits.join() === '1,2' && !resumed.saved.length, resumed.err.join('\n'));
   } finally { setManifoldWasm(null); }
   const fresh = await call(['-o', `${dir}/fresh.3mf`]);
-  assert(fresh.code === 0, fresh.err.join('\n'));
+  assert(writtenUnprintable(fresh), fresh.err.join('\n'));
   const a = new ProjectZip(await Deno.readFile(`${dir}/resumed.3mf`)), b = new ProjectZip(await Deno.readFile(`${dir}/fresh.3mf`));
   for (const name of a.entries.keys()) {
     if ([ROOT, SUPPORTS].includes(name)) assert(normalizedXML(await a.text(name)) === normalizedXML(await b.text(name)), `resume changed ${name}`);
@@ -1324,7 +1387,7 @@ Deno.test('project negatives resume: source and generation settings invalidate s
         (await zip.text(name)).replaceAll('z="12"', 'z="14"')]]))).arrayBuffer()));
     }
     const r = await call(['--resume', ...(change === 'settings' ? ['--mode', 'full'] : [])]);
-    assert(r.code === 0 && !r.hits.length && r.saved.join() === '1,2', `${change}: reused stale subtraction`);
+    assert(writtenUnprintable(r) && !r.hits.length && r.saved.join() === '1,2', `${change}: reused stale subtraction`);
   }, { cutters: [cavity()], upright: true });
 });
 

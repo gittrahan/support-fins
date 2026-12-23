@@ -408,7 +408,8 @@ export async function run(argv, io) {
     try {
       const r = await finFile(input, args, io, engineOptions);
       io.out(args.json ? JSON.stringify(r) : `${r.input} -> ${r.output ?? '(nothing)'}: ${r.report}`);
-      if (args.check && r.summary.incompatible) failed++;
+      // unprintable: the project is written, but that object's supports may not slice
+      if (args.check && r.summary.incompatible || r.summary?.unprintable) failed++;
     } catch (e) {
       failed++;
       io.err(args.json ? JSON.stringify({ input, error: e.message, ...(e.projectReport ?? {}) })
