@@ -144,9 +144,11 @@ get nothing. Unselected and nonprintable objects remain in the output.
 Fins a slicer would refuse as an object of their own (none reaches the bed, or there
 are empty layers between them) join the model as a part named `<name> supports on
 part` instead, with a warning, as in the site's 3MF. Their tines weld to the model,
-so check them in the slicer preview. If a negative part reaches those fins they can't
-join the model (it would cut them away): the object is reported `unprintable`, the
-project is still written and the exit code is 1.
+so check them in the slicer preview. They can't join the model when a negative part
+reaches them (it would cut them away), or when the fins start above the bed because
+part of the object under them wasn't analysed or the object floats (walls in the model
+could print on nothing): the object is reported `unprintable`, the project is still
+written and the exit code is 1.
 
 `--list-objects` shows a plate summary followed by the original build-item
 numbers, names, resource IDs and plate IDs. `--list-plates` shows just the summary:
@@ -502,7 +504,7 @@ objects during generation, and adds:
 | --- | --- |
 | `compatible` / `incompatible` | Check accepted the object / found a blocking problem. No fins generated. |
 | `processed` | Generation completed for this object with support geometry. |
-| `unprintable` | Support geometry was written, but the slicer may refuse its supports object (empty layers or nothing on the bed) because a negative part stops it joining the model. Exit 1. |
+| `unprintable` | Support geometry was written, but the slicer may refuse its supports object (empty layers or nothing on the bed) because its fins couldn't safely join the model. Exit 1. |
 | `no_supports` | Generation completed with no support geometry. This does not prove support is unnecessary. |
 | `skipped` | Default-mode generation left an unsupported or failed object unchanged. |
 | `failed` | An explicitly selected object failed, aborting generation. |

@@ -63,7 +63,7 @@ async function fixture({ duplicate = false, negative = false, variable = null, l
     + `<metadata key="extruder" value="${slot}"/><metadata key="enable_support" value="1"/>`
     + `<part id="1" subtype="${negative && id === 10 ? 'negative_part' : 'normal_part'}">`
     + '<metadata key="name" value="painted body"/><metadata key="enable_support" value="1"/></part>'
-    + (id === 10 ? cutters.map((_, i) => `<part id="${i + 2}" subtype="negative_part"><metadata key="name" value="cutter ${i}"/>`
+    + (id === 10 ? cutters.map((c, i) => `<part id="${i + 2}" subtype="${c.subtype ?? 'negative_part'}"><metadata key="name" value="cutter ${i}"/>`
       + '<metadata key="matrix" value="original cutter metadata"/></part>').join('') : '') + '</object>';
   const instance = (id, n) => `<model_instance><metadata key="object_id" value="${id}"/><metadata key="instance_id" value="${duplicate && n === 2 ? 1 : 0}"/>`
     + '<metadata key="identify_id" value="99"/></model_instance>';
@@ -90,7 +90,9 @@ async function fixture({ duplicate = false, negative = false, variable = null, l
     { name: '3D/Objects/a.model', data: model('4') },
     { name: '3D/Objects/b.model', data: model('8') },
     { name: '_rels/.rels', data: `<Relationships xmlns="${RELS}"><Relationship Id="root" Target="/${ROOT}" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>` },
-    { name: '3D/_rels/3dmodel.model.rels', data: `<Relationships xmlns="${RELS}"><Relationship Id="a" Target="/3D/Objects/a.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>` },
+    { name: '3D/_rels/3dmodel.model.rels', data: `<Relationships xmlns="${RELS}"><Relationship Id="a" Target="/3D/Objects/a.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>`
+      + cutters.map((c, i) => c.positions == null ? '' : `<Relationship Id="cutter${i}" Target="/3D/Objects/cutter${i}.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>`).join('')
+      + '</Relationships>' },
     { name: '[Content_Types].xml', data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/Metadata/plate_1.gcode" ContentType="text/x.gcode"/></Types>' },
     { name: 'Metadata/plate_1.gcode', data: 'obsolete toolpath 1' },
     { name: 'Metadata/plate_2.gcode', data: 'obsolete toolpath 2' },
@@ -102,7 +104,7 @@ async function fixture({ duplicate = false, negative = false, variable = null, l
   ];
   cutters.forEach((c, i) => {
     if (c.positions != null) files.push({ name: `3D/Objects/cutter${i}.model`,
-      data: `<model unit="millimeter" xmlns="${CORE}"><resources><object id="${i + 2}" type="model">`
+      data: `<model unit="millimeter" xmlns="${CORE}"><resources><object id="${i + 2}" type="${c.objectType ?? 'model'}">`
         + meshXML(triples(c.positions)) + '</object></resources></model>' });
   });
   // variable: the object_id a profile line names, by object order (1 = the first object)
@@ -757,6 +759,21 @@ Deno.test('project: stranded fins a negative part reaches stay apart, warned and
   assert(o.status === 'unprintable' && r.result.summary.unprintable === 1 && r.result.summary.processed === 0, JSON.stringify(o));
   assert(o.warnings.some((s) => s.includes('may refuse')) && r.err.some((s) => s.includes('may refuse')), 'not warned');
   assert(r.result.report.includes('0 objects processed, 1 with supports the slicer may refuse'), r.result.report);
+});
+
+Deno.test('project: fins over a part that was not analysed stay apart, warned and not a success', async () => {
+  // A cut body on a connector plug: the plug's mesh is type "other", which our reader
+  // skips and the slicer prints, so the fins start at the body's bottom, 22 mm up.
+  const tee = Float64Array.from([block(-20, 20, -10, 10, 22, 26), block(-4, 4, -10, 10, 26, 50),
+    block(-45, 45, -10, 10, 50, 54)].flatMap((b) => Array.from(b)));
+  const plug = { positions: block(-10, 10, -10, 10, 0, 22.2), subtype: 'normal_part', objectType: 'other' };
+  const r = await finned(await fixture({ positions: tee, upright: true, cutters: [plug] }));
+  assert(writtenUnprintable(r), `exit ${r.code}: ${r.err.join('\n')}`);
+  assert(!('Part 10 supports on part' in r.solids) && r.solids['Part 10 supports']?.length, Object.keys(r.solids).join());
+  assert(Math.min(...r.solids['Part 10 supports']) > 0.05, 'the shape no longer strands its fins');
+  const warnings = r.result.objectResults[0].warnings;
+  assert(warnings.some((s) => s.includes('fins start above the bed')), warnings.join());
+  assert(!warnings.some((s) => s.includes('negative part')), 'blamed a negative part');
 });
 
 Deno.test('project: mirrored build keeps its pose and outward supports', async () => {

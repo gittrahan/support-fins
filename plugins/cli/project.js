@@ -390,7 +390,7 @@ async function processProject(input, args, io, report) {
       let conversionMapping = null;
       let supportID = null;
       const notes = [];
-      let refused = false;
+      let refused = null;
       if (triangles.length) {
         // A supports object starting in mid-air or skipping layers is refused by the
         // slicer, so those fins join the model's object, as in the site's 3MF. By
@@ -449,8 +449,12 @@ async function processProject(input, args, io, report) {
           }
           refused = split.refused;
           if (refused) {
-            notes.push('the supports object has empty layers or starts above the bed, and a negative part reaches those fins, '
-              + 'so they could not join the model; the slicer may refuse this plate. Do not print it without slicing it first');
+            notes.push((refused === 'floating'
+              ? 'the fins start above the bed, because part of the object under them was not analysed or the object floats, '
+                + 'so none joined the model'
+              : 'the supports object has empty layers or starts above the bed, and a negative part reaches those fins, '
+                + 'so they could not join the model')
+              + '; the slicer may refuse this plate. Do not print it without slicing it first');
           }
         }
       }
