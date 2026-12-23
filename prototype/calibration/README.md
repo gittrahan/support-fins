@@ -115,6 +115,23 @@ height where a fingernail first catches; how far the top gives when pushed; snap
 If FLAT is clean to the top the plate says nothing: run it faster. `build.js` needs no gen.py.
 - **waiting on print.**
 
+### shim/ -- can a loose sheet on the plate hold a ceiling just above it?
+An underside under about 0.8 mm gets no support: a wall needs more room, and a face under
+0.6 mm counts as held by the plate (`PLATE_Z`). A slicer sees whole layers: a ceiling
+0.51 mm up is three empty layers at 0.2 mm, then a bridge over nothing. One slab, eight
+closed 30 x 20 mm pockets in its underside. The label on top reads open layers - shim
+layers; L = lines about 3.7 mm apart (centre to centre) instead of a sheet. The engine builds no shim: `build.js`
+lays them as boxes. **0.2 mm layers, 0.2 first layer, adaptive layers off, no brim.**
+
+| pocket | 3-0 | 3-2 | 3-1 | 3-2 L | 2-0 | 2-1 | 4-3 | 4-2 |
+|---|---|---|---|---|---|---|---|---|
+| empty layers left | 3 | 1 | 2 | 1 | 2 | 1 | 1 | 2 |
+
+3-0 and 2-0 are what prints today. Score each: ceiling flat / lines sagging / lines loose;
+shim came out whole / in pieces / welded; stayed on the plate. If 3-0 looks as good as 3-2,
+no shim is needed. Checked in OrcaSlicer 2.5.2 (A1): every pocket slices to the layers above.
+- **waiting on print.**
+
 ### foot/ -- how should a wall on the part meet the part?
 Six ledges 15 mm up, a 12 mm wall under each, 1 mm in from the free edge. Ledge k
 carries k dots (`print/` is the as-printed build, from commit a2e5a80 which still had teeth): 1 welded (the old default), 2 gap 0.2, 3 gap 0.3, 4 teeth every 3 mm,
