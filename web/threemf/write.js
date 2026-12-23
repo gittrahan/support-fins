@@ -203,7 +203,7 @@ export function splitAt(tris, cut) {
 const ROLE_NAMES = { body: 'support bodies', tine: 'tines', interface: 'top interfaces' };
 
 /** Partition whole triangles and their validated topology in lockstep. */
-function splitMaterialAt(part, cut) {
+export function splitMaterialAt(part, cut) {
   const sides = [0, 1].map(() => ({ ...part, triangles: [], ...(part.vertexIds ? { vertexIds: [] } : {}) }));
   for (let i = 0; i < part.triangles.length; i += 3) {
     const tris = part.triangles.slice(i, i + 3);
