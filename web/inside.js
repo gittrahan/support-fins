@@ -605,11 +605,30 @@ function inOverlap(pos, grid, ox, oy, oz) {
     const n = castAt(pos, grid, x, y, z, null, shell);
     return n < 0 || (n & 1) === 1;       // no readable cast is no proof it is outside
   };
-  const near = (f, x, y, z) => {
-    const q = triClosest(pos, f, x, y, z);
-    return Math.hypot(q[0] - x, q[1] - y, q[2] - z);
-  };
+  const near = (shell, x, y, z, mm) => shellWithin(pos, grid, shell, x, y, z, mm);
   return inTwoSolids(pos, grid.shells, hits, holds, near);
+}
+
+/** Is `shell`'s surface within `mm` of the mesh-frame point? Reads only the cells in
+ *  reach: a whole-shell scan, once a pair, stalled a big part with many studs. */
+function shellWithin(pos, grid, shell, x, y, z, mm) {
+  const { box, NY, NZ } = grid;
+  const at = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v)));
+  const a1 = at((y + mm - grid.minY) * grid.sy, NY), b1 = at((z + mm - grid.minZ) * grid.sz, NZ);
+  for (let a = at((y - mm - grid.minY) * grid.sy, NY); a <= a1; a++) {
+    for (let b = at((z - mm - grid.minZ) * grid.sz, NZ); b <= b1; b++) {
+      const c = a * NZ + b;
+      for (let i = grid.start[c]; i < grid.start[c + 1]; i++) {
+        const f = grid.items[i], bb = f * 6;
+        if (grid.shells.of[f] !== shell || box[bb] > x + mm || box[bb + 1] < x - mm
+            || box[bb + 2] > y + mm || box[bb + 3] < y - mm
+            || box[bb + 4] > z + mm || box[bb + 5] < z - mm) continue;
+        const q = triClosest(pos, f, x, y, z);
+        if (Math.hypot(q[0] - x, q[1] - y, q[2] - z) <= mm) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
