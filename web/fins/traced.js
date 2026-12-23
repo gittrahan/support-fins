@@ -573,7 +573,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       }
     }
     // (the Brace tall walls box unticked, opts.tallRibs false: plain fins, no cross fins)
-    if (opts.tallRibs !== false && !opts.noCross && props.slice(before).some((q) => q.height > BRACE.tallH)) {
+    if (opts.tallRibs !== false && props.slice(before).some((q) => q.height > BRACE.tallH)) {
       const a0 = mn(A), a1 = mx(A), at = a1 - a0 > 40 ? [a0 + (a1 - a0) / 3, a0 + 2 * (a1 - a0) / 3] : [(a0 + a1) / 2];
       for (const s of at) {
         const e0 = c0 - O, e1 = c1 + O;
@@ -927,7 +927,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   // ---- 6. rims (Full coverage): a fin along each stretch of a level region's free edge
   // the fins above leave hanging (fins/rimfins.js)
   if (opts.rims) {
-    for (const r of rimRuns(topo, result, rot, tris, props.map((q) => q.line), { join: !opts.noCross })) {
+    for (const r of rimRuns(topo, result, rot, tris, props.map((q) => q.line))) {
       TARGET = r.z; CUR = null;   // (a rim belongs to no cut)
       run('rim', r.at, r.len, { braceTall: opts.tallRibs !== false, braceOnPart: true });   // already in pieces
     }
@@ -968,22 +968,19 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
       layerHeight: opts.layerHeight, avoid: { walls: [] } });
     swayKeepOut = pre.ribs.map((r) => ({ foot: r.foot, need: r.halfW + SWAY.wallHalf + SWAY.clearance + PROP.th + 1 }));
   }
-  // (Separate walls: no cross fins, which cross the fins they tie; tall fins rib instead)
   const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut,
-    rims: full && opts.rimWalls !== false && opts.raster !== false, noCross: full && opts.separateWalls === true });
+    rims: full && opts.rimWalls !== false && opts.raster !== false });
   const fin = (q, id, extra) => ({
     seatingSkipped: q.seatingSkipped ?? 0, anchorsSkipped: q.anchorsSkipped ?? 0, height: q.height, length: q.span,
     tines: q.tines ?? 0, rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
     id, kind: 'prop', triRanges: q.triRanges, line: q.line, span: q.span, ...extra,
   });
   // (`braces`: tall.js leaves a fin that has them alone. Arcs, spokes, fingers and rims
-  // ribbed themselves as they were built; Separate walls' parallel fins have no cross
-  // fins, so it ribs those)
-  const unbraced = (q) => full && opts.separateWalls === true && ['fin', 'infill', 'cross'].includes(q.traced);
+  // ribbed themselves as they were built, cross fins tie the parallel ones)
   let built = {
     ...base, mode,
     triangles: t.triangles, props: t.props,
-    fins: t.props.map((q, i) => fin(q, i, { traced: q.traced, ...(unbraced(q) ? {} : { braces: [] }) })),
+    fins: t.props.map((q, i) => fin(q, i, { traced: q.traced, braces: [] })),
     tines: t.tines, servedRegions: [],
   };
   // fallback 1, Auto's wedges: a broad leaning face a vertical wall can't reach. Before

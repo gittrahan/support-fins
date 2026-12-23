@@ -599,7 +599,7 @@ bridge there, so a rim may run along the bridge lines (Matthew).
 
 Full is Auto's traced fins, then a rim fin along each free edge they leave hanging, then the
 whole fill pass over the red still bare. `traced: false`, or Curved walls ticked, builds the
-region-by-region Full (the rows below on arc, rim and downhill walls). Separate walls also drops the traced cross fins.
+region-by-region Full (the rows below on arc, rim and downhill walls). So does Separate walls: traced arcs, fingers and rims cross other fins.
 
 | feature | value | rationale |
 |---|---|---|
@@ -608,7 +608,7 @@ region-by-region Full (the rows below on arc, rim and downhill walls). Separate 
 | low end | a run that ends at the floor is run down to it by bisection, not left at the last 0.5 mm station | on a steep face that station stopped a strip short, outside the 1.5 mm a wall top holds (plate Y35, ramp X60) |
 | hanging | a station the judge (`prop/judge.js`) calls a cantilever or bare against the fins laid | the outline decides, not a layout race |
 | `RIMFIN.minRun` | **10 mm** | shorter stretches would be stubs |
-| `RIMFIN.joinGap` | **6 mm** of held stations does not part a rim fin (never with Separate walls) | longer connected fins |
+| `RIMFIN.joinGap` | **6 mm** of held stations does not part a rim fin | longer connected fins |
 | `RIMFIN.arcTol` | **0.6 mm**: a piece that strays further from one line or arc is cut at its corner | each fin is built as a line or a 3-point arc |
 
 ## Downhill walls (Auto and Full) — `web/prop/downhill.js`, `web/fins/downhill.js`

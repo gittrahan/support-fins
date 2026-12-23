@@ -364,9 +364,11 @@ function buildFinsCore(topo, result, rot, opts = {}) {
   // nothing reached it; git history has it.
   // Traced fins (fins/traced.js, Auto's default; `traced: false` opts out): the seating and pad as Draw builds them,
   // then its own walls, with Auto's wedges and the fill pass as fallbacks. Full coverage
-  // is the same with the whole fill pass on top; ticked Curved walls keeps its
-  // region-by-region walls (prop/curved.js bends those, traced fins are straight)
-  if ((mode === 'auto' || (mode === 'full' && opts.curvedWalls !== true)) && opts.traced !== false) {
+  // is the same with the whole fill pass on top, but for two boxes that keep its
+  // region-by-region walls: Curved walls (prop/curved.js bends those, traced fins are
+  // straight) and Separate walls (traced arcs, fingers and rims cross other fins; resin
+  // cures walls that touch into one block)
+  if ((mode === 'auto' || (mode === 'full' && opts.curvedWalls !== true && opts.separateWalls !== true)) && opts.traced !== false) {
     const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
     return tracedBuild(topo, result, rot, opts, {
       base: buildFinsCore(topo, result, rot, { ...opts, mode: 'draw' }),
