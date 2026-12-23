@@ -43,3 +43,13 @@ Deno.test('traced UI: Curved walls says it switches Full coverage\'s layout, and
     assert(dict[said] && dict[said] !== said, `${lang}: missing the Curved walls line`);
   }
 });
+
+Deno.test('traced UI: Separate walls says it switches Full coverage\'s layout, in every locale and the plugins', async () => {
+  const tip = tipOf('separate-walls-fld'), said = 'Full coverage then stands walls under each overhang region instead of its long fins.';
+  assert(tip?.endsWith(said), `the tooltip hides the switch: ${tip}`);
+  assert(schema.options.find((o) => o.key === 'separateWalls').tooltip.includes(said), "the plugins' dialog doesn't say it");
+  for (const lang of ['nl', 'de', 'pt', 'zh', 'ar']) {
+    const { default: dict } = await import(`../web/i18n/${lang}.js`);
+    assert(dict[tip] && dict[tip] !== tip, `${lang}: missing the Separate walls tooltip`);
+  }
+});

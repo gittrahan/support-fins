@@ -59,10 +59,9 @@ function smooth(pts) {
 /**
  * The stretches of free edge `walls` (wall-top lines) leave hanging, as
  * [{ at(t) -> [x, y], len, z(x, y) }]: a path to lay a fin along and the surface it
- * holds. `join` false (Separate walls) never carries one across a wall that holds
- * the edge for a stretch.
+ * holds.
  */
-export function rimRuns(topo, result, rot, tris, walls, { join = true } = {}) {
+export function rimRuns(topo, result, rot, tris, walls) {
   const held = scorer(walls, partAnchors(topo, result, rot));
   const out = [];
   for (const region of result.regions) {
@@ -95,7 +94,7 @@ export function rimRuns(topo, result, rot, tris, walls, { join = true } = {}) {
       };
       for (let i = 0; i < track.length; i++) {
         if (!hangs[i]) {
-          if (from !== null && (!join || dist(track[to], track[i]) > RIMFIN.joinGap)) close();
+          if (from !== null && dist(track[to], track[i]) > RIMFIN.joinGap) close();
           continue;
         }
         if (from === null) from = i; else hung += dist(track[to], track[i]);

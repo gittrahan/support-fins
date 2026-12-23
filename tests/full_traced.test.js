@@ -4,8 +4,6 @@
 
 import { loadModel, analyze, fins, rotX, rotY, assert, block, buildTopology } from './_util.js';
 
-import { PROP } from '../web/prop.js';
-
 const { judge } = await import('../prototype/examples/judge.js');
 
 const OPTS = { bedPad: true, tines: true, tineDensity: 0, layerHeight: 0.2 };
@@ -72,43 +70,37 @@ Deno.test('full traced: a part seated on a point with the pad off gets no walls'
   assert(b.mode === 'full' && b.triangles.length === 0 && b.fill === undefined, `${b.triangles.length} vertices built`);
 });
 
-Deno.test('full traced: tines off, Separate walls and Sway each still build', () => {
+Deno.test('full traced: tines off and Sway each still build', () => {
   const t = loadModel('hexprism'), r = rotX(30), res = analyze(t, 45, r);
   const plain = fins.buildFins(t, res, r, { ...OPTS, mode: 'full', tines: false });
   const wedges = plain.fins.filter((f) => f.kind === 'wedge').length;
   assert(plain.tines === 0 && plain.braceCount === wedges && plain.propCount > 0, `tines off: ${plain.tines}`);
-  const apart = fins.buildFins(t, res, r, { ...OPTS, mode: 'full', separateWalls: true });
-  assert(apart.traced.cross === 0, `Separate walls: ${apart.traced.cross} cross fins`);
   const swayed = fins.buildFins(t, res, r, { ...OPTS, mode: 'full', sway: { on: true } });
   assert(swayed.sway && swayed.fins.length > 0, 'sway');
 });
 
-Deno.test('full traced: Separate walls ribs each wall once, vertical tines too', () => {
+Deno.test('full traced: Separate walls keeps the region-by-region Full, whose walls never cross', () => {
+  // (the traced layout crosses its arcs, fingers and rims: resin cures those into one block)
+  for (const [name, t, r] of [['hexprism', loadModel('hexprism'), rotX(30)], ['staircase', loadModel('staircase'), rotX(30)], ['ledge', ledge, ID]]) {
+    const res = analyze(t, 45, r), o = { ...OPTS, mode: 'full', separateWalls: true };
+    const apart = fins.buildFins(t, res, r, o), old = fins.buildFins(t, res, r, { ...o, traced: false });
+    assert(!apart.traced && apart.fins.length > 0, `${name}: built on traced fins`);
+    assert(JSON.stringify(apart.triangles) === JSON.stringify(old.triangles), `${name}: not the region-by-region build`);
+    assert(fins.buildFins(t, res, r, { ...o, separateWalls: false }).traced, `${name}: precondition, traced without it`);
+  }
+});
+
+Deno.test('full traced: a wall that ribs itself is ribbed once', () => {
   // a 130 mm post holding a ledge: its arcs and rim rib themselves as they're built,
-  // and tall.js used to rib them a second time in the same place. Parallel fins have no
-  // cross fins under Separate walls, so tall.js is theirs.
+  // and tall.js must not rib them a second time in the same place
   const tall = (depth) => topoOf(new Float32Array([...block(-30, 30, -10, 0, 0, 134), ...block(-30, 30, -0.5, depth, 130, 134)]));
-  const repeats = (tris) => {
-    const seen = new Set();
-    for (let i = 0; i < tris.length; i += 3) seen.add([0, 1, 2].map((j) => tris[i + j].map((v) => v.toFixed(3)).join()).sort().join('|'));
-    return tris.length / 3 - seen.size;
-  };
-  try {
-    for (const tineDir of ['horizontal', 'vertical']) {
-      PROP.tineDir = tineDir;   // the page ticks Separate walls for vertical (resin) tines
-      for (const depth of [7, 30]) {
-        const t = tall(depth), b = fins.buildFins(t, analyze(t, 45, ID), ID, { ...OPTS, mode: 'full', separateWalls: true });
-        const what = `${tineDir}, ${depth} mm ledge`;
-        assert(repeats(b.triangles) === 0, `${what}: ${repeats(b.triangles)} triangles built twice`);
-        const own = b.fins.filter((f) => ['arc', 'spoke', 'finger', 'rim'].includes(f.traced));
-        assert(own.every((f) => f.braces && !f.ribs), `${what}: a wall that ribs itself was ribbed again`);
-        const flat = b.fins.filter((f) => f.traced === 'fin');
-        assert(depth === 7 || flat.some((f) => f.ribs > 0), `${what}: no parallel fin ribbed`);
-        assert(depth === 30 || own.length, `${what}: precondition, arcs or a rim`);
-      }
-    }
-  } finally {
-    PROP.tineDir = 'horizontal';
+  for (const depth of [7, 30]) {
+    const t = tall(depth), b = fins.buildFins(t, analyze(t, 45, ID), ID, { ...OPTS, mode: 'full' }), seen = new Set();
+    for (let i = 0; i < b.triangles.length; i += 3) seen.add([0, 1, 2].map((j) => b.triangles[i + j].map((v) => v.toFixed(3)).join()).sort().join('|'));
+    assert(seen.size === b.triangles.length / 3, `${depth} mm ledge: ${b.triangles.length / 3 - seen.size} triangles built twice`);
+    const own = b.fins.filter((f) => ['arc', 'spoke', 'finger', 'rim'].includes(f.traced));
+    assert(own.every((f) => f.braces && !f.ribs), `${depth} mm ledge: a wall that ribs itself was ribbed again`);
+    assert(depth === 30 || own.length, `${depth} mm ledge: precondition, arcs or a rim`);
   }
 });
 
