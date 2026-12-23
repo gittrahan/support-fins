@@ -119,11 +119,13 @@ function areaAt(e) {
   });
 }
 
+let drew = false;        // the release in hand drew an area: not also a click on it
 let drag = null;         // { from, to, id }: the rectangle being drawn, on the plate
 
 // Before the orbit controls see the press (capture, on an ancestor), as Move's is: with
 // Keep out armed the left button draws; the other buttons and the wheel still navigate.
 viewport.addEventListener('pointerdown', (e) => {
+  drew = false;
   if (!keepActive() || uiLocked() || e.target !== renderer.domElement) return;
   if (drag) { endDrag(false); return; }        // a second finger: a pinch, not a rectangle
   if (e.button !== 0 || e.ctrlKey || planeBusy()) return;
@@ -155,6 +157,7 @@ function endDrag(keep) {
     const up = new THREE.Vector3(0, 0, 1).applyQuaternion(part.quaternion.clone().invert());
     keepAreas = [...keepAreas, { corners: rect(from, to).map(([x, y]) => part.worldToLocal(new THREE.Vector3(x, y, 0)).toArray()), up: up.toArray() }];
     keepCleared = 0;
+    drew = true;
     refresh();
   }
   show();
@@ -165,6 +168,7 @@ renderer.domElement.addEventListener('pointercancel', (e) => { if (e.pointerId =
 
 /** A click while armed: take away the area under the pointer. */
 export function clickKeep(e) {
+  if (drew) return;
   const i = areaAt(e);
   if (i < 0) return;
   histPush();

@@ -58,6 +58,7 @@ function explainNoFins(b) {
   if (onlySmallHoles(b)) {
     return t('recognised small-hole ceilings are left unsupported to keep their openings clear; check bridging in the slicer');
   }
+  if (b.keepOut?.bare >= 1) return t('your Keep out areas cover the overhangs here — remove one, or draw it smaller');
   if (b.mode === 'prop') {
     const s = b.skipped ?? {};
     if (!b.rejected.sites) return t('no overhangs to prop in this orientation');
@@ -512,6 +513,10 @@ function updateFinReadout(built, ms) {
     ba = bareArea(topology, res, rotM3.elements, ba,
                   { fins: built.fins.filter((f) => !removedIds.has(f.id)) });
   }
+  // What is bare over a Keep out area is the user's choice, with its own line below: not
+  // the shape's doing, and nothing Full coverage could add
+  const kept = built.keepOut?.bare ?? 0;
+  if (ba && kept) ba = { ...ba, area: Math.max(0, ba.area - kept) };
   const pct = ba?.total ? Math.max(1, Math.round(100 * ba.area / ba.total)) : 0;
   // More than half the red still bare, and not a few slivers: a figure, a mini, an
   // organic shape. Fins hold the spine and the big overhangs there, not the rest
@@ -528,7 +533,7 @@ function updateFinReadout(built, ms) {
       help.push(t('Auto already reaches every overhang here, so Full coverage added nothing.'));
     }
     // (what is over a Keep out area is said by its own line below)
-    const bare = Math.round(Math.max(0, fl.unservedArea - (built.keepOut?.bare ?? 0)));
+    const bare = Math.round(Math.max(0, fl.unservedArea - kept));
     if (fl.stopped) {
       // Stop on a live build (ui/livebuild.js): the walls shown, not the best layout
       lead.push(t('Full coverage was stopped early, with {area} mm² of overhang still bare — change any setting to build it in full', { area: bare }));
@@ -546,7 +551,7 @@ function updateFinReadout(built, ms) {
       help.push(tn('Curved walls: added {n} wall under overhang the curves left bare.',
                    'Curved walls: added {n} walls under overhang the curves left bare.', cf.walls));
     }
-    const bare = Math.round(Math.max(0, cf.unservedArea - (built.keepOut?.bare ?? 0)));
+    const bare = Math.round(Math.max(0, cf.unservedArea - kept));
     if (cf.capped) {
       lead.push(t('Curved walls stopped at the wall limit with {area} mm² of overhang still bare — untick it, or switch to Full coverage', { area: bare }));
     } else if (bare >= 1) {
@@ -570,11 +575,12 @@ function updateFinReadout(built, ms) {
     help.push(t('Curved walls: straight walls do better than curves here, so Full coverage built straight walls under each overhang region. Untick Curved walls for its long fins, or switch to Auto for curves.'));
   }
   // (in Full coverage the fill's own line above says what is still bare)
-  if (built.unserved && !fl) {
+  const shallow = built.unserved - (built.keepOut?.regions ?? 0);
+  if (shallow > 0 && !fl) {
     help.push(tn('{n} overhang is too shallow for a fin this way up. Tilt the part steeper so a fin can '
                  + 'follow it (try Suggest orientation), or add a wall by hand.',
                  '{n} overhangs are too shallow for a fin this way up. Tilt the part steeper so a fin can '
-                 + 'follow it (try Suggest orientation), or add a wall by hand.', built.unserved));
+                 + 'follow it (try Suggest orientation), or add a wall by hand.', shallow));
   }
   // Leave bare (ui/leavebare.js): the user's choice, said apart from what no wall reached
   if (built.leftBare?.regions) {

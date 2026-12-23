@@ -863,6 +863,7 @@ export function buildSwayBraces(topo, result, rot, opts = {}) {
   // merges with one of them is a support that no longer breaks away in pieces.
   const { walls } = avoidance(opts.avoid);
   const areas = opts.areas ?? null;   // the user's Keep out areas (fins/keepout.js)
+  let barred = false;                 // a brace that would have stood, but for one
   const ribs = [];
   const out = [];
   let tines = 0, skipped = 0;
@@ -874,7 +875,8 @@ export function buildSwayBraces(topo, result, rot, opts = {}) {
         if (uc < p.u0 || uc > p.u1) continue;
         const r = buildSwayRib(p, uc, partTris, topo, rot, result.offset,
                               { ...opts, crossClear: areas ? ((ok) => (t) => ok(t) && !trisInAreas(t, areas))(armClear(ribs, walls)) : armClear(ribs, walls) });
-        if (r.ok && !(areas && trisInAreas(r.tris, areas)) && !clashes(r, ribs) && !swayClashesWall(r, walls)) { placed = r; break; }
+        if (r.ok && areas && trisInAreas(r.tris, areas)) { barred = true; continue; }
+        if (r.ok && !clashes(r, ribs) && !swayClashesWall(r, walls)) { placed = r; break; }
       }
       if (!placed) { skipped++; continue; }
       ribs.push(placed);
@@ -885,7 +887,7 @@ export function buildSwayBraces(topo, result, rot, opts = {}) {
   }
   return {
     triangles: out, count: ribs.length, tines, skipped, ribs,
-    reason: ribs.length ? null : 'the upright sides are blocked by other parts of the model in this pose',
+    reason: ribs.length ? null : barred ? 'your Keep out areas cover every spot a brace could stand' : 'the upright sides are blocked by other parts of the model in this pose',
   };
 }
 

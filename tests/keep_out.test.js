@@ -57,6 +57,16 @@ Deno.test('keep out: nothing stands in the area in any build, and the rest is st
   }
 });
 
+Deno.test('keep out: overhang an area leaves bare is counted as its doing', () => {
+  const topo = topology(ledgeFixture()), res = analyze(topo, 45, IDENTITY3), all = area(-100, -100, 100, 100);
+  const b = buildFins(topo, res, IDENTITY3, { mode: 'auto', bedPad: true, keepOut: [all] });
+  assertEquals(b.fins.length, 0);
+  assert(Math.abs(b.keepOut.bare - b.bare.area) < 1e-6, 'all of it is over the area');
+  assert(b.unserved > 0 && b.keepOut.regions >= b.unserved, `${b.keepOut.regions} of ${b.unserved} put down to the area`);
+  const away = buildFins(topo, res, IDENTITY3, { mode: 'auto', bedPad: true, keepOut: [area(200, 200, 210, 210)] });
+  assertEquals([away.keepOut.bare, away.keepOut.regions], [0, 0]);
+});
+
 Deno.test('keep out: an area no support would use, a tilted one, and Draw change nothing', () => {
   const topo = topology(ledgeFixture()), res = analyze(topo, 45, IDENTITY3);
   const plain = buildFins(topo, res, IDENTITY3, { mode: 'auto', bedPad: true });
