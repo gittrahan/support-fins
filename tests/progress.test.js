@@ -101,3 +101,18 @@ Deno.test('progress: Full on traced fins (the default) posts its fins first, bui
   // layout, two fill runs), not a tenth
   assert(Math.max(...ticks.map((m) => m.frac)) >= 0.2 && ticks.every((m) => m.frac < 1), 'bar');
 });
+
+Deno.test('progress: Curved walls and Separate walls count more than one build', () => {
+  const t = loadModel('cone'), r = rotX(30), a = analyze(t, 45, r);
+  for (const box of ['curvedWalls', 'separateWalls']) {
+    const opts = { ...OPTS, traced: undefined, [box]: true }, ticks = [];
+    let autos = 0;
+    const progress = liveProgress(opts, (m) => { if (m.type === 'tick') ticks.push({ ...m, autos }); }, { every: 0 });
+    const auto = progress.auto;
+    progress.auto = (tris) => { autos++; return auto(tris); };
+    fins.buildFins(t, a, r, { ...opts, progress });
+    assert(autos >= 2, `${box}: precondition, ${autos} builds`);
+    const first = Math.max(...ticks.filter((m) => m.autos === 1).map((m) => m.frac));
+    assert(first <= 0.6, `${box}: the first of two builds took the bar to ${first.toFixed(2)}`);
+  }
+});

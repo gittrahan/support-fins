@@ -3,6 +3,7 @@
 // (fins/fill.js). The region-by-region Full (`traced: false`) is tests/fill.test.js.
 
 import { loadModel, analyze, fins, rotX, rotY, assert, block, buildTopology } from './_util.js';
+import { PROP } from '../web/prop.js';
 
 const { judge } = await import('../prototype/examples/judge.js');
 
@@ -94,13 +95,21 @@ Deno.test('full traced: a wall that ribs itself is ribbed once', () => {
   // a 130 mm post holding a ledge: its arcs and rim rib themselves as they're built,
   // and tall.js must not rib them a second time in the same place
   const tall = (depth) => topoOf(new Float32Array([...block(-30, 30, -10, 0, 0, 134), ...block(-30, 30, -0.5, depth, 130, 134)]));
-  for (const depth of [7, 30]) {
-    const t = tall(depth), b = fins.buildFins(t, analyze(t, 45, ID), ID, { ...OPTS, mode: 'full' }), seen = new Set();
-    for (let i = 0; i < b.triangles.length; i += 3) seen.add([0, 1, 2].map((j) => b.triangles[i + j].map((v) => v.toFixed(3)).join()).sort().join('|'));
-    assert(seen.size === b.triangles.length / 3, `${depth} mm ledge: ${b.triangles.length / 3 - seen.size} triangles built twice`);
-    const own = b.fins.filter((f) => ['arc', 'spoke', 'finger', 'rim'].includes(f.traced));
-    assert(own.every((f) => f.braces && !f.ribs), `${depth} mm ledge: a wall that ribs itself was ribbed again`);
-    assert(depth === 30 || own.length, `${depth} mm ledge: precondition, arcs or a rim`);
+  try {
+    for (const tineDir of ['horizontal', 'vertical']) {
+      PROP.tineDir = tineDir;
+      for (const depth of [7, 30]) {
+        const t = tall(depth), b = fins.buildFins(t, analyze(t, 45, ID), ID, { ...OPTS, mode: 'full' }), seen = new Set();
+        const what = `${tineDir}, ${depth} mm ledge`;
+        for (let i = 0; i < b.triangles.length; i += 3) seen.add([0, 1, 2].map((j) => b.triangles[i + j].map((v) => v.toFixed(3)).join()).sort().join('|'));
+        assert(seen.size === b.triangles.length / 3, `${what}: ${b.triangles.length / 3 - seen.size} triangles built twice`);
+        const own = b.fins.filter((f) => ['arc', 'spoke', 'finger', 'rim'].includes(f.traced));
+        assert(own.every((f) => f.braces && !f.ribs), `${what}: a wall that ribs itself was ribbed again`);
+        assert(depth === 30 || own.length, `${what}: precondition, arcs or a rim`);
+      }
+    }
+  } finally {
+    PROP.tineDir = 'horizontal';
   }
 });
 

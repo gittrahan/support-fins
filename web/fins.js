@@ -44,7 +44,7 @@ import { findWallPatches } from './planes.js';
 import { BRACE, buildProps, crestOn, crestPart, noProps, PROP } from './prop.js';
 import { buildSwayBraces } from './sway.js';
 import { CUT, CUTOUT_PATTERNS } from './cutout.js';
-import { FIN } from './fins/config.js';
+import { FIN, laysTraced } from './fins/config.js';
 import { buildPad, PAD } from './fins/pad.js';
 import { bedContact, forgetSeated, seatedPartTris, seatingOf } from './fins/seating.js';
 import { braceTallWalls } from './fins/tall.js';
@@ -364,11 +364,8 @@ function buildFinsCore(topo, result, rot, opts = {}) {
   // nothing reached it; git history has it.
   // Traced fins (fins/traced.js, Auto's default; `traced: false` opts out): the seating and pad as Draw builds them,
   // then its own walls, with Auto's wedges and the fill pass as fallbacks. Full coverage
-  // is the same with the whole fill pass on top, but for two boxes that keep its
-  // region-by-region walls: Curved walls (prop/curved.js bends those, traced fins are
-  // straight) and Separate walls (traced arcs, fingers and rims cross other fins; resin
-  // cures walls that touch into one block)
-  if ((mode === 'auto' || (mode === 'full' && opts.curvedWalls !== true && opts.separateWalls !== true)) && opts.traced !== false) {
+  // is the same with the whole fill pass on top (config.js laysTraced says when)
+  if (laysTraced(opts, mode)) {
     const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
     return tracedBuild(topo, result, rot, opts, {
       base: buildFinsCore(topo, result, rot, { ...opts, mode: 'draw' }),
