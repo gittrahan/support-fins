@@ -761,13 +761,22 @@ Deno.test('project: stranded fins a negative part reaches stay apart, warned and
   assert(r.result.report.includes('0 objects processed, 1 with supports the slicer may refuse'), r.result.report);
 });
 
-Deno.test('project: fins over a part that was not analysed stay apart, warned and not a success', async () => {
-  // A cut body on a connector plug: the plug's mesh is type "other", which our reader
-  // skips and the slicer prints, so the fins start at the body's bottom, 22 mm up.
-  const tee = Float64Array.from([block(-20, 20, -10, 10, 22, 26), block(-4, 4, -10, 10, 26, 50),
-    block(-45, 45, -10, 10, 50, 54)].flatMap((b) => Array.from(b)));
+// A cut body whose bottom is 22 mm up, and the connector plug it stands on.
+const cutTee = () => Float64Array.from([block(-20, 20, -10, 10, 22, 26), block(-4, 4, -10, 10, 26, 50),
+  block(-45, 45, -10, 10, 50, 54)].flatMap((b) => Array.from(b)));
+
+Deno.test('project: a cut connector plug typed "other" is part of the model, so fins stand on the bed', async () => {
+  // Bambu Studio writes the mesh a plug and its socket share once, typed by the half
+  // it wrote first: "other" when that was the socket's negative part.
   const plug = { positions: block(-10, 10, -10, 10, 0, 22.2), subtype: 'normal_part', objectType: 'other' };
-  const r = await finned(await fixture({ positions: tee, upright: true, cutters: [plug] }));
+  const r = await finned(await fixture({ positions: cutTee(), upright: true, cutters: [plug] }));
+  assert(r.code === 0 && r.result.objectResults[0].status === 'processed', `exit ${r.code}: ${r.err.join('\n')}`);
+  assert(!('Part 10 supports on part' in r.solids), 'fins joined the model');
+  assert(Math.min(...r.solids['Part 10 supports']) <= 0.05, `supports start at ${Math.min(...r.solids['Part 10 supports'])}`);
+});
+
+Deno.test('project: fins under an object that floats stay apart, warned and not a success', async () => {
+  const r = await finned(await fixture({ positions: cutTee(), upright: true }));
   assert(writtenUnprintable(r), `exit ${r.code}: ${r.err.join('\n')}`);
   assert(!('Part 10 supports on part' in r.solids) && r.solids['Part 10 supports']?.length, Object.keys(r.solids).join());
   assert(Math.min(...r.solids['Part 10 supports']) > 0.05, 'the shape no longer strands its fins');

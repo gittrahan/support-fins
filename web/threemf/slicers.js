@@ -87,11 +87,12 @@ const filamentNo = (v) => (/^\d+$/.test(String(v ?? '')) ? +v : 0);
  * and the filament of each object and part, into `filaments` (filamentOf).
  * Best-effort: absent config or unknown id just falls back to a generic label /
  * a printing part at the call site.
- *   { names: id -> name, parts: rootId -> (partId -> { kind, name }) }
+ *   { names: id -> name, parts: rootId -> (partId -> { kind, name }),
+ *     printed: rootId -> Set(partId) }   the parts it names that do print
  */
 export function parseBambuConfig(configXML, filaments) {
-  const names = new Map(), parts = new Map();
-  if (!configXML) return { names, parts };
+  const names = new Map(), parts = new Map(), printed = new Map();
+  if (!configXML) return { names, parts, printed };
   let curId = null, curPart = null, curPartId = null;
   scanXML(configXML, (tag, a, selfClosing) => {
     const t = local(tag);
@@ -109,6 +110,9 @@ export function parseBambuConfig(configXML, filaments) {
       if (curPart) {
         if (!parts.has(curId)) parts.set(curId, new Map());
         parts.get(curId).set(String(a.id), curPart);
+      } else if (a.id != null) {
+        if (!printed.has(curId)) printed.set(curId, new Set());
+        printed.get(curId).add(String(a.id));
       }
       if (selfClosing) curPart = null;
     } else if (t === 'metadata' && curId && a.key === 'name' && a.value) {
@@ -124,7 +128,7 @@ export function parseBambuConfig(configXML, filaments) {
     if (t === 'object') curId = null;
     else if (t === 'part') curPart = curPartId = null;
   });
-  return { names, parts };
+  return { names, parts, printed };
 }
 
 /**
