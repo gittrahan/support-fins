@@ -567,6 +567,66 @@
           "text": "Fins under flat ceilings now run across the slicer's bridge lines instead of along them, so flat roofs have far fewer unsupported lines."
         }
       ]
+    },
+    {
+      "version": "1.0.22",
+      "date": "2026-12-23",
+      "entries": [
+        {
+          "pr": 548,
+          "date": "2026-12-23",
+          "check": "held",
+          "text": "Flat ceilings inside a curved or sloped surface now get their own fins across the slicer's bridge lines, so they have fewer long unsupported lines."
+        },
+        {
+          "pr": 549,
+          "date": "2026-12-23",
+          "check": "held",
+          "text": "Full coverage now builds on Auto's long fins, crosses the slicer's bridge lines and adds fins along free edges, for fewer unsupported lines and less plastic on most parts."
+        },
+        {
+          "pr": 550,
+          "date": "2026-12-23",
+          "check": "easy",
+          "text": "OrcaSlicer plugin: its log file no longer grows without end; past 1 MB it starts a new one and keeps the previous."
+        },
+        {
+          "pr": 551,
+          "date": "2026-12-23",
+          "check": "easy",
+          "text": "Command line, keeping a project: fins that made the slicer refuse the plate now join the model, with a warning. Where that isn't safe, the run says the plate may not slice and fails."
+        },
+        {
+          "pr": 553,
+          "date": "2026-12-23",
+          "check": "held",
+          "text": "Full coverage reserves search capacity for short local fins on fragmented overhangs, avoiding wasted repeat checks."
+        },
+        {
+          "pr": 553,
+          "date": "2026-12-23",
+          "check": "easy",
+          "text": "The amber overhang warning now distinguishes small regions from the measured unsupported area after generation."
+        },
+        {
+          "pr": 554,
+          "date": "2026-12-23",
+          "check": "held",
+          "text": "Models cut in Bambu Studio with plug connectors keep their pegs when you import the 3MF, so fins are built for the part that really prints."
+        },
+        {
+          "pr": 555,
+          "date": "2026-12-23",
+          "check": "held",
+          "text": "Command line, keeping a project that prints by object: fins that would start in mid-air are now reported and the run fails, instead of passing silently."
+        },
+        {
+          "pr": 556,
+          "date": "2026-12-23",
+          "check": "easy",
+          "text": "Links to printfins.com now show a title, a short description and a picture of a part with fins."
+        }
+      ]
     }
   ],
   "unreleased": []
