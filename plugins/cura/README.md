@@ -70,7 +70,7 @@ ln -s "$PWD/plugins/cura/build/SupportFins" ~/Library/Application\ Support/cura/
 (overhang angle, tines and grip, support gap, bed pad, sway braces, cutouts, coverage), with its
 defaults and tooltips; *Add Support Fins* stays one click and uses what you saved. The dialog is
 built from the shared `plugins/shared/engine/options.json`, so a new setting on the site shows
-up here at the next build. Printing PETG? Set Support gap to 0.3: it fuses to supports
+up here at the next build. Printing PETG? Set Support gap to 0.4: it fuses to supports
 harder than PLA.
 
 **Tines touch the part rather than bite into it.** Cura's *Remove Mesh Intersection* (a global

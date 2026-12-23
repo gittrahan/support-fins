@@ -74,8 +74,9 @@ Deno.test('circular: counts follow coverage and a changed recess, not unrelated 
 });
 
 Deno.test('circular: shared adapter agrees with browser engine and output remains closed', () => {
-  const browser = run({}, { traced: true });   // computeFins builds Auto's default
-  const shared = computeFins(recessedBody(), { threshold: 70, coverage: 1, gap: 0.3,
+  // traced is computeFins' Auto default; 0.4 is whole layers, so the adapter keeps it (web/gap.js)
+  const browser = run({}, { traced: true, tunables: { propGap: 0.4 } });
+  const shared = computeFins(recessedBody(), { threshold: 70, coverage: 1, gap: 0.4,
     bedPad: false, tines: true, tineDensity: 1 });
   assert(shared.stats.braces + shared.stats.props === browser.count);
   assert(shared.stats.tines === browser.built.tines);

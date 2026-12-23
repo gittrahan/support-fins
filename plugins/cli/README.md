@@ -27,7 +27,7 @@ support-fins shelf.3mf --preserve-project --bottom-gap 0.2 --bottom-anchors
 ```
 support-fins part.stl                          # -> part-fins.3mf next to it (part + fins)
 support-fins part.stl --rot 0,35,0             # pose it first: the site's X · Y · Z readout
-support-fins *.stl --gap 0.3 --coverage 70        # PETG: a wider Support gap
+support-fins *.stl --gap 0.4 --coverage 70        # PETG: a wider Support gap (2 layers of 0.2)
 support-fins part.stl --nozzle 0.8             # scale supports for a 0.8 mm nozzle
 support-fins roof.stl --mode full              # Full coverage: walls under every overhang Auto leaves bare
 support-fins roof.stl --mode full --separate-walls on  # keep fill walls and their bases apart

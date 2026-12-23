@@ -26,8 +26,8 @@
 
 const ACROSS_TOL = 0.4; // mm a fin may move across its own line and still be the same fin
 const ALONG_TOL = 2.5;  // mm its middle may slide along the line (its ends grew or shrank)
-const H_TOL = 0.35;     // mm its height may change (a gap step: 0.1)
-const Z_TOL = 1;        // mm up or down: a gap step moves a wall top ~0.1-0.2
+const H_TOL = 0.35;     // mm its height may change (a gap step is one layer; two at once can bring a fin back)
+const Z_TOL = 1;        // mm up or down: a gap step moves a wall top one layer
 const BEARING_TOL = 0.15;   // rad
 
 const r1 = (v) => Math.round(v * 10) / 10;   // 0.1 mm

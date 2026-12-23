@@ -75,8 +75,7 @@ same. **Print at 0.2 mm layers, 0.2 mm first layer, adaptive layer height off.**
 each wall off.
 - Welded, tears the ledge's skin → gap too small.
 - Ledge underside saggy or stringy → gap too big.
-- Use the **fewest layers that snap off clean**, times 0.2, in **Support gap** (the
-  field stops at 0.4 for now: if only 3 layers came clean, tell us).
+- Pick the **fewest layers that snap off clean** in **Support gap**.
 
 ## Grip (`grip/print/grip-coupon.3mf`)
 Four ramps, three walls under each, built at four **Tine grip** settings, each

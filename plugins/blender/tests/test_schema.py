@@ -101,15 +101,15 @@ def test_the_engine_takes_what_the_panel_sends(engine):
     by_name = {s["name"]: s for s in SPECS}
     defaults = host.host_options(ctx, schema.dialog_values(SCHEMA, lambda n: by_name[n]["default"]))
     assert defaults["gap"] == 0.2 and "sway" not in defaults      # sway off: not sent
-    # as Blender hands them back: a FloatProperty is float32, so the gap's 0.4 max
-    # reads as 0.4000000059604645 -- and must still be in range
+    # as Blender hands them back: a FloatProperty is float32, so the gap's 0.6 max
+    # reads as 0.6000000238418579 -- and must still be in range
     f32 = lambda x: struct.unpack("f", struct.pack("f", x))[0]
     tops = {s["name"]: f32(s.get("max", s.get("soft_max"))) if s["kind"] == "float" else s["default"] for s in SPECS}
     tops["sway_on"] = True
     tops["separateWalls"] = "on"
     opts = host.host_options(ctx, schema.dialog_values(SCHEMA, lambda n: tops[n]))
     assert opts["coverage"] == 1.0 and opts["sway"]["reach"] == 0.5     # 100 % and 50 % arrive / 100
-    assert opts["gap"] == 0.4
+    assert opts["gap"] == 0.6
     assert opts["separateWalls"] == "on"
 
 

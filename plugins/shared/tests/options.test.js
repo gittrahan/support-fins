@@ -10,6 +10,7 @@ import { readSTL, MODELS, rotX, rotY, assert, block } from '../../../tests/_util
 import { CUTOUT_PATTERNS } from '../../../web/cutout.js';
 import { SWAY } from '../../../web/sway.js';
 import { FIN } from '../../../web/fins/config.js';
+import { GAP_LAYERS, GAP_MOST, gapMm, wholeGap } from '../../../web/gap.js';
 
 const SCHEMA = JSON.parse(Deno.readTextFileSync(new URL('../engine/options.json', import.meta.url)));
 const HTML = Deno.readTextFileSync(new URL('../../../web/index.html', import.meta.url));
@@ -38,6 +39,9 @@ const fromSite = (o, v) => (o.percent ? Number(v) / 100 : Number(v));
 const SITE_ONLY_CHOICES = { padStyle: ['custom'], mode: ['draw'] };
 // A site checkbox the site ticks itself from another control; a dialog stores what it
 // holds, so the schema offers Auto (the site's own rule) beside On and Off.
+// A site menu a dialog offers as a plain number: Support gap is a count of layers on the
+// site, mm in a host (saved configs and --gap are in mm), moved to whole layers by seat.js.
+const SITE_LAYERS = { gap: 'auto' };
 const SITE_AUTO_CHECKBOX = { separateWalls: 'ticked by the site when Vertical (resin) tines is picked' };
 // Every site control that is NOT in options.json, and why. A new control on the site
 // fails the test below until it is added to the schema or listed here.
@@ -105,7 +109,12 @@ Deno.test('every default, range and choice is the website\'s', () => {
       continue;
     }
     const site = siteControl(o.site);
-    if (o.key in SITE_AUTO_CHECKBOX) {
+    if (o.key in SITE_LAYERS) {
+      assert(site.options.map((c) => c.value).join() === ['auto', ...GAP_LAYERS].join(), `${o.key}: #${o.site} is not Auto and the layer counts`);
+      assert(site.options.find((c) => c.selected).value === SITE_LAYERS[o.key], `${o.key}: #${o.site} does not start at Auto`);
+      assert(o.max === GAP_MOST, `${o.key}: a host can't reach every count the site offers`);
+      for (const h of [0.08, 0.12, 0.2, 0.28, 0.6]) assert(close(gapMm('auto', h), wholeGap(o.default, h)), `${o.key}: default at ${h} layers is not the site's Auto`);
+    } else if (o.key in SITE_AUTO_CHECKBOX) {
       assert(site.type === 'checkbox' && !site.checked, `${o.key}: #${o.site} is not an unticked checkbox`);
       assert(o.choices.map((c) => c.value).join() === 'auto,on,off' && o.default === 'auto', `${o.key}: not Auto / On / Off`);
       // ...and the site still ticks it from the tine direction, which Auto copies
@@ -175,12 +184,8 @@ Deno.test('optionVisible hides exactly what the site hides (web/ui/settings.js)'
     }
   }
   assert(shown('tineDensity', {}) && !shown('tineDensity', { tines: false }), 'tine grip follows Tines');
-  // layer height: tines on, or a pad that is one layer tall (Light, or Auto's Light)
-  assert(shown('layerHeight', { tines: false, padStyle: 'auto' }), 'layer height with the Auto pad');
-  assert(shown('layerHeight', { tines: false, padStyle: 'light' }), 'layer height with the Light pad');
-  assert(!shown('layerHeight', { tines: false, padStyle: 'sure' }), 'layer height with Sure hold, no tines');
-  assert(!shown('layerHeight', { tines: false, padStyle: 'off' }), 'layer height with no pad, no tines');
-  assert(shown('layerHeight', { tines: true, padStyle: 'off' }), 'layer height with tines');
+  // layer height: always, since the Support gap is whole layers of it
+  assert(shown('layerHeight', { tines: false, padStyle: 'off' }), 'layer height with no pad, no tines');
   for (const k of ['sway.gripFrom', 'sway.tineSpacing', 'sway.reach']) assert(!shown(k, {}), `${k} while sway is off`);
   assert(shown('sway.reach', { 'sway.on': true, tines: false }), 'brace depth needs only sway');
   for (const k of ['sway.gripFrom', 'sway.tineSpacing']) {

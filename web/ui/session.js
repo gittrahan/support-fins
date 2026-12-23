@@ -24,6 +24,7 @@ import { finMode, finsVisible } from './settings.js';
 import { removedSigs } from './remove.js';
 import { bareMarks } from './leavebare.js';
 import { sessionForm, restoreState, resetHistory, VIEWER_IDS } from './history.js';
+import { gapChoice } from '../gap.js';
 
 const SIZE_TOL = 0.05;   // mm: the part read back must be the part saved (float32 round trip)
 
@@ -114,6 +115,13 @@ function readable(s) {
     w && point(w.a) && (w.kind === 'sway' || (w.kind === 'gusset' && point(w.b) && point(w.n)) || (w.kind === undefined && point(w.b) && (w.m === undefined || point(w.m)))));
 }
 
+/** A form saved while Support gap was in mm, with the choice it is now (../gap.js). */
+function withGap(form) {
+  if (form.gap === undefined) return form;
+  const h = Number(form['layer-height'] ?? el('layer-height').value);
+  return { ...form, gap: gapChoice(form.gap, h) };
+}
+
 /** The saved settings each field can take. One it can't -- a number field left
  *  blank, a menu option a later version renamed -- keeps the field as it is rather
  *  than costing the user the walls they drew. */
@@ -123,7 +131,7 @@ const formOf = (form) => (form && typeof form === 'object'
   // settings stay as this browser has them, even from a file saved before they were left out)
     ? { 'side-clearance': '0.35', 'bottom-gap': '0.2', 'bottom-anchors': false,
       'separate-tines': false, 'material-format': 'components', 'rounded-feet': false, 'wall-lines': '2', 'long-walls': false, 'tall-ribs': false, 'wavy-fins': false, 'curved-walls': false, 'separate-walls': false, 'step-bores': false,
-      'sway-cross-height': '50', 'tall-ribs-height': '10', anchor: false, ...Object.fromEntries(Object.entries(form)
+      'sway-cross-height': '50', 'tall-ribs-height': '10', anchor: false, ...Object.fromEntries(Object.entries(withGap(form))
     .filter(([id, v]) => !VIEWER_IDS.has(id) && settable(id, v))) }
   : {});
 

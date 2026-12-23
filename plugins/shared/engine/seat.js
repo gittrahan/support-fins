@@ -3,6 +3,7 @@
 // pick its clearances differently.
 import { MATERIAL } from '../../../web/materials.js';
 import { CUTOUT_PATTERNS } from '../../../web/cutout.js';
+import { GAP_MOST, wholeGap } from '../../../web/gap.js';
 import { nozzleSize } from './nozzle.js';
 
 // The site's Bed pad choices minus Custom (a plugin dialog shows presets, not the
@@ -14,15 +15,16 @@ export function pick(name, value, allowed) {
   return value;
 }
 
-// The site's Support gap field's range (#gap in web/index.html, options.json's gap).
+// options.json's Support gap range, in mm (the site's field counts layers: web/gap.js).
 // Refused rather than clamped, as optionsFromDialog does: a host calling computeFins
 // directly with 3 (forgot it is mm, not tenths) would print welded supports.
-const GAP_MIN = 0.1, GAP_MAX = 0.4;
-function gapOf(gap) {
+const GAP_MIN = 0.1, GAP_MAX = GAP_MOST;
+// Then moved to the nearest whole layers, the only gaps a slicer can leave.
+function gapOf(gap, layerHeight) {
   if (!(typeof gap === 'number' && gap >= GAP_MIN && gap <= GAP_MAX)) {
     throw new Error(`gap must be ${GAP_MIN}..${GAP_MAX}, got ${JSON.stringify(gap)}`);
   }
-  return gap;
+  return layerHeight > 0 ? wholeGap(gap, layerHeight) : gap;
 }
 
 function clearance(value, fallback, min, max, name) {
@@ -43,7 +45,7 @@ function clearance(value, fallback, min, max, name) {
 export function clearances(opts) {
   // The PLA/PETG choice is gone (the site dropped it first): refuse it out loud
   // rather than quietly build a host's PETG request at PLA's gap.
-  if (opts.material !== undefined) throw new Error('material is no longer an option: pass gap (0.3 for PETG)');
+  if (opts.material !== undefined) throw new Error('material is no longer an option: pass gap (0.4 for PETG)');
   if (opts.bottomAnchors != null && typeof opts.bottomAnchors !== 'boolean') {
     throw new Error('bottomAnchors must be true or false');
   }
@@ -51,7 +53,7 @@ export function clearances(opts) {
     // Both are module state: every build/drawn wall must reset the previous call.
     // Wall-line selection remains a browser feature; plugin walls use two lines.
     nozzle: nozzleSize(opts.nozzle), wallLines: 2,
-    padH: MATERIAL.pla.padH, padGrab: MATERIAL.pla.padGrab, propGap: gapOf(opts.gap),
+    padH: MATERIAL.pla.padH, padGrab: MATERIAL.pla.padGrab, propGap: gapOf(opts.gap, opts.layerHeight),
     sideClearance: clearance(opts.sideClearance, 0.35, 0.2, 1, 'sideClearance'),
     bottomGap: clearance(opts.bottomGap, 0.2, 0, 0.4, 'bottomGap'),
     widenBedFeet: opts.widenBedFeet === true,

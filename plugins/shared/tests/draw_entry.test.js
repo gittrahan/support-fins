@@ -9,6 +9,7 @@ import { computeFins } from '../engine/fins_entry.js';
 import { WEB, tiltedBlockTopo, prop, isClosed, assert } from '../../../tests/_util.js';
 import { analyze, buildTopology, IDENTITY3 } from '../../../web/overhangs.js';
 import { applyTunables } from '../../../web/fins.js';
+import { wholeGap } from '../../../web/gap.js';
 import { MATERIAL } from '../../../web/materials.js';
 
 const { drawnWall } = await import(`${WEB}draw.js`);
@@ -33,13 +34,14 @@ const add = (p, d) => p.map((v, i) => v + d[i]);
 const PLATE = [137.25, 88.5, 3.0];
 
 // The site's call (web/ui/walls.js rebuildDrawn): the part in the print frame
-// (analyze's offset applied), the clicks in that frame, the gap's tunables set.
+// (analyze's offset applied), the clicks in that frame, the gap's tunables set (whole
+// layers, as the page's field gives them).
 function siteWall(pos, a, b, gap = 0.2, layerHeight = 0.2, nozzle = 0.4) {
   const topo = buildTopology({ getAttribute: () => ({ array: pos }) });
   const res = analyze(topo, 45, IDENTITY3);
   const o = [res.offset.x, res.offset.y, res.offset.z];
   const m = MATERIAL.pla;
-  applyTunables({ padH: m.padH, padGrab: m.padGrab, propGap: gap, nozzle, wallLines: 2 });
+  applyTunables({ padH: m.padH, padGrab: m.padGrab, propGap: wholeGap(gap, layerHeight), nozzle, wallLines: 2 });
   return drawnWall(add(a, o), add(b, o), moved(pos, o), 0,
     { tines: true, tineDensity: 0, layerHeight, topo, rot: IDENTITY3, offset: res.offset });
 }
