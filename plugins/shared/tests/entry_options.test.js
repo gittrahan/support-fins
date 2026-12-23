@@ -5,6 +5,7 @@
 import { computeFins, ENGINE_DEFAULTS, optionsFromDialog } from '../engine/fins_entry.js';
 import { readSTL, MODELS, analyze, fins, rotY, assert, isClosed } from '../../../tests/_util.js';
 import { buildTopology, IDENTITY3 } from '../../../web/overhangs.js';
+import { gapMm } from '../../../web/gap.js';
 import { MATERIAL } from '../../../web/materials.js';
 import { PROP } from '../../../web/prop.js';
 import { PERP } from '../../../web/fins/wedges.js';
@@ -140,17 +141,17 @@ Deno.test('Separate walls: Auto follows the tine direction, browser parity, igno
   } finally { resetPla(); }
 });
 
-Deno.test('gap 0.3: same fins as the website builds with Support gap 0.3, and not 0.2\'s', () => {
+Deno.test('gap 0.3 at 0.2 layers: the site\'s 2 layers (0.4 mm), and not 0.2\'s fins', () => {
   try {
     const narrow = computeFins(PART, OPTS);
     const wide = computeFins(PART, { ...OPTS, gap: 0.3, padStyle: 'sure' });
     assert(!same(narrow.triangles, wide.triangles), 'gap 0.3 built gap 0.2\'s geometry');
-    // The website: the same posed part, with the tunables ui/finbuild.js sends for a
-    // 0.3 gap. Compared vertex by vertex, not by counts -- both gaps place the same
+    // The website: the same posed part, with the tunables ui/finbuild.js sends for
+    // 2 layers. Compared vertex by vertex, not by counts -- both gaps place the same
     // walls and tines on this part; only the clearance moves.
     const m = MATERIAL.pla, topo = topoOf(centred(PART));
     const web = flat(fins.buildFins(topo, analyze(topo, 45, IDENTITY3), IDENTITY3, { ...OPTS,
-      tunables: { padH: m.padH, padGrab: m.padGrab, propGap: 0.3,
+      tunables: { padH: m.padH, padGrab: m.padGrab, propGap: gapMm('2', 0.2),
                   padStyle: 'sure', cutout: 'none' } }));
     assert(web.length === wide.triangles.length, `${wide.triangles.length / 9} vs site ${web.length / 9} triangles`);
     let worst = 0;
@@ -257,4 +258,15 @@ Deno.test('a bad gap / pad style / cutout, or the old material option, is refuse
     try { computeFins(PART, { ...OPTS, ...bad }); } catch { threw = true; }
     assert(threw, `accepted ${JSON.stringify(bad)}`);
   }
+});
+
+Deno.test('a gap in mm is built as whole layers of the host\'s layer height', () => {
+  try {
+    const at = (gap, layerHeight) => { computeFins(PART, { ...OPTS, gap, layerHeight }); return PROP.gap; };
+    // 0.2 at 0.28 layers sliced to no empty layer under half the ledges (web/gap.js)
+    for (const [gap, h, want] of [[0.2, 0.2, 0.2], [0.2, 0.28, 0.28], [0.2, 0.12, 0.24], [0.1, 0.2, 0.2], [0.3, 0.2, 0.4], [0.4, 0.08, 0.4], [0.56, 0.28, 0.56], [0.6, 0.2, 0.6]]) {
+      const got = at(gap, h);
+      assert(Math.abs(got - want) < 1e-9, `gap ${gap} at ${h} layers built ${got}, not ${want}`);
+    }
+  } finally { resetPla(); }
 });

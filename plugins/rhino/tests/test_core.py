@@ -100,7 +100,7 @@ def test_the_engine_takes_what_the_dialog_sends(engine):
     tops["sway.on"] = True
     opts = host.host_options(ctx, core.dialog_values(SCHEMA, tops))
     assert opts["coverage"] == 1.0 and opts["sway"]["reach"] == 0.5     # 100 % and 50 % arrive / 100
-    assert opts["gap"] == 0.4
+    assert opts["gap"] == 0.6
 
 
 def test_weld_merges_identical_vertices_only():

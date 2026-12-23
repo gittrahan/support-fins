@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 /**
  * The options panel: support mode, the fins / "+ Add" toggles, bed pad style,
  * tines, sway braces, gap, cutouts, material profile, and the collapsible
@@ -9,6 +9,7 @@ import { BRACE, PROP } from '../prop.js';
 import { CUT } from '../cutout.js';
 import { MATERIAL } from '../materials.js';
 import { applyNozzle, applyWallLines, wallLinesFit } from '../nozzle.js';
+import { gapChoice, gapFits, gapMm } from '../gap.js';
 import { el } from './dom.js';
 import { histPush } from './history.js';
 import { removeMode, syncRemoveUI, cancelRemove } from './remove.js';
@@ -190,12 +191,11 @@ function syncTineGrip() {
   grip.dataset.tipPic = pins ? 'pin-spacing' : 'tine-density';
   el('pindepth-fld').hidden = !pins;
   el('resin-note').hidden = !pins;
-  // The Light pad is one layer tall, and the interface band is one layer of the
-  // wall top (prop/crest.js), so both read the layer height too.
-  // Resin pins are no layer tall, so vertical tines don't need it either.
-  el('layerh-fld').hidden = (!on || pins) && !['light', 'auto'].includes(el('bed-pad').value)
+  // Layer height always shows: the Support gap is counted in it. First layer only
+  // moves the grid (prop/levels.js) that the tines, the one-layer Light pad and the
+  // interface band (prop/crest.js) sit on; resin pins are no layer tall.
+  el('firstlayer-fld').hidden = (!on || pins) && !['light', 'auto'].includes(el('bed-pad').value)
     && el('iface').value === 'off';
-  el('firstlayer-fld').hidden = el('layerh-fld').hidden;   // read with it (prop/levels.js)
 }
 el('tines').addEventListener('change', () => { syncTineGrip(); refreshFins(); });
 window.addEventListener('languagechange', syncTineGrip);   // the swapped tooltip, retranslated
@@ -214,7 +214,7 @@ el('tine-dir').addEventListener('change', (e) => {
 });
 el('pin-depth').addEventListener('input', () => { applyTunables(tineDirTunables()); debouncedRefresh(); });
 el('tine-density').addEventListener('input', () => debouncedRefresh());
-el('layer-height').addEventListener('input', () => debouncedRefresh());
+el('layer-height').addEventListener('input', () => { syncGap(); debouncedRefresh(); });
 el('first-layer').addEventListener('input', () => debouncedRefresh());
 el('coverage').addEventListener('input', () => debouncedRefresh());
 
@@ -270,17 +270,27 @@ el('sway-cross-height').addEventListener('change', () => {
 });
 el('tall-ribs').addEventListener('change', syncSway);
 
-// Gap tuning. PROP.gap / PAD.grab are read fresh on every build, so setting them
-// here and rebuilding is all it takes. Clamp to the input's own range so a typed
-// value can't drive the support into the part or float it off the overhang.
-function wireGap(id, obj, key, lo, hi) {
-  const input = el(id);
-  input.addEventListener('input', () => {
-    const v = input.valueAsNumber;
-    if (Number.isFinite(v)) { obj[key] = Math.min(hi, Math.max(lo, v)); debouncedRefresh(); }
-  });
+// Support gap: a count of empty layers, or Auto (../gap.js). PROP.gap is read fresh on
+// every build, so setting it here and rebuilding is all it takes. The mm each choice
+// makes follows the Layer height, and a count past GAP_MOST there isn't offered: one
+// picked before shows as the widest that is, and comes back when the layers do.
+let gapPicked = null;
+function syncGap() {
+  const lh = el('layer-height'), f = el('gap');
+  if (!Number.isFinite(lh.valueAsNumber)) return;      // half-typed: keep the last
+  const h = Math.min(+lh.max, Math.max(+lh.min, lh.valueAsNumber));
+  for (const o of f.options) {
+    const mm = gapMm(o.value, h), n = Number(o.value);
+    o.textContent = o.value === 'auto' ? t('Auto ({mm} mm)', { mm }) : tn('{n} layer ({mm} mm)', '{n} layers ({mm} mm)', n, { mm });
+    o.disabled = o.value !== 'auto' && !gapFits(n, h);
+  }
+  gapPicked ??= f.value;
+  f.value = gapPicked === 'auto' ? 'auto' : [...f.options].filter((o) => !o.disabled && Number(o.value) <= Number(gapPicked)).pop().value;
+  PROP.gap = gapMm(f.value, h);
 }
-wireGap('gap', PROP, 'gap', 0.1, 0.4);
+el('gap').addEventListener('change', () => { gapPicked = el('gap').value; syncGap(); syncSectionSums(); debouncedRefresh(); });
+window.addEventListener('languagechange', syncGap);
+
 function syncBottomAnchors() {
   const zero = el('bottom-gap').valueAsNumber === 0;
   el('bottom-anchors').disabled = zero;
@@ -387,7 +397,7 @@ el('nozzle').addEventListener('change', () => {
 // slice at one layer height and tune one gap for your machine, so a new part starts
 // from your last ones. Unlike the nozzle, a saved session still restores its own
 // (history.js). Read back before initSettings, which hands the gap to PROP.
-const PRINTER_KEYS = { 'layer-height': 'sf.layerHeight', 'first-layer': 'sf.firstLayer', gap: 'sf.gap' };
+const PRINTER_KEYS = { 'layer-height': 'sf.layerHeight', 'first-layer': 'sf.firstLayer' };
 for (const [id, key] of Object.entries(PRINTER_KEYS)) {
   const f = el(id);
   try {
@@ -399,6 +409,14 @@ for (const [id, key] of Object.entries(PRINTER_KEYS)) {
     try { localStorage.setItem(key, f.value); } catch { /* storage off */ }
   });
 }
+const GAP_KEY = 'sf.gap';     // was mm: gapChoice reads those too, at the layer height above
+try {
+  const v = gapChoice(localStorage.getItem(GAP_KEY), el('layer-height').valueAsNumber);
+  if (v !== null) el('gap').value = v;
+} catch { /* storage off */ }
+el('gap').addEventListener('change', () => {
+  try { localStorage.setItem(GAP_KEY, el('gap').value); } catch { /* storage off */ }
+});
 
 // Wall lines thicken the walls, wedges and braces (../nozzle.js). A setting of this
 // part, unlike the nozzle: undoable and saved with a session.
@@ -471,13 +489,13 @@ el('highlight-small').addEventListener('change', (e) => {
 /** Refill each section's collapsed recap, and More settings' changed count, from
  *  the controls' current values. */
 export function syncSectionSums() {
-  // The printer line names only what the build reads: layer height drops out
-  // while it's hidden (tines off, a pad that doesn't read it).
+  // The printer line names only what the build reads: First layer drops out while
+  // it's hidden (tines off, a pad that doesn't read it) or the usual 0.2.
   el('sum-printer').textContent = [
     `${el('nozzle').value} ${t('nozzle')}`,
-    el('layerh-fld').hidden ? null : `${el('layer-height').value} ${t('layers')}`,
+    `${el('layer-height').value} ${t('layers')}`,
     el('firstlayer-fld').hidden || el('first-layer').valueAsNumber === 0.2 ? null : `${el('first-layer').value} ${t('First layer')}`,
-    `${el('gap').value} ${t('gap')}`,
+    `${PROP.gap} ${t('gap')}`,
     el('side-clearance').valueAsNumber === 0.35 ? null : `${el('side-clearance').value} ${t('Side clearance')}`,
     el('bottom-gap-fld').hidden || el('bottom-gap').valueAsNumber === 0.2 ? null : `${el('bottom-gap').value} ${t('Bottom gap')}`,
     el('bottom-anchors-fld').hidden || !el('bottom-anchors').checked ? null : t('Line anchors'),
@@ -533,6 +551,7 @@ el('augment-toggle').addEventListener('click', () => {
 /** Bring the pad, tine, sway, cutout and nozzle state in line with the controls
  *  (a reload can keep the browser's last values). Called once at startup. */
 export function initSettings() {
+  syncGap();                          // a reload can keep the browser's last pick
   syncTineGrip();
   syncPadStyle();
   syncSway();
@@ -540,8 +559,6 @@ export function initSettings() {
   CUT.pattern = el('cutout').value;   // a reload can keep the browser's last pick
   applyTunables(tineDirTunables());   // ...and its last tine direction and pin depth (#309)
   syncMaterialParts();
-  const gap = el('gap').valueAsNumber;   // ...and its last Support gap (wireGap's range)
-  if (Number.isFinite(gap)) PROP.gap = Math.min(0.4, Math.max(0.1, gap));
   applyNozzle(Number(el('nozzle').value));   // ...and the widths to the remembered nozzle
   applyWallLines(Number(el('wall-lines').value));
   fitWallLines();

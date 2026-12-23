@@ -61,7 +61,7 @@ def test_dialog_rows_show_percents_and_the_gap():
     assert (rows["coverage"]["value"], rows["coverage"]["max"], rows["coverage"]["step"]) == (50, 100, 5)
     assert rows["sway.reach"]["value"] == 15              # not 15.000000000000002
     gap = rows["gap"]
-    assert (gap["value"], gap["min"], gap["max"], gap["step"], gap["label"]) == (0.2, 0.1, 0.4, 0.05, "Support gap")
+    assert (gap["value"], gap["min"], gap["max"], gap["step"], gap["label"]) == (0.2, 0.1, 0.6, 0.05, "Support gap")
     assert settings.from_dialog(SCHEMA, "gap", "0,3") == 0.3                  # decimal comma, mm as is
     assert settings.from_dialog(SCHEMA, "coverage", 50) == 0.5
     assert settings.from_dialog(SCHEMA, "threshold", 40) == 40

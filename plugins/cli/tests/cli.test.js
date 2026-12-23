@@ -271,7 +271,7 @@ Deno.test('cli: flags reach the engine in the site\'s units', async () => {
 Deno.test('cli: bad arguments are exit 2 with a message in the flag\'s own units', async () => {
   const cases = [
     [['lb.stl', '--coverage', '150'], /--coverage must be 0\.\.100, got 150/],
-    [['lb.stl', '--gap', '3'], /--gap must be 0\.1\.\.0\.4, got 3/],
+    [['lb.stl', '--gap', '3'], /--gap must be 0\.1\.\.0\.6, got 3/],
     [['lb.stl', '--pad-style', 'custom'], /--pad-style must be one of off, auto, light, sure/],
     [['lb.stl', '--frobnicate'], /unknown option --frobnicate/],
     [['lb.stl', '--rot', '35'], /--rot takes three angles/],

@@ -118,19 +118,19 @@ A few things that look right but aren't:
 - **Tine grip** (`tineDensity`): How tightly to space the grip tines. Light = fewest marks (default), a per-wall floor keeps grip; Firm = dense comb / max grip for a tippy or tall part. A percent: the site and the CLI show 0-100, a JSON config holds that / 100. Only used when Tines is on.
 - **Direction** (`tineDir`): Horizontal: one-layer tines that grip the part and snap off clean (FDM). Vertical: pins that stand up from each wall into the part, like a resin slicer's contact tips, for resin printers, where every support has to be attached. Only used when Tines is on.
 - **Pin depth** (`pinDepth`): How far each pin sinks into the part, like a resin slicer's contact depth. Resin slicers sink a tip 0-0.2 mm; deeper leaves a bigger mark and is harder to snap off. Default 0.1 mm. Only used when Tines is on and Direction is Vertical (resin).
-- **Layer height** (`layerHeight`): Set this to the layer height you slice at. The grip tines are one layer tall so they snap off clean; if this doesn't match your slicer, the tines tear and leave marks. Default 0.2mm. Only used when Tines is on, or Bed pad is Light or Auto. Slicer plugins take this from the slicer's own settings; leave it out of their config.
+- **Layer height** (`layerHeight`): Set this to the layer height you slice at. The grip tines are one layer tall and Support gap is counted in layers; if this doesn't match your slicer, tines tear and supports can weld on. Default 0.2mm. Slicer plugins take this from the slicer's own settings; leave it out of their config.
 
 ### Clearances
 
 | Setting | JSON key | Values (JSON) | Default | CLI flag |
 |---|---|---|---|---|
-| Support gap | `gap` | 0.1 to 0.4 | `0.2` | `--gap` |
+| Support gap | `gap` | 0.1 to 0.6 | `0.2` | `--gap` |
 | Side clearance | `sideClearance` | 0.2 to 1 | `0.35` | `--side-clearance` |
 | Bottom gap | `bottomGap` | 0 to 0.4 | `0.2` | `--bottom-gap` |
 | Line anchors | `bottomAnchors` | `true` / `false` | `false` | `--bottom-anchors` |
 | Bed pad | `padStyle` | `off`, `auto`, `light`, `sure` | `auto` | `--pad-style` |
 
-- **Support gap** (`gap`): Clearance between a support top and the part. Bigger = cleaner surface / easier removal; too big stops holding the overhang. Default 0.2mm.
+- **Support gap** (`gap`): Clearance between a support top and the part. Bigger = cleaner surface / easier removal; too big stops holding the overhang. Built as the nearest whole layers of your layer height, the only gaps a slicer can leave. Default 0.2mm.
 - **Side clearance** (`sideClearance`): Clearance beside a support wall's wide faces. Its narrow ends are trimmed automatically. Minimum 0.2 mm: a closer wall would fuse to the part. Default 0.35 mm.
 - **Bottom gap** (`bottomGap`): Gap between an FDM support and the model below it. Does not lift feet off the build plate. Zero welds the contact; larger gaps can weaken support. Default 0.2 mm. Only used when Direction is Horizontal (FDM).
 - **Line anchors** (`bottomAnchors`): Add short line contacts below FDM supports standing on the model. Requires a positive bottom gap; if no safe contact fits, the ordinary gap-only wall is retained and reported. Contacts may leave marks. Slice and print-test before use. Only used when Direction is Horizontal (FDM).
