@@ -9,12 +9,13 @@ import { projectNozzle } from './project-nozzle.js';
 import { projectPrintability } from './project-printability.js';
 import { supportDiagnosticLine } from '../shared/engine/report.js';
 import { negativeComponents, projectPositions, projectModel } from './project-analysis.js';
-import { startsAboveBed, strandProject } from './project-stranded.js';
+import { printSpaceParts, startsAboveBed, strandProject } from './project-stranded.js';
 import { turningSettings, projectBridgeAngle } from './project-turning-settings.js';
 import { turnProjectFins, plateFinCache, turningBounds, turningBoundsOverlap, validateTurningNeighbor } from './project-turning.js';
 import { bakeProjectObject } from './project-bake-input.js';
 import { sequentialEdits } from './project-sequential.js';
 import { runtimeIdentity } from './project-cache.js';
+import { projectMaterialSlots, projectMaterialParts, validateProjectMaterialParts, projectMaterialWarnings } from './project-materials.js';
 import { xmlTree, child, children, metadata, meta, escapeXML as esc, insert, editXML } from './project-xml.js';
 
 const ROOT = '3D/3dmodel.model', CONFIG = 'Metadata/model_settings.config';
@@ -46,18 +47,21 @@ function inverse(m) {
     (d * h - e * g), (b * g - a * h), (a * e - b * d)].map((v) => v / det);
 }
 
-function supportMesh(tris, offset, m) {
-  const inv = inverse(m), points = [];
-  for (let j = 0; j < tris.length; j += 3) {
-    const x = tris[j] - offset.x - m[9], y = tris[j + 1] - offset.y - m[10], z = tris[j + 2] - offset.z - m[11];
-    points.push([x * inv[0] + y * inv[3] + z * inv[6],
-      x * inv[1] + y * inv[4] + z * inv[7], x * inv[2] + y * inv[5] + z * inv[8]]);
-  }
+function supportMesh({ triangles, vertexIds }, m) {
+  const inv = inverse(m), ids = vertexIds && Array.from(vertexIds);
+  const points = triangles.map(([px, py, pz]) => {
+    const x = px - m[9], y = py - m[10], z = pz - m[11];
+    return [x * inv[0] + y * inv[3] + z * inv[6],
+      x * inv[1] + y * inv[4] + z * inv[7], x * inv[2] + y * inv[5] + z * inv[8]];
+  });
   // A mirrored parent must also mirror the local winding to stay outward in world space.
   const determinant = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6])
     + m[2] * (m[3] * m[7] - m[4] * m[6]);
-  if (determinant < 0) for (let j = 0; j < points.length; j += 3) [points[j + 1], points[j + 2]] = [points[j + 2], points[j + 1]];
-  return meshXML(points);
+  if (determinant < 0) for (let j = 0; j < points.length; j += 3) {
+    [points[j + 1], points[j + 2]] = [points[j + 2], points[j + 1]];
+    if (ids) [ids[j + 1], ids[j + 2]] = [ids[j + 2], ids[j + 1]];
+  }
+  return meshXML(points, null, null, ids ? { precise: true, vertexIds: ids } : undefined);
 }
 
 function pick(items, selectors) {
@@ -241,6 +245,9 @@ async function processProject(input, args, io, report) {
       const variable = variableIDs.has(order.get(o.id));
       const height = regularHeight(settings, o.config, args.dialog.layerHeight, variable);
       const slot = filament(settings, o.config, args.finExtruder);
+      const materialSlots = projectMaterialSlots(settings, args, slot);
+      const materialOptions = { supportMaterials: !!materialSlots,
+        interfaceMode: args.interfaceExtruder != null ? args.interfaceMode ?? 'flat' : false };
       const { warning: nozzleWarning, ...nozzle } = projectNozzle(settings, args.dialog.nozzle);
       // Bridge counterbores stays off here: a kept project keeps its parts as they
       // are, so nothing would take the steps off and the rings would be left bare
@@ -255,7 +262,9 @@ async function processProject(input, args, io, report) {
       const byObject = /object/i.test(String(sequence ?? ''));
       let turning = null, turningWarning = null;
       if (args.turnFins) {
-        try { turning = { ...turningSettings(settings, { options, byObject, variable, height, nozzle: nozzle.nozzle }), bridgeAngle: projectBridgeAngle(settings, o.config) }; }
+        try {
+          if (materialSlots) throw new Error('turning fins do not yet support separate support materials');
+          turning = { ...turningSettings(settings, { options, byObject, variable, height, nozzle: nozzle.nozzle }), bridgeAngle: projectBridgeAngle(settings, o.config) }; }
         catch (e) { turningWarning = `${e.message}; normal straight fins will be generated.`; }
       }
       options.diagnostics = projectPrintability(settings, { byObject, variable, resin: options.tineDir === 'vertical' });
@@ -269,7 +278,7 @@ async function processProject(input, args, io, report) {
       if (args.disableNativeSupports && children(o.config, 'metadata').filter((m) => m.attrs.key === 'enable_support').length > 1) {
         throw new Error('duplicate enable_support setting');
       }
-      return { ...o, transform, height, slot, ...nozzle, options, native, byObject, negativeCount, turning, turningWarning,
+      return { ...o, transform, height, slot, materialSlots, materialOptions, ...nozzle, options, native, byObject, negativeCount, turning, turningWarning,
         bake: byObject && negativeCount > 0 };
     } catch (e) { return skipOrThrow(o, e); }
   }).filter(Boolean);
@@ -281,7 +290,9 @@ async function processProject(input, args, io, report) {
   const cache = args.resume ? await io.openProjectCache({ input, bytes: zip.bytes,
     selection: { objects: selected.map((o) => o.number), explicit: args.objects.length > 0 },
     settings: { dialog: args.dialog, finExtruder: args.finExtruder, disableNativeSupports: args.disableNativeSupports,
-      ...(args.turnFins ? { turnFins: true, turnAngle: args.turnAngle } : {}) },
+      ...(args.turnFins ? { turnFins: true, turnAngle: args.turnAngle } : {}),
+      ...(plans.some((p) => p.materialSlots) ? { tineExtruder: args.tineExtruder, interfaceExtruder: args.interfaceExtruder,
+        interfaceMode: args.interfaceMode } : {}) },
     cacheDir: args.cacheDir, warn }) : null;
   const rootEdits = [], configEdits = [], supportObjects = [], results = [];
   // Bambu's cut-editing records use first-occurrence object ordinals, not
@@ -332,6 +343,15 @@ async function processProject(input, args, io, report) {
       warn(`object ${p.number}: incomplete turning checkpoint; recomputing`);
       generated = null;
     }
+    if (generated && (p.materialSlots || generated.materialParts)) {
+      try {
+        if (!p.materialSlots) throw new Error('unexpected support materials');
+        validateProjectMaterialParts(generated.materialParts, p.materialSlots, generated.triangles.length > 0);
+      } catch (e) {
+        warn(`object ${p.number}: ${e.message}; recomputing`);
+        generated = null;
+      }
+    }
     const reused = !!generated;
     try {
       if (!generated) {
@@ -352,9 +372,10 @@ async function processProject(input, args, io, report) {
               'Compatibility only: cuts are baked only if fins are generated; printer clearance and sequential order still need slicer validation.');
           }
           Object.assign(report.object(p), { status: 'compatible', layerHeight: p.height, filament: p.slot });
+          if (p.materialSlots) report.object(p).warnings.push('Support material slots are compatible; material partitioning and slicing require generation.');
           continue;
         }
-        if (!p.turning) generated = computeFins(positions, p.options);
+        if (!p.turning) generated = computeFins(positions, p.options, p.materialOptions);
         if (p.turning) generated = await turnProjectFins({
           positions, options: p.options, dimensions: p.turning, angle: args.turnAngle, gap: p.options.gap,
           validate: async (candidate) => {
@@ -380,6 +401,7 @@ async function processProject(input, args, io, report) {
             }
           },
         });
+        if (p.materialSlots) generated = await projectMaterialParts(generated, p.materialSlots);
         if (baked && generated.triangles.length) generated.baked = baked;
       }
       const { triangles, offset, stats } = generated;
@@ -392,24 +414,30 @@ async function processProject(input, args, io, report) {
       const notes = [];
       let refused = null;
       if (triangles.length) {
-        // A supports object starting in mid-air or skipping layers is refused by the
-        // slicer, so those fins join the model's object, as in the site's 3MF. By
-        // object they are all a part of it already.
-        const split = p.byObject ? null : await strandProject(triangles, offset, async () => !p.negativeCount ? []
+        const supports = printSpaceParts(generated, p.slot);
+        const split = p.byObject ? null : await strandProject(supports, offset, async () => !p.negativeCount ? []
           : (await projectModel(zip, rootBytes, configBytes, p)).extras.filter((e) => e.kind === 'negative').map((e) => e.positions));
-        // one supports.model object and the settings part that names it
-        const solid = (name, tris, at) => {
-          const id = allocate();
-          own.supports.push(`<object id="${id}" type="model" name="${esc(name)}" p:UUID="${crypto.randomUUID()}">`
-            + `${supportMesh(tris, at, p.transform)}</object>`);
-          return { id,
-            component: `<component objectid="${id}" ${prefix}:path="/${SUPPORTS}" ${prefix}:UUID="${crypto.randomUUID()}" transform="${identity.join(' ')}"/>`,
-            part: `<part id="${id}" subtype="normal_part">${meta('name', name)}${meta('extruder', p.slot)}`
-              + `${meta('matrix', '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1')}</part>` };
+        const name = `${p.name} supports`;
+        const solids = (materials, onPart = false) => {
+          const components = [], parts = [];
+          for (const material of materials) {
+            const { role, filament } = material;
+            const id = allocate(), suffix = role ? ` ${{ body: 'bodies', tine: 'tines', interface: 'top interfaces' }[role]}` : '';
+            // The ON_PART suffix keeps joined supports out of the model on reimport.
+            const label = onPart ? `${p.name}${suffix} supports on part` : name + suffix;
+            own.supports.push(`<object id="${id}" type="model" name="${esc(label)}" p:UUID="${crypto.randomUUID()}">`
+              + `${supportMesh(material, p.transform)}</object>`);
+            components.push(`<component objectid="${id}" ${prefix}:path="/${SUPPORTS}" ${prefix}:UUID="${crypto.randomUUID()}" transform="${identity.join(' ')}"/>`);
+            parts.push(`<part id="${id}" subtype="normal_part">${meta('name', label)}${meta('extruder', filament)}`
+              // Saved feature filaments can otherwise override the part's extruder.
+              + (role ? ['wall_filament', 'sparse_infill_filament', 'solid_infill_filament']
+                .map((key) => meta(key, filament)).join('') : '')
+              + `${meta('matrix', '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1')}</part>`);
+          }
+          return { component: components.join(''), part: parts.join('') };
         };
-        const name = `${p.name} supports`, atOrigin = { x: 0, y: 0, z: 0 };
         if (p.byObject) {
-          const { component, part } = solid(name, triangles, offset);
+          const { component, part } = solids(supports);
           warn(`object ${p.number} (${p.name}) prints by object: its fins are a part of it, so their tines weld to it`);
           if (startsAboveBed(offset)) {
             refused = 'floating';
@@ -431,7 +459,7 @@ async function processProject(input, args, io, report) {
           if (split.own.length) {
             // Their own object, as the site's 3MF does: its own perimeters, so a tine only
             // touches the part. Same build transform and plate, so it opens in register.
-            const { component, part } = solid(name, split.own, atOrigin);
+            const { component, part } = solids(split.own);
             supportID = allocate();
             own.resources.push(`<object id="${supportID}" ${prefix}:UUID="${crypto.randomUUID()}" type="model">`
               + `<components>${component}</components></object>`);
@@ -445,7 +473,7 @@ async function processProject(input, args, io, report) {
           if (split.onPart.length) {
             // " supports on part" (common.js ON_PART): reading this file back leaves them
             // out of the model
-            const { component, part } = solid(`${name} on part`, split.onPart, atOrigin);
+            const { component, part } = solids(split.onPart, true);
             own.root.push(insert(child(p.object, 'components'), component));
             appended.push(part);
             notes.push(split.own.length
@@ -508,6 +536,13 @@ async function processProject(input, args, io, report) {
       report.object(p).diagnostics = generated.diagnostics;
       const diagnosticWarning = supportDiagnosticLine(stats);
       if (diagnosticWarning) report.object(p).warnings.push(diagnosticWarning);
+      if (generated.materialParts) {
+        const materials = generated.materialParts.map(({ role, filament, triangles }) => ({ role, filament, triangles: triangles.length / 9 }));
+        results.at(-1).materials = report.object(p).materials = materials;
+        const warnings = projectMaterialWarnings(generated.materialParts, args);
+        report.object(p).warnings.push(...warnings);
+        for (const message of warnings) warn(`object ${p.number} (${p.name}): ${message}`);
+      }
       if (generated.baked) {
         const warnings = [...generated.baked.warnings,
           'The output contains baked cuts; its cutters are no longer independently editable. Keep the original project for future changes.'];
@@ -589,7 +624,8 @@ async function processProject(input, args, io, report) {
   if (cache) await cache.finish();
   warn('project preserved; slice it again in Bambu Studio before printing.');
   const refused = report.data().summary.unprintable;
+  const count = results.some((r) => r.materials) ? supportObjects.length : results.filter((r) => r.triangles).length;
   return { input, output, objects: results, report: `${results.length - refused} objects processed, `
     + (refused ? `${refused} with supports the slicer may refuse or print in mid-air, ` : '')
-    + `${results.filter((r) => r.triangles).length} support parts added; re-slice in Bambu Studio` };
+    + `${count} support parts added; re-slice in Bambu Studio` };
 }
