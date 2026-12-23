@@ -91,3 +91,15 @@ Deno.test('3MF: the deflated file holds the very entries the stored build does, 
   assert(directory(deflated).find((e) => e.name === '3D/3dmodel.model').method === 8, 'the model is deflated');
   assert(deflated.length < stored.length / 2, `${deflated.length} bytes vs ${stored.length} stored`);
 });
+
+Deno.test('zip: an end-of-central-directory signature inside the archive comment is ignored', async () => {
+  const original = await bytesOf(zipStore([{ name: 'model', data: 'example' }]));
+  const commentLength = 23;
+  const bytes = new Uint8Array(original.length + commentLength);
+  bytes.set(original);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(original.length - 2, commentLength, true);
+  view.setUint32(original.length, 0x06054b50, true);
+  const entries = await unzip(bytes);
+  assert(entries.has('model') && new TextDecoder().decode(entries.get('model')) === 'example', 'archive content is preserved');
+});

@@ -175,7 +175,7 @@ function findEOCD(view) {
   const max = Math.min(view.byteLength, 0xffff + 22);
   for (let i = 22; i <= max; i++) {
     const o = view.byteLength - i;
-    if (view.getUint32(o, true) === 0x06054b50) return o;
+    if (view.getUint32(o, true) === 0x06054b50 && view.getUint16(o + 20, true) === i - 22) return o;
   }
   return -1;
 }
