@@ -227,8 +227,19 @@ function buildFinsLevelled(topo, result, rot, opts) {
                    total: bareArea(topo, result, rot, opts, { fins: [] }).total, coverage };
   }
   if (areas) {
-    const over = bareArea(topo, result, rot, opts, built, true).points.filter((p) => nearArea(p[0], p[1], areas));
-    built.keepOut = { count: areas.length, bare: over.reduce((s, p) => s + p[3], 0) };
+    // `regions`: how many overhangs are bare mostly because of the areas, so the readout
+    // doesn't call those too shallow for a fin
+    const { points, sourceFaces } = bareArea(topo, result, rot, opts, built, true);
+    const regionOf = new Map(result.regions.flatMap((g, ri) => g.faces.map((f) => [f, ri])));
+    const by = new Map();
+    let bare = 0;
+    points.forEach((p, i) => {
+      const over = nearArea(p[0], p[1], areas) ? p[3] : 0;
+      const ri = sourceFaces[i].map((f) => regionOf.get(f)).find((r) => r !== undefined);
+      const r = by.get(ri) ?? by.set(ri, { all: 0, over: 0 }).get(ri);
+      r.all += p[3]; r.over += over; bare += over;
+    });
+    built.keepOut = { count: areas.length, bare, regions: [...by.values()].filter((r) => r.over > r.all / 2).length };
   }
   built.seatingSkipped = built.fins.reduce((n, f) => n + (f.seatingSkipped ?? 0), 0);
   built.anchorsSkipped = built.fins.reduce((n, f) => n + (f.anchorsSkipped ?? 0), 0);
