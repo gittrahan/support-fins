@@ -18,7 +18,7 @@ export class ProjectReport {
   data() {
     const objectResults = [...this.results.values()];
     const summary = { selected: objectResults.length, compatible: 0, incompatible: 0,
-      processed: 0, no_supports: 0, skipped: 0, failed: 0, not_processed: 0 };
+      processed: 0, unprintable: 0, no_supports: 0, skipped: 0, failed: 0, not_processed: 0 };
     for (const o of objectResults) summary[o.status]++;
     return { mode: this.mode, outputWritten: this.outputWritten, objectResults, summary };
   }

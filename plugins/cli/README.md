@@ -141,6 +141,13 @@ prints. A project or plate that prints by object instead gets the fins as a part
 model (they would otherwise print after it), with a warning. Models needing no fins
 get nothing. Unselected and nonprintable objects remain in the output.
 
+Fins a slicer would refuse as an object of their own (none reaches the bed, or there
+are empty layers between them) join the model as a part named `<name> supports on
+part` instead, with a warning, as in the site's 3MF. Their tines weld to the model,
+so check them in the slicer preview. If a negative part reaches those fins they can't
+join the model (it would cut them away): the object is reported `unprintable`, the
+project is still written and the exit code is 1.
+
 `--list-objects` shows a plate summary followed by the original build-item
 numbers, names, resource IDs and plate IDs. `--list-plates` shows just the summary:
 each plate's ID, total object count and printable-object count, including empty
@@ -463,8 +470,9 @@ Exit codes:
 - `--check`: **0** when all selected objects pass; **1** when any is incompatible,
   no printable objects are selected, or the project cannot be read.
 - Generation: **0** when output is written, including runs that skip some objects;
-  **1** for failure (including all objects skipped). Explicit selections still
-  must all succeed before output is written.
+  **1** for failure (including all objects skipped), or when an object is
+  `unprintable` (output is written). Explicit selections still must all succeed
+  before output is written.
 - **2** for invalid command arguments in either mode. For several input files, a
   failed check/file makes the overall exit code 1; other files are still processed.
 
@@ -494,6 +502,7 @@ objects during generation, and adds:
 | --- | --- |
 | `compatible` / `incompatible` | Check accepted the object / found a blocking problem. No fins generated. |
 | `processed` | Generation completed for this object with support geometry. |
+| `unprintable` | Support geometry was written, but the slicer may refuse its supports object (empty layers or nothing on the bed) because a negative part stops it joining the model. Exit 1. |
 | `no_supports` | Generation completed with no support geometry. This does not prove support is unnecessary. |
 | `skipped` | Default-mode generation left an unsupported or failed object unchanged. |
 | `failed` | An explicitly selected object failed, aborting generation. |

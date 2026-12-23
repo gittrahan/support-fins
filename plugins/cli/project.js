@@ -8,7 +8,8 @@ import { ProjectReport, formatProjectReport } from './project-report.js';
 import { projectNozzle } from './project-nozzle.js';
 import { projectPrintability } from './project-printability.js';
 import { supportDiagnosticLine } from '../shared/engine/report.js';
-import { negativeComponents, projectPositions } from './project-analysis.js';
+import { negativeComponents, projectPositions, projectModel } from './project-analysis.js';
+import { strandProject } from './project-stranded.js';
 import { turningSettings, projectBridgeAngle } from './project-turning-settings.js';
 import { turnProjectFins, plateFinCache, turningBounds, turningBoundsOverlap, validateTurningNeighbor } from './project-turning.js';
 import { bakeProjectObject } from './project-bake-input.js';
@@ -388,14 +389,27 @@ async function processProject(input, args, io, report) {
       let replacedParts = new Set();
       let conversionMapping = null;
       let supportID = null;
+      const notes = [];
+      let refused = false;
       if (triangles.length) {
-        const id = allocate(), name = `${p.name} supports`;
-        const mesh = supportMesh(triangles, offset, p.transform);
-        own.supports.push(`<object id="${id}" type="model" name="${esc(name)}" p:UUID="${crypto.randomUUID()}">${mesh}</object>`);
-        const component = `<component objectid="${id}" ${prefix}:path="/${SUPPORTS}" ${prefix}:UUID="${crypto.randomUUID()}" transform="${identity.join(' ')}"/>`;
-        const part = `<part id="${id}" subtype="normal_part">${meta('name', name)}${meta('extruder', p.slot)}`
-          + `${meta('matrix', '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1')}</part>`;
+        // A supports object starting in mid-air or skipping layers is refused by the
+        // slicer, so those fins join the model's object, as in the site's 3MF. By
+        // object they are all a part of it already.
+        const split = p.byObject ? null : await strandProject(triangles, offset, async () => !p.negativeCount ? []
+          : (await projectModel(zip, rootBytes, configBytes, p)).extras.filter((e) => e.kind === 'negative').map((e) => e.positions));
+        // one supports.model object and the settings part that names it
+        const solid = (name, tris, at) => {
+          const id = allocate();
+          own.supports.push(`<object id="${id}" type="model" name="${esc(name)}" p:UUID="${crypto.randomUUID()}">`
+            + `${supportMesh(tris, at, p.transform)}</object>`);
+          return { id,
+            component: `<component objectid="${id}" ${prefix}:path="/${SUPPORTS}" ${prefix}:UUID="${crypto.randomUUID()}" transform="${identity.join(' ')}"/>`,
+            part: `<part id="${id}" subtype="normal_part">${meta('name', name)}${meta('extruder', p.slot)}`
+              + `${meta('matrix', '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1')}</part>` };
+        };
+        const name = `${p.name} supports`, atOrigin = { x: 0, y: 0, z: 0 };
         if (p.byObject) {
+          const { component, part } = solid(name, triangles, offset);
           warn(`object ${p.number} (${p.name}) prints by object: its fins are a part of it, so their tines weld to it`);
           if (generated.baked) {
             const edits = sequentialEdits(generated.baked, p, { rootXML, configRoot: config, allocate,
@@ -409,17 +423,35 @@ async function processProject(input, args, io, report) {
           } else own.root.push(insert(child(p.object, 'components'), component));
           appended.push(part);
         } else {
-          // Their own object, as the site's 3MF does: its own perimeters, so a tine only
-          // touches the part. Same build transform and plate, so it opens in register.
-          supportID = allocate();
-          own.resources.push(`<object id="${supportID}" ${prefix}:UUID="${crypto.randomUUID()}" type="model">`
-            + `<components>${component}</components></object>`);
-          own.items.push(`<item objectid="${supportID}" ${prefix}:UUID="${crypto.randomUUID()}"`
-            + ` transform="${esc(p.item.attrs.transform ?? identity.join(' '))}" printable="1"/>`);
-          own.config.push([p.config.end, p.config.end, `<object id="${supportID}">${meta('name', name)}`
-            + `${meta('extruder', p.slot)}${meta('enable_support', '0')}${part}</object>`]);
-          own.instances.push(`<model_instance>${meta('object_id', supportID)}${meta('instance_id', '0')}`
-            + `${meta('identify_id', nextIdentify++)}</model_instance>`);
+          if (split.own.length) {
+            // Their own object, as the site's 3MF does: its own perimeters, so a tine only
+            // touches the part. Same build transform and plate, so it opens in register.
+            const { component, part } = solid(name, split.own, atOrigin);
+            supportID = allocate();
+            own.resources.push(`<object id="${supportID}" ${prefix}:UUID="${crypto.randomUUID()}" type="model">`
+              + `<components>${component}</components></object>`);
+            own.items.push(`<item objectid="${supportID}" ${prefix}:UUID="${crypto.randomUUID()}"`
+              + ` transform="${esc(p.item.attrs.transform ?? identity.join(' '))}" printable="1"/>`);
+            own.config.push([p.config.end, p.config.end, `<object id="${supportID}">${meta('name', name)}`
+              + `${meta('extruder', p.slot)}${meta('enable_support', '0')}${part}</object>`]);
+            own.instances.push(`<model_instance>${meta('object_id', supportID)}${meta('instance_id', '0')}`
+              + `${meta('identify_id', nextIdentify++)}</model_instance>`);
+          }
+          if (split.onPart.length) {
+            // " supports on part" (common.js ON_PART): reading this file back leaves them
+            // out of the model
+            const { component, part } = solid(`${name} on part`, split.onPart, atOrigin);
+            own.root.push(insert(child(p.object, 'components'), component));
+            appended.push(part);
+            notes.push(split.own.length
+              ? 'some fins can\'t stand in the supports object (it would have empty layers), so they are a part of the model and their tines weld to it; check them in the slicer preview'
+              : 'no fin can stand as a supports object (none reaches the bed), so all are a part of the model and their tines weld to it; check in the slicer preview that each one stands on the model');
+          }
+          refused = split.refused;
+          if (refused) {
+            notes.push('the supports object has empty layers or starts above the bed, and a negative part reaches those fins, '
+              + 'so they could not join the model; the slicer may refuse this plate. Do not print it without slicing it first');
+          }
         }
       }
       if (args.disableNativeSupports) {
@@ -452,7 +484,9 @@ async function processProject(input, args, io, report) {
       results.push({ number: p.number, id: p.id, name: p.name, plate: p.plate, supportObject: supportID,
         nozzle: p.nozzle, nozzleSource: p.nozzleSource,
         layerHeight: p.height, filament: p.slot, triangles: triangles.length / 9, stats, diagnostics: generated.diagnostics });
-      report.object(p).status = triangles.length ? 'processed' : 'no_supports';
+      report.object(p).status = refused ? 'unprintable' : triangles.length ? 'processed' : 'no_supports';
+      report.object(p).warnings.push(...notes);
+      for (const message of notes) warn(`object ${p.number} (${p.name}): ${message}`);
       if (p.turning) {
         acceptedTurns.set(p.plate, [...(acceptedTurns.get(p.plate) ?? []), ...stats.turningDetails.map((d) => d.bounds)]);
         const warnings = [
@@ -545,6 +579,8 @@ async function processProject(input, args, io, report) {
   report.outputWritten = true;
   if (cache) await cache.finish();
   warn('project preserved; slice it again in Bambu Studio before printing.');
-  return { input, output, objects: results, report: `${results.length} objects processed, `
+  const refused = report.data().summary.unprintable;
+  return { input, output, objects: results, report: `${results.length - refused} objects processed, `
+    + (refused ? `${refused} with supports the slicer may refuse, ` : '')
     + `${results.filter((r) => r.triangles).length} support parts added; re-slice in Bambu Studio` };
 }

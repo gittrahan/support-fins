@@ -190,7 +190,7 @@ export function strandedFrom(...lists) {
 }
 
 /** `tris` split at `cut` (strandedFrom): [kept, stranded], whole triangles. */
-function splitAt(tris, cut) {
+export function splitAt(tris, cut) {
   if (cut === Infinity) return [tris, []];
   const kept = [], off = [];
   for (let t = 0; t + 2 < tris.length; t += 3) {
@@ -214,7 +214,7 @@ function splitMaterialAt(part, cut) {
   return sides;
 }
 
-function negativesReach(extras, triangles) {
+export function negativesReach(extras, triangles) {
   const box = (tris) => {
     const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     for (const p of tris) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], p[k]); b[k + 3] = Math.max(b[k + 3], p[k]); }
