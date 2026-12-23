@@ -627,6 +627,24 @@
           "text": "Links to printfins.com now show a title, a short description and a picture of a part with fins."
         }
       ]
+    },
+    {
+      "version": "1.0.23",
+      "date": "2026-12-23",
+      "entries": [
+        {
+          "pr": 557,
+          "date": "2026-12-23",
+          "check": "clean",
+          "text": "Support gap now counts whole layers, the only gaps a slicer can leave. Supports no longer weld on at layer heights like 0.28 mm, where the old default could leave no gap at all."
+        },
+        {
+          "pr": 558,
+          "date": "2026-12-23",
+          "check": "easy",
+          "text": "Keep out: drag a box on the plate and Auto and Full coverage stand no fin or brace in it, while the fins beside it still hold what they can reach."
+        }
+      ]
     }
   ],
   "unreleased": []

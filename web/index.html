@@ -112,7 +112,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.22</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.23</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -876,8 +876,13 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.22</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.23</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>Keep out: drag a box on the plate and Auto and Full coverage stand no fin or brace in it, while the fins beside it still hold what they can reach.</li>
+          <li>Support gap now counts whole layers, the only gaps a slicer can leave. Supports no longer weld on at layer heights like 0.28 mm, where the old default could leave no gap at all.</li>
+        </ul>
+        <p class="rel">v1.0.22 <span>2026-12-23</span></p>
         <ul>
           <li>Links to printfins.com now show a title, a short description and a picture of a part with fins.</li>
           <li>Command line, keeping a project that prints by object: fins that would start in mid-air are now reported and the run fails, instead of passing silently.</li>
