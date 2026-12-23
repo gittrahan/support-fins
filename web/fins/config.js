@@ -33,3 +33,13 @@ export const FIN = {
   coverDense: 22,     // mm row pitch at coverage 1
   coverDefault: 0.5,  // density used when the UI has not set one yet (neutral)
 };
+
+/**
+ * Does this build lay traced fins (fins/traced.js)? Auto does. Full coverage does too,
+ * but for two boxes that keep its region-by-region walls: Curved walls (prop/curved.js
+ * bends those, traced fins are straight) and Separate walls (traced arcs, fingers and
+ * rims cross other fins; resin cures walls that touch into one block). `traced: false`
+ * opts out.
+ */
+export const laysTraced = (opts, mode = opts.mode) => opts.traced !== false
+  && (mode === 'auto' || (mode === 'full' && opts.curvedWalls !== true && opts.separateWalls !== true));

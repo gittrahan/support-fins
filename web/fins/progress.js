@@ -25,6 +25,7 @@
  * Nothing here changes what is built: the engine only calls `auto`, `fillRun` and
  * the run's `wall` / `tick`, and reads nothing back.
  */
+import { laysTraced } from './config.js';
 import { FILL } from './fill.js';
 
 /** xyz of a triangle list ([x, y, z(, tag)] vertices) as one Float32Array, for a
@@ -47,7 +48,7 @@ export const budgetUsed = (s) => Math.min(1, Math.max(s.walls / FILL.maxWalls, s
  */
 export function liveProgress(opts, post, { now = () => performance.now(), every = 100 } = {}) {
   // (traced fins, the default, build once: fins.js)
-  const traced = opts.traced !== false && opts.curvedWalls !== true;
+  const traced = laysTraced(opts);
   const builds = !traced && opts.downhill === undefined && opts.raster !== false ? 2 : 1;
   const runs = opts.longWalls !== false && (opts.coverage ?? 0.5) >= FILL.sparseBelow ? 2 : 1;
   const per = 1 + 2 * runs, total = builds * per;
