@@ -1,6 +1,6 @@
 /**
- * Is a point inside the part? Ray-parity, with a grid so it is cheap enough to
- * call while dragging.
+ * Is a point inside the part? Ray-parity (plus shells.js where solids overlap), with
+ * a grid so it is cheap enough to call while dragging.
  *
  * WHY THIS EXISTS. Fin placement searches with a proximity test: does any part
  * surface cross the slab the fin sweeps (the old fins.js `chooseSpan`, since
@@ -23,6 +23,7 @@
  */
 
 import { gridDims } from './gridsize.js';
+import { closedShells, inTwoSolids } from './shells.js';
 
 const EPS = 1e-9;
 const EDGE_EPS = 1e-9;                 // barycentric: this close to 0 is on an edge
@@ -71,6 +72,7 @@ function buildGrid(topo) {
     box[b + 4] = Math.min(pos[o + 2], pos[o + 5], pos[o + 8]); box[b + 5] = Math.max(pos[o + 2], pos[o + 5], pos[o + 8]);
   }
   grid.box = box;
+  grid.shells = closedShells(topo);
   return (topo._insideGrid = grid);
 }
 
@@ -558,7 +560,8 @@ function triClosestP(T, p) {
 }
 
 /**
- * Containment by ray parity along +x, for a query point given in PRINT space.
+ * Containment by ray parity along +x, for a query point given in PRINT space; a
+ * point two overlapping solids both hold is inside too (shells.js).
  *
  * `rot` is the column-major orientation and `offset` the seating translation, so
  * the point is un-seated and un-rotated back into the mesh's own frame before
@@ -576,20 +579,49 @@ export function insidePart(topo, rot, offset, qx, qy, qz) {
   // A ray through a shared edge or vertex counts every face meeting there, so parity
   // reads noise. A part centred on its axes puts rays exactly on those (#450: a false
   // "buried" under a ball's pole). Cast again a hair off. Ordinary queries never do.
-  let n = crossingsAt(topo.pos, grid, ox, oy, oz);
-  for (let i = 0; n < 0 && i < RAY_NUDGES.length; i++) {
-    n = crossingsAt(topo.pos, grid, ox, oy + RAY_NUDGES[i][0], oz + RAY_NUDGES[i][1]);
-  }
+  const n = castAt(topo.pos, grid, ox, oy, oz);
   // Every cast on an edge has no answer to read; say outside, as a miss does. The main
   // wall paths also measure against the mesh (nearestPart, solidClearance).
-  return n > 0 && (n & 1) === 1;
+  if (n <= 0) return false;
+  if (n & 1) return true;
+  // Even: outside, unless two overlapping solids both hold the point (shells.js).
+  return !!grid.shells && inOverlap(topo.pos, grid, ox, oy, oz);
 }
 
-/** Forward crossings of the +x ray at (oy, oz); -1 if it hit an edge or vertex. */
-function crossingsAt(pos, grid, ox, oy, oz) {
+/** crossingsAt, cast again a hair off while it lands on an edge. */
+function castAt(pos, grid, ox, oy, oz, hits, only) {
+  let n = crossingsAt(pos, grid, ox, oy, oz, hits, only);
+  for (let i = 0; n < 0 && i < RAY_NUDGES.length; i++) {
+    n = crossingsAt(pos, grid, ox, oy + RAY_NUDGES[i][0], oz + RAY_NUDGES[i][1], hits, only);
+  }
+  return n;
+}
+
+/** Do two solids hold this mesh-frame point? Casts again, keeping the faces it crossed. */
+function inOverlap(pos, grid, ox, oy, oz) {
+  const hits = [];
+  castAt(pos, grid, ox, oy, oz, hits);
+  const holds = (shell, x, y, z) => {
+    const n = castAt(pos, grid, x, y, z, null, shell);
+    return n < 0 || (n & 1) === 1;       // no readable cast is no proof it is outside
+  };
+  const near = (f, x, y, z) => {
+    const q = triClosest(pos, f, x, y, z);
+    return Math.hypot(q[0] - x, q[1] - y, q[2] - z);
+  };
+  return inTwoSolids(pos, grid.shells, hits, holds, near);
+}
+
+/**
+ * Forward crossings of the +x ray at (oy, oz); -1 if it hit an edge or vertex.
+ * `hits` collects the faces crossed; `only` counts one shell's faces alone.
+ */
+function crossingsAt(pos, grid, ox, oy, oz, hits, only) {
   const c = grid.cell(oy, oz);
+  if (hits) hits.length = 0;
   let crossings = 0;
   for (let i = grid.start[c]; i < grid.start[c + 1]; i++) {
+    if (only !== undefined && grid.shells.of[grid.items[i]] !== only) continue;
     const o = grid.items[i] * 9;
     const ay = pos[o + 1], az = pos[o + 2];
     const by = pos[o + 4], bz = pos[o + 5];
@@ -608,6 +640,7 @@ function crossingsAt(pos, grid, ox, oy, oz) {
     if (hx <= ox) continue;
     if (l1 < EDGE_EPS || l2 < EDGE_EPS || l3 < EDGE_EPS) return -1;
     crossings++;
+    if (hits) hits.push(grid.items[i]);
   }
   return crossings;
 }
