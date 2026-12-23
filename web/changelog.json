@@ -645,6 +645,18 @@
           "text": "Keep out: drag a box on the plate and Auto and Full coverage stand no fin or brace in it, while the fins beside it still hold what they can reach."
         }
       ]
+    },
+    {
+      "version": "1.0.24",
+      "date": "2026-12-23",
+      "entries": [
+        {
+          "pr": 560,
+          "date": "2026-12-23",
+          "check": "held",
+          "text": "Supports are no longer built buried inside parts made of overlapping solids, such as a body sunk into a plate with its pegs."
+        }
+      ]
     }
   ],
   "unreleased": []
