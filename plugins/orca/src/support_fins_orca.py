@@ -804,13 +804,24 @@ def _safe(fn):
         return None
 
 
+_LOG_MAX = 1_000_000   # bytes; past this the log becomes support_fins_log.old.jsonl
+_LOG_LOCK = threading.Lock()   # the slicing worker and the UI thread both write
+
+
 def _write_log(entry):
-    """Spike diagnostics: append one JSON line per sliced object next to the plugin
-    (support_fins_log.jsonl). Best effort -- never fails the slice."""
+    """Append one JSON line per sliced object to support_fins_log.jsonl next to the
+    plugin. Past _LOG_MAX the file is set aside as support_fins_log.old.jsonl, replacing
+    the one before it, so the two together stay near 2 MB. Best effort -- never fails the slice."""
     try:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "support_fins_log.jsonl")
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(entry, default=str) + "\n")
+        with _LOG_LOCK:
+            try:
+                if os.path.getsize(path) >= _LOG_MAX:
+                    os.replace(path, path[:-len(".jsonl")] + ".old.jsonl")
+            except OSError:   # no log yet, or it is held open: append anyway
+                pass
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, default=str) + "\n")
     except Exception:
         pass
 

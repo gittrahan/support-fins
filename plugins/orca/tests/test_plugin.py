@@ -939,3 +939,28 @@ def test_counterbore_step_that_takes_a_whole_region_clears_it():
     assert took[0] == pytest.approx(1e12) and plan and plan[0][1] == []
     SF.apply_layer_cut(layer, plan)
     assert layer.regions()[0].slices.surfaces == []
+
+
+def test_log_is_capped(tmp_path, monkeypatch):
+    """The log is written on every slice; it must not grow without end."""
+    monkeypatch.setattr(SF, "__file__", str(tmp_path / "support_fins_orca.py"))
+    monkeypatch.setattr(SF, "_LOG_MAX", 200)
+    log, old = tmp_path / "support_fins_log.jsonl", tmp_path / "support_fins_log.old.jsonl"
+    for i in range(50):
+        SF._write_log({"n": i, "pad": "x" * 40})
+        assert log.stat().st_size < 300
+    assert sorted(p.name for p in tmp_path.iterdir()) == [log.name, old.name]
+    kept = [json.loads(line)["n"] for f in (old, log) for line in f.read_text().splitlines()]
+    assert kept == list(range(kept[0], 50))   # the newest entries, in order, none lost between the two
+
+
+def test_log_that_cannot_be_set_aside_is_still_written(tmp_path, monkeypatch):
+    monkeypatch.setattr(SF, "__file__", str(tmp_path / "support_fins_orca.py"))
+    monkeypatch.setattr(SF, "_LOG_MAX", 1)
+
+    def held_open(*_):
+        raise PermissionError("held open")
+    monkeypatch.setattr(SF.os, "replace", held_open)
+    SF._write_log({"n": 1})
+    SF._write_log({"n": 2})
+    assert len((tmp_path / "support_fins_log.jsonl").read_text().splitlines()) == 2
