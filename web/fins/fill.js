@@ -935,8 +935,9 @@ function fillOnce(topo, result, rot, opts, built) {
   let past = 0;                    // the island pass's budget past the caps (FILL.islandWalls)
   // Stop on a live build (fins/progress.js stopOpts): the walls shown, no more
   const stopAt = opts.fillStopAt ?? Infinity;
+  let checkLimit = FILL.maxChecks;
   const full = () => stats.walls >= stopAt || stats.walls >= FILL.maxWalls + past
-    || stats.tries >= FILL.maxTries + 3 * past || stats.checks >= FILL.maxChecks + 50 * past;
+    || stats.tries >= FILL.maxTries + 3 * past || stats.checks >= checkLimit + 50 * past;
   // the live reporter (fins/progress.js), on a Full build in the Worker: reads nothing back
   const reporter = opts.progress?.fillRun() ?? null;
   const CAP = 'cap';               // wallFor stopped on a cap: give up on nothing
@@ -967,10 +968,16 @@ function fillOnce(topo, result, rot, opts, built) {
     let aims = null, builds = 0, partOk = local && !plateOnly, flangeOk = local && !apart, joinOk = local && !apart;
     // the first of `cands` that builds, keeps off every support and holds new red:
     // true; CAP; aims (this group's tries are used up); or null (none built)
+    const tried = new Set();
     const tryLines = (cands) => {
       for (const c0 of cands) {
         if (full()) return CAP;
         aims ??= c0.aims;
+        // Different gap allowances and the narrow-band search can generate the
+        // same line. Only retry it if the station clearance policy has changed.
+        const key = `${c0.a.join(',')}:${c0.b.join(',')}:${partOk}:${flangeOk}:${joinOk}`;
+        if (tried.has(key)) continue;
+        tried.add(key);
         stats.checks++;
         reporter?.tick(stats);
         let quick = underStretch(c0, tris, redAt, others, strict, local);
@@ -981,6 +988,7 @@ function fillOnce(topo, result, rot, opts, built) {
         // builds into a support (the knuckle's mixed lines did, build after build)
         let relaxed = false;
         if (!c && (partOk || flangeOk)) {
+          if (full()) return CAP;
           stats.checks++;
           const relax = { part: partOk, flange: flangeOk, plate: plateOnly };
           quick = underStretch(c0, tris, redAt, others, relax, local);
@@ -991,6 +999,7 @@ function fillOnce(topo, result, rot, opts, built) {
         // the part), until one it lets through builds into Auto's
         let joined = false;
         if (!c && joinOk) {
+          if (full()) return CAP;
           stats.checks++;
           const relax = { part: partOk, flange: true, join: true, plate: plateOnly };
           quick = underStretch(c0, tris, redAt, others, relax, local);
@@ -1065,6 +1074,7 @@ function fillOnce(topo, result, rot, opts, built) {
     while (rest.length) {
       const sub = localPatch(live, rest);
       builds = 0;
+      tried.clear();
       partOk = !plateOnly;
       flangeOk = joinOk = !apart;
       // (one bridge: a patch is at most 2 x FILL.local across)
@@ -1106,6 +1116,9 @@ function fillOnce(topo, result, rot, opts, built) {
       stats.rows = r.walls;
       stats.rowBuilds = r.builds;
     }
+    // Reserve part of the line-check budget for local attempts: a fragmented
+    // overhang can exhaust the broad search on long candidates that miss the part.
+    checkLimit = Math.ceil(FILL.maxChecks / 2);
     // until every point is within reach: a wall under the heaviest bare group, regroup, again
     while (!full()) {
       const live = pts.filter(bare);
@@ -1118,8 +1131,9 @@ function fillOnce(topo, result, rot, opts, built) {
     // ...then, with what the caps leave, the red still bare again, patch by patch
     // (wallFor's LOCAL): an upright figure's groups are a hem, both arms and the
     // hands at one height, and every line across all that met the first wall
-    // (only if pass 1 left room: after a cap, what it gave up on stays given up, or
-    // `capped` would count it as stopped-on)
+    // Restore the full line-check allowance. The places broad searches could not
+    // reach get another chance with shorter lines and relaxed floor placement.
+    checkLimit = FILL.maxChecks;
     if (!full()) dead.clear();
     while (!full()) {
       const live = pts.filter(bare);

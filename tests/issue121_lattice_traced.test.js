@@ -2,6 +2,7 @@
 import { buildTopology, analyze, fins, block, assert, isClosed, isOriented } from './_util.js';
 import { solidClearance } from '../web/inside.js';
 import { welds } from '../web/prop/clearance.js';
+import { FILL } from '../web/fins/fill.js';
 
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const topoOf = (pos) => buildTopology({ getAttribute: () => ({ array: pos }) });
@@ -79,4 +80,24 @@ Deno.test('#121: tall narrow toothpick overhangs do not exhaust fill budget or s
   const hasLowerWall = built.fins.some((f) => (f.line ?? []).some((p) => p[1] > 0 && p[2] < 25));
   assert(hasLowerWall, 'lower overhang was starved by upper toothpick candidates');
   assert(isClosed(built.triangles) && isOriented(built.triangles), 'invalid support mesh');
+});
+
+Deno.test('#121: fragmented small overhangs retain a local fill-search budget', () => {
+  // Several low ledges: the broad full-height search cannot reach them, but
+  // the local pass can build squat walls. A small budget exposes starvation.
+  const raw = [...block(-40, 40, -10, 10, 0, 12)];
+  for (let i = 0; i < 8; i++) raw.push(...block(-36 + i * 10, -32 + i * 10, 9.99, 13, 1.5, 6));
+  const topo = topoOf(Float32Array.from(raw));
+  const res = analyze(topo, 45, I);
+  const previous = FILL.maxChecks;
+  try {
+    FILL.maxChecks = 30;
+    const built = fins.buildFins(topo, res, I, autoOpts({ mode: 'full', longWalls: false }));
+    assert(built.fill.walls > 0, 'broad search spent the entire budget before any local wall could build');
+    assert(built.fill.checks <= FILL.maxChecks, 'local retries exceeded the check budget');
+    assert(built.fill.capped && built.bare.area > 0, 'remaining overhangs must be reported');
+    assert(isClosed(built.triangles) && isOriented(built.triangles), 'invalid support mesh');
+    const hit = solidClearance(topo, I, res.offset, built.triangles, 0.25);
+    assert(!hit || !welds(hit), `clearance weld failure: ${JSON.stringify(hit)}`);
+  } finally { FILL.maxChecks = previous; }
 });

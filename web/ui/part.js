@@ -321,7 +321,7 @@ export function paintOverhangs(res = lastResult) {
   if (dropped) {
     const sw = document.createElement('i');
     sw.className = 'sw sw-small';
-    sw.title = t('Amber: overhangs under {area} mm², too small for a fin', { area: MIN_REGION_AREA });
+    sw.title = t('Amber: overhangs under {area} mm²', { area: MIN_REGION_AREA });
     sOver.append(' (+', sw, `${tn('{n} sliver', '{n} slivers', dropped)})`);
   }
   if (holes?.count) {
@@ -341,19 +341,15 @@ export function paintOverhangs(res = lastResult) {
   sOver.classList.toggle('good', res.regions.length === 0 && !dropped);
   renderIslandText();
 
-  // Overhang warning (bottom-right card). The tool builds support for the big
-  // overhang REGIONS but drops the small ones -- hole ceilings, slot roofs, a
-  // slotted peg's underside -- as slivers. Those are exactly what prints rough by
-  // surprise, so they shade amber and this card says what amber means, whenever
-  // there are any (a clean pose too: the amber faces still need a name).
+  // Amber slivers identify small connected regions, not the result of support
+  // placement. Traced walls and Full coverage can reach these regions, so the
+  // coverage readout after generation is a better measure of what is still bare.
   // Settings > Display > "Highlight small overhangs" off hides the shading and this
   // card; the sliver count in the readout above stays.
   const warn = el('over-warn');
   if (dropped > 0 && highlightSmall) {
-    warn.textContent = tn(
-      '⚠ {n} overhang shaded amber is too small for a fin (under {area} mm² each), so it prints unsupported this way up and may come out rough. Try Suggest orientation to point it up.',
-      '⚠ {n} overhangs shaded amber are too small for a fin (under {area} mm² each), so they print unsupported this way up and may come out rough. Try Suggest orientation to point them up.',
-      dropped, { area: MIN_REGION_AREA });
+    warn.textContent = t('⚠ Small overhangs (under {area} mm²): {n} shaded amber. Some may remain unsupported. Check support coverage after generation.',
+      { n: dropped, area: MIN_REGION_AREA });
   } else {
     warn.textContent = '';
   }
@@ -407,7 +403,7 @@ export function shade() {
     // no red, but a start in midair: not "no supports needed" (the card says why)
     flat.textContent = '';
   } else if (res.regions.length === 0) {
-    flat.textContent = dropped ? t('Nothing big enough for a fin this way up.') : t('No supports needed this way up.');
+    flat.textContent = dropped ? t('Only small overhangs this way up.') : t('No supports needed this way up.');
     flat.className = 'note good';
   } else if (flatRegions === 0) {
     flat.textContent = t('This prints clean lying flat. You only need fins if you’re tilting it for strength.');
