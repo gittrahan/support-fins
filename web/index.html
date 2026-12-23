@@ -95,7 +95,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.20</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.21</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -847,8 +847,13 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.20</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.21</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>Fins under flat ceilings now run across the slicer's bridge lines instead of along them, so flat roofs have far fewer unsupported lines.</li>
+          <li>New Wavy fins option (More settings, Tall parts): bends straight fins into a gentle wave, like corrugated card, meant to make tall ones sway less. Off by default.</li>
+        </ul>
+        <p class="rel">v1.0.20 <span>2026-12-17</span></p>
         <ul>
           <li>A tall, thin part with nothing to support, like a standing lithophane, now gets a note pointing to Sway braces so it doesn't wobble as it prints.</li>
           <li>Full coverage on a tall part no longer runs out of memory.</li>

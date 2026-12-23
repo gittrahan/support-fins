@@ -549,6 +549,24 @@
           "text": "A tall, thin part with nothing to support, like a standing lithophane, now gets a note pointing to Sway braces so it doesn't wobble as it prints."
         }
       ]
+    },
+    {
+      "version": "1.0.21",
+      "date": "2026-12-23",
+      "entries": [
+        {
+          "pr": 545,
+          "date": "2026-12-22",
+          "check": "stays",
+          "text": "New Wavy fins option (More settings, Tall parts): bends straight fins into a gentle wave, like corrugated card, meant to make tall ones sway less. Off by default."
+        },
+        {
+          "pr": 546,
+          "date": "2026-12-23",
+          "check": "held",
+          "text": "Fins under flat ceilings now run across the slicer's bridge lines instead of along them, so flat roofs have far fewer unsupported lines."
+        }
+      ]
     }
   ],
   "unreleased": []
