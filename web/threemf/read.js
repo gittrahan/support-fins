@@ -210,6 +210,9 @@ function parseModelXML(xml, strict = false, withComponents = false) {
  * first one's mesh, and the config names only the mesh's object).
  * A part used twice is two extras, each its own shell, as the slicer has them.
  *
+ * `printed`: the config names this subtree's part as one that prints, whatever its
+ * mesh's type says (parseBambuConfig's `printed`, only at a build item's object).
+ *
  * `fil` is the filament this subtree is on (filamentOf: the build item's object,
  * then a component's part, then a PrusaSlicer 2 range of the mesh), and
  * `roles.paint(p, n)` a triangle's paint for it (paintcode.js filamentPainter).
@@ -218,15 +221,17 @@ function parseModelXML(xml, strict = false, withComponents = false) {
 const named = (r) => r && { ...r };
 
 function emitObject(getPart, path, id, m, sink, seen, stats, role = null, roles = null, orient = false,
-  fil = 0, components = null, route = [], partId = null) {
+  fil = 0, components = null, route = [], partId = null, printed = false) {
   const part = getPart(path);
   const obj = part && part.objects.get(id);
   if (!obj) { stats.missing++; return; }        // dangling ref: a broken file
   const key = `${path} ${id}`;
   if (seen.has(key)) { stats.cycles = (stats.cycles ?? 0) + 1; return; }
   // Bambu writes a non-printing part as type="other": the config naming it wins,
-  // so it is kept by kind instead of skipped as unknown geometry.
-  if (SKIP_TYPES.has(obj.type) && !role) { stats.skipped++; return; }
+  // so it is kept by kind instead of skipped as unknown geometry. And it writes a mesh
+  // two parts share once, typed by the first: a cut connector whose socket half (a
+  // negative part) came first is "other" where the config says it prints (`printed`).
+  if (SKIP_TYPES.has(obj.type) && !role && !(obj.type === 'other' && printed)) { stats.skipped++; return; }
   // our own export's supports moved into the part object (write.js strandedFrom): a
   // component of it, never the part. (An object of that name picked on its own still loads.)
   if (seen.size && ON_PART.test(obj.name)) { stats.skipped++; return; }
@@ -298,7 +303,8 @@ function emitObject(getPart, path, id, m, sink, seen, stats, role = null, roles 
       named(roles?.parts?.get(c.objectid)) ?? role,
       roles && { ranges: roles.ranges, filRanges: roles.filRanges, filObject: roles.filObject, paint: roles.paint }, orient,
       roles?.filament?.parts.get(c.objectid) || fil,
-      components, components ? [...route, componentIndex] : route, route.length ? partId : c.objectid);
+      components, components ? [...route, componentIndex] : route, route.length ? partId : c.objectid,
+      printed || !!roles?.printed?.has(c.objectid));
   }
   seen.delete(key);
 }
@@ -404,7 +410,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
   const text = (name) => (parts.has(name) ? new TextDecoder().decode(parts.get(name)) : null);
   const filaments = new Map();
   const bambu = text('Metadata/model_settings.config');
-  const { names, parts: slicerParts } = parseBambuConfig(bambu, filaments);
+  const { names, parts: slicerParts, printed } = parseBambuConfig(bambu, filaments);
   const componentSettings = captureComponents ? bambuComponentSettings(bambu) : null;
   addPrusa3Parts(text('Metadata/PrusaSlicer3_project.json'), slicerParts, filaments);
   const prusaVols = parsePrusaConfig(text('Metadata/Slic3r_PE_model.config'), filaments);
@@ -440,7 +446,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
     };
     const stats = { meshes: 0, skipped: 0, dropped: 0, missing: 0 };
     const filament = filaments.get(item.objectid);
-    const roles = { parts: slicerParts.get(item.objectid),
+    const roles = { parts: slicerParts.get(item.objectid), printed: printed.get(item.objectid),
       ranges: (path, id) => (path === rootName ? prusaVols.get(id) : null),
       filament, paint,
       filRanges: (path, id) => (path === rootName ? filaments.get(id)?.ranges : null),

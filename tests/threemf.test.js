@@ -569,6 +569,33 @@ Deno.test('3MF Bambu modifier, blocker and enforcer each keep their kind', async
   assert(o.tris === 2 && o.extras.length === 0, `a second normal part is part: ${o.tris} tris, ${o.extras.length} extras`);
 });
 
+Deno.test('3MF Bambu: a cut connector\'s shared mesh is a part in the plug half, whichever half was written first', async () => {
+  // One mesh for the plug and its socket, typed by the half written first ("other" from
+  // the socket's negative part). What each half does with it is in the config.
+  const half = (id, body) => `<object id="${id}" type="model"><components>`
+    + `<component p:path="/3D/Objects/o.model" objectid="${body}"/>`
+    + '<component p:path="/3D/Objects/o.model" objectid="2" transform="1 0 0 0 1 0 0 0 1 7 0 0"/></components></object>';
+  const shape = (id, e, type) => triPart(id, e).match(/<object[\s\S]*<\/object>/)[0].replace('type="model"', `type="${type}"`);
+  const read = async (type, plug = '<part id="2" subtype="normal_part"/>') => readThreeMF(await packParts([
+    { name: '3D/3dmodel.model', data: `<?xml version="1.0"?><model unit="millimeter" xmlns="${CORE_NS}"><resources>`
+      + half(10, 1) + half(20, 3) + '</resources><build><item objectid="10"/><item objectid="20"/></build></model>' },
+    { name: '3D/Objects/o.model', data: triPart(1, 2).replace('</resources>', shape(2, 1, type) + shape(3, 3, 'model') + '</resources>') },
+    { name: 'Metadata/model_settings.config', data: '<?xml version="1.0"?><config>'
+      + '<object id="10"><part id="1" subtype="normal_part"/><part id="2" subtype="negative_part"/></object>'
+      + `<object id="20"><part id="3" subtype="normal_part"/>${plug}</object></config>` },
+  ]));
+  for (const type of ['other', 'model']) {
+    const r = await read(type), [socket, plug] = r.objects;
+    assert(socket.tris === 1 && socket.extras[0]?.kind === 'negative', `${type}: socket half ${socket.tris} tris, ${socket.extras.length} extras`);
+    assert(plug.tris === 2 && plug.extras.length === 0 && bounds(plug.positions).hi[0] === 8,
+      `${type}: plug half ${plug.tris} tris, max x ${bounds(plug.positions).hi[0]}`);
+    assert(r.skipped === 0, `${type}: ${r.skipped} skipped`);
+  }
+  // a mesh of that type no config names is still not a part
+  const r = await read('other', '');
+  assert(r.objects[1].tris === 1 && r.skipped === 1, `unnamed: ${r.objects[1].tris} tris, ${r.skipped} skipped`);
+});
+
 /** A PrusaSlicer object: ONE mesh of three triangles, its volumes as triangle ranges. */
 async function prusaVolumes(volumes, triAttr = '', objMeta = '') {
   const verts = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [5, 0, 0], [6, 0, 0], [5, 1, 0], [9, 0, 0], [10, 0, 0], [9, 1, 0]]
