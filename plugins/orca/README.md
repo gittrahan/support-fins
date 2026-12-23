@@ -82,7 +82,8 @@ Install and turn on (OrcaSlicer 2.5):
    It comes from the site's orientation suggester (plugins/shared/engine/tilt.js) and
    is named only when it really helps. Parts left to Orca's supports aren't
    listed. If the slice fails for another reason, only the parts that got no fins are
-   listed. The full diagnostics still go to `support_fins_log.jsonl` next to the plugin.
+   listed. The full diagnostics still go to `support_fins_log.jsonl` next to the plugin;
+   past 1 MB it is set aside as `support_fins_log.old.jsonl` and a new one starts.
 
 Fins are cached in memory for the Orca session: a re-slice of the same part (any spot on
 the plate, same way up) with the same fin settings, layers and nozzle reuses them
