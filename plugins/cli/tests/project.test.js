@@ -785,6 +785,20 @@ Deno.test('project: fins under an object that floats stay apart, warned and not 
   assert(!warnings.some((s) => s.includes('negative part')), 'blamed a negative part');
 });
 
+Deno.test('project: by object, fins that start above the bed are warned and not a success', async () => {
+  // They are a part of the model, so no slicer refuses them for it: nothing else would say
+  const lifted = stranded.bore().map((v, i) => i % 3 === 2 ? v + 22 : v);
+  const r = await finned(await fixture({ positions: lifted, upright: true, sequence: 'by object' }));
+  assert(writtenUnprintable(r), `exit ${r.code}: ${r.err.join('\n')}`);
+  assert(r.result.objects[0].supportObject === null && r.solids['Part 10 supports']?.length, 'fins left the model');
+  const said = (s) => s.includes('fins start above the bed') && s.includes('mid-air');
+  assert(r.result.objectResults[0].warnings.some(said) && r.err.some(said), r.err.join('\n'));
+  // the same shape on the bed: a success, with only the by-object warning
+  const ok = await finned(await fixture({ positions: stranded.bore(), upright: true, sequence: 'by object' }));
+  assert(ok.code === 0 && ok.result.objectResults[0].status === 'processed'
+    && !ok.result.objectResults[0].warnings.some((s) => s.includes('above the bed')), ok.err.join('\n'));
+});
+
 Deno.test('project: mirrored build keeps its pose and outward supports', async () => {
   const r = await cli(await fixture({ mirror: true }), ['--object', '1']);
   assert(r.code === 0 && r.result.objects[0].triangles > 0, r.err.join('\n'));
