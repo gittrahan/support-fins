@@ -11,6 +11,7 @@ import { cutWall } from '../cutout.js';
 import { findWallPatches, patchPoint, patchProbe, zAt } from '../planes.js';
 import { crestKinds, emitCrest, emitTines, flatCrestRing, flatCut, PROP, surfaceHitsAt, surfaceZAt, tineStepFor } from '../prop.js';
 import { seatedPartTris } from './seating.js';
+import { nearArea, trisInAreas } from './keepout.js';
 import { boxExtrude, roundedPolygon } from '../solids.js';
 import { recordSupportSolid } from '../support-roles.js';
 
@@ -287,7 +288,7 @@ export function perpColumns(p, lo, hi, pitch) {
  * itself curving past the blade's edges (cylinder, tube), as a wedge always did.
  * The part's own bottom on the bed is under nothing, so it never counts.
  */
-function clearRun(contact, uDir, half, partTris) {
+function clearRun(contact, uDir, half, partTris, areas = null) {
   const n = contact.length, e = half - 0.05, STEP = 0.25, DIG = 1.0;
   // Across: rays STEP apart, so a rib under a wide blade (Wall lines, nozzle.js) can't
   // pass between them. Along: each station owns the run halfway to its neighbours
@@ -313,7 +314,9 @@ function clearRun(contact, uDir, half, partTris) {
   // past an end: the gap outward, along the run's line from the inner neighbour
   const beyond = (w, inner) => [2 * w[0] - inner[0], 2 * w[1] - inner[1], 2 * w[2] - inner[2]];
   const halfway = (w, q) => Math.hypot(q[0] - w[0], q[1] - w[1]) / 2;
+  // (a Keep out area: the station's own foot stays off it, keepout.js)
   const clear = contact.map((w, i) => {
+    if (areas && nearArea(w[0], w[1], areas, Math.hypot(half + PERP.footHalf, PERP.footHalf))) return false;
     const back = i > 0 ? !blocked(w, contact[i - 1], halfway(w, contact[i - 1]))
                        : !blocked(w, beyond(w, contact[1]), PERP.gap);
     const fwd = i < n - 1 ? !blocked(w, contact[i + 1], halfway(w, contact[i + 1]))
@@ -373,7 +376,7 @@ export function buildPerpFins(p, topo, rot, offset, opts = {}) {
     }
     if (contact.length < 2) continue;
     partTris ??= seatedPartTris(topo, rot, offset);
-    contact = clearRun(contact, uDir, half, partTris);
+    contact = clearRun(contact, uDir, half, partTris, opts.areas);
     if (contact.length < 2) continue;
     const top = contact.map((w) => [w[0], w[1], w[2] - PERP.gap]);
     if (Math.max(...top.map((q) => q[2])) < PERP.minH) continue;
@@ -399,6 +402,7 @@ export function buildPerpFins(p, topo, rot, offset, opts = {}) {
     let wedgeTines = 0;
     if (opts.tines !== false) wedgeTines = emitTines(contact, null, topo, rot, offset, out,
       tineStepFor(opts.tineDensity), undefined, opts.layerHeight ?? PROP.tineH);
+    if (opts.areas && trisInAreas(out, opts.areas, before)) { out.length = before; continue; }
     tineTotal += wedgeTines;
     if (out.length > before) {
       count++;

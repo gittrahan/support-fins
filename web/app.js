@@ -43,6 +43,7 @@ import {
   selectWall, removeSelected, drawHover, drawClick, braceActive, braceHover, braceClick, dropBracePreview, undoDrawPoint,
 } from './ui/walls.js';
 import { finTris, padTris, lastBuilt, refreshFins } from './ui/finbuild.js';
+import { keepActive, cancelKeep, hoverKeep, clickKeep, setKeepHooks } from './ui/keepout.js';
 import { bareActive, cancelBare, hoverBare, clickBare, clearBareHover, setBareRefresh, setBareExclusive } from './ui/leavebare.js';
 import { initSettings } from './ui/settings.js';
 import './ui/search.js';
@@ -56,7 +57,8 @@ import { watchTaps } from './ui/tap.js';
 
 // Leave bare rebuilds the fins on a mark, and is exclusive with Remove fins
 setBareRefresh(refreshFins);
-setBareExclusive(cancelRemove);
+setBareExclusive(() => { cancelRemove(); cancelKeep(); });
+setKeepHooks(refreshFins, cancelRemove);     // Keep out (ui/keepout.js), the same way
 
 // ------------------------------------------------------------------ keyboard
 
@@ -110,6 +112,12 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
   if (bareActive()) {
     hoverFace.visible = false;
     hoverBare(ev);
+    return;
+  }
+  // Keep out (ui/keepout.js): a drag stretches the area being drawn on the plate.
+  if (keepActive()) {
+    hoverFace.visible = false;
+    hoverKeep(ev);
     return;
   }
   // Remove-fins mode: hover lights the fin a click would drop, in red.
@@ -194,6 +202,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     clickBare(e);
     return;
   }
+  // Keep out: one click takes away the area under the pointer (a drag draws one).
+  if (keepActive()) {
+    clickKeep(e);
+    return;
+  }
 
   // Draw / Suggest "+ Add": first click sets the start of a wall on the overhang,
   // second commits it. A breakaway wall sweeps under the line between the two
@@ -221,6 +234,7 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (removeActive()) { cancelRemove(); return; }
   if (bareActive()) { cancelBare(); return; }
+  if (keepActive()) { cancelKeep(); return; }
   if (layActive()) { cancelLay(); return; }
   if (drawActive() && drawStart) {
     clearPreview();
@@ -233,13 +247,14 @@ addEventListener('keydown', (e) => {
 function cancelArmed() {
   if (removeActive()) { cancelRemove(); return; }
   if (bareActive()) { cancelBare(); return; }
+  if (keepActive()) { cancelKeep(); return; }
   if (layActive()) { cancelLay(); return; }
   if (drawActive() && drawStart) { clearPreview(); updateReadout(lastBuilt); }
 }
 // No browser menu over the viewport while a mode is armed (the orbit controls
 // suppress it too, but not while a ring drag has them disabled).
 renderer.domElement.addEventListener('contextmenu', (e) => {
-  if (removeActive() || bareActive() || layActive() || drawActive()) e.preventDefault();
+  if (removeActive() || bareActive() || keepActive() || layActive() || drawActive()) e.preventDefault();
 });
 
 // ----------------------------------------------------------------- main loop

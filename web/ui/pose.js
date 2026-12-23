@@ -12,6 +12,7 @@ import { renderer, scene, camera, controls, raycaster, pointer, clip } from './s
 import { keptHit, planeHandleShown } from './section.js';
 import { removeActive } from './remove.js';
 import { bareActive, cancelBare } from './leavebare.js';
+import { keepActive, cancelKeep } from './keepout.js';
 import { histPush, beginGesture, commitGesture } from './history.js';
 import { hideSuggestions, clearSuggestionMark } from './suggest.js';
 import { initRingFade } from './ringfade.js';
@@ -187,7 +188,7 @@ el('show-rings').addEventListener('change', (e) => {
  *  only while "Show rotate rings" is on. The section plane's handle takes
  *  its place while that is up: two sets of handles on one part is a misclick. */
 export function setGizmo() {
-  const on = showRings && !!part && !drawActive() && !layActive() && !removeActive() && !bareActive()
+  const on = showRings && !!part && !drawActive() && !layActive() && !removeActive() && !bareActive() && !keepActive()
     && !planeHandleShown() && !moveActive() && !uiLocked();
   gizmo.enabled = on;
   // A disabled gizmo stops tracking hover, so a ring hovered last would stay
@@ -205,6 +206,7 @@ function beginLay() {
   if (!part || !topology) return;
   setMove(false);      // its press would take the face click
   cancelBare();        // and so would Leave bare's (ui/leavebare.js)
+  cancelKeep();        // and Keep out's (ui/keepout.js)
   layPlacing = true;
   clearPreview();
   setGizmo();          // hides the rotate rings so they don't eat the pick

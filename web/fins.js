@@ -29,6 +29,7 @@
  *   coverage.js   which red must be held (MUST / tiny HOLE / near-plate LOW / user BARE)
  *                 and the reach rule that holds it -- shared with the coverage scoreboard
  *   leavebare.js  Leave bare: the overhangs the user's marks (opts.leaveBare) name
+ *   keepout.js    Keep out: areas of the plate (opts.keepOut) no support stands in
  *   heldtines.js a built wall's tines held out of the tine capture until the pass keeps it
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
@@ -57,6 +58,7 @@ import { judgeDownhill } from './fins/downhill.js';
 import { tracedBuild } from './fins/traced.js';
 import { automaticTargets, HOLE } from './fins/coverage.js';
 import { bareMask, maskArea } from './fins/leavebare.js';
+import { dropInside, nearArea, seatedAreas } from './fins/keepout.js';
 import { bends, CURVED } from './prop/curved.js';
 import { applyNozzle, applyWallLines } from './nozzle.js';
 import { supportPrintability } from './fins/printability.js';
@@ -167,6 +169,10 @@ export function applyTunables(t = {}) {
  * @param opts.leaveBare points on the part ([x, y, z], the topology's frame) whose
  *                      overhang is to print unsupported (fins/leavebare.js): Auto and
  *                      Full place nothing there. built.leftBare says what they marked.
+ * @param opts.keepOut  areas of the plate no support may stand in, at any height
+ *                      ([{ corners, up }] in the topology's frame: fins/keepout.js).
+ *                      Auto and Full; built.keepOut says how many applied and how much
+ *                      red over them is left bare.
  */
 export function buildFins(topo, result, rot, opts = {}) {
   return withLevels(opts.levels, () => buildFinsLevelled(topo, result, rot, opts));
@@ -179,6 +185,10 @@ function buildFinsLevelled(topo, result, rot, opts) {
   // the classes below see. Draw places only what is drawn, so it has none.
   const leaveBare = opts.mode !== 'draw' ? bareMask(topo, result, opts.leaveBare) : null;
   if (opts.mode !== 'draw') result = automaticTargets(topo, leaveBare ? { ...result, leaveBare } : result, rot);
+  // Keep out (fins/keepout.js): the user's areas as plan polygons, which every builder
+  // below stays out of. Draw places what is drawn, wherever it is drawn.
+  const areas = opts.mode !== 'draw' ? seatedAreas(opts.keepOut, rot, result.offset) : null;
+  if (areas) opts = { ...opts, areas };
   const built = buildFinsAndBraces(topo, result, rot, opts);
   built.smallHoleRegions = result.smallHoleRegions ?? 0;
   // Face indices stay in the caller's input order. Reuse the generation's mask
@@ -190,11 +200,12 @@ function buildFinsLevelled(topo, result, rot, opts) {
   built.leftBare = leaveBare ? { regions: result.leftBareRegions, area: maskArea(topo, leaveBare), mask: leaveBare } : null;
   // Wavy fins (fins/wavy.js): off unless asked for. Turned walls are rebuilt from their
   // own recipe below, so they stay flat.
-  if (opts.mode !== 'draw' && opts.wavyFins === true && !opts.turning) waveWalls(topo, result, rot, built);
+  if (opts.mode !== 'draw' && opts.wavyFins === true && !opts.turning) waveWalls(topo, result, rot, built, areas);
   // Tall walls get face ribs, last, around everything placed (fins/tall.js). Draw
   // ribs its own walls on the page (draw.js braceTall).
-  if (opts.mode !== 'draw' && opts.tallRibs !== false) braceTallWalls(topo, result, rot, built);
+  if (opts.mode !== 'draw' && opts.tallRibs !== false) braceTallWalls(topo, result, rot, built, areas);
   if (opts.turning && opts.mode !== 'draw') turnBuilt(topo, result, rot, built, opts.turning);
+  if (areas) dropInside(built, areas);
   crestPart(null);   // the crest's part is only for this build (a Worker keeps no mesh)
   // A piece of the part that starts in mid-air (a cut clean through, a loose
   // body) needs saying no matter what was placed: see floatingPieces.
@@ -210,8 +221,14 @@ function buildFinsLevelled(topo, result, rot, opts) {
     built.bare = { ...(pre && pre.tops === tops && (opts.coverage ?? 0.5) === (opts.coverage ?? FIN.coverDefault)
       ? { area: pre.area, total: pre.total } : bareArea(topo, result, rot, opts, built)), coverage };
   } else if (opts.mode === 'full' && built.fill) {
+    // (a wall dropInside took held some of what the fill counted as held)
+    if (built.keptOut) built.fill.unservedArea = bareArea(topo, result, rot, opts, built).area;
     built.bare = { area: built.fill.unservedArea,
                    total: bareArea(topo, result, rot, opts, { fins: [] }).total, coverage };
+  }
+  if (areas) {
+    const over = bareArea(topo, result, rot, opts, built, true).points.filter((p) => nearArea(p[0], p[1], areas));
+    built.keepOut = { count: areas.length, bare: over.reduce((s, p) => s + p[3], 0) };
   }
   built.seatingSkipped = built.fins.reduce((n, f) => n + (f.seatingSkipped ?? 0), 0);
   built.anchorsSkipped = built.fins.reduce((n, f) => n + (f.anchorsSkipped ?? 0), 0);
@@ -277,7 +294,7 @@ function buildFinsAndBraces(topo, result, rot, opts = {}) {
   const walls = (built.fins ?? []).map((f) => f.line).filter((l) => Array.isArray(l) && l.length);
   const sw = buildSwayBraces(topo, result, rot,
     { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines, layerHeight: opts.layerHeight, iface: PROP.iface, avoid: { walls },
-      tineContactOffset: opts.sway.tineContactOffset ?? PROP.tineContactOffset,
+      tineContactOffset: opts.sway.tineContactOffset ?? PROP.tineContactOffset, areas: opts.areas,
       // "Brace tall walls" cross-ribs a brace over its start height, exactly as it
       // does the drawn walls. The page sends the threshold through swayOpts (it is
       // Infinity when the box is unticked); a caller that says nothing -- the
@@ -408,7 +425,7 @@ function buildFinsCore(topo, result, rot, opts = {}) {
     const wedgeable = findWallPatches(topo, rot, result.offset, null, result.excludedSupportFaces).filter((p) =>
       p.n.z < -0.05 && p.area >= PERP.minArea && (p.u1 - p.u0) >= PERP.minWidth);
     const wedgeOpts = { tines: withTines, pitch: covPitch, tineDensity: opts.tineDensity,
-                        layerHeight: opts.layerHeight };
+                        layerHeight: opts.layerHeight, areas: opts.areas };
     const base = buildFinsCore(topo, result, rot, { ...opts, mode: 'prop', tines: withTines,
       rasterVeto: wedgeVeto(wedgeable, topo, rot, result.offset, wedgeOpts) });
 

@@ -51,6 +51,7 @@ import { seatedPartTris } from './seating.js';
 import { heldDrawnWall, restoreTines } from './heldtines.js';
 import { clearBetween, inBoreWall } from '../prop/attached.js';
 import { reachOf } from './coverage.js';
+import { footReach, trisInAreas } from './keepout.js';
 import { bareByRegion, bareMeasure, FILL, fillReach, nearKeepOut } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces, SWAY } from '../sway.js';
@@ -252,7 +253,8 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   // ---- walls: Draw's builder along a path, split where it finds a cut or a step
   const wallOpts = { tines: opts.tines ?? true, tineDensity: opts.tineDensity, layerHeight: opts.layerHeight,
                      plateOnly: opts.plateOnly === true, topo, rot, offset: result.offset,
-                     keepClear: result.excludedSupportVolumes };
+                     keepClear: result.excludedSupportVolumes,
+                     ...(opts.areas ? { braceClear: (t) => !trisInAreas(t, opts.areas) } : {}) };
   const triangles = [], props = [];
   const stats = { walls: 0, parallel: 0, infill: 0, cross: 0, arcs: 0, spokes: 0, fingers: 0, rims: 0, ringsCapped: 0, bandsAsArea: 0, refused: {}, sheets: { area: 0, band: 0, tiny: 0, finger: 0 } };
   let tines = 0, TARGET = null, CUR = null;
@@ -288,7 +290,8 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   };
   // With Sway on, the brace feet (found before the fins, tracedBuild) are kept clear: a
   // fin stops short of one rather than take the column a brace stands in
-  const keepOut = opts.swayKeepOut ?? [];
+  // ...and so are the user's Keep out areas (keepout.js), by the foot the wall has there
+  const keepOut = [...(opts.swayKeepOut ?? []), ...(opts.areas ? [{ areas: opts.areas, need: (q) => footReach(q[2]) }] : [])];
   const inKeepOut = (q) => nearKeepOut(q, keepOut);
   const refuse = (why) => {
     stats.refused[why] = (stats.refused[why] ?? 0) + 1;
@@ -322,6 +325,8 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     const A = P(t0), B = P(t1), M = P((t0 + t1) / 2);
     if (![A, B, M].every((p) => Number.isFinite(p[2]))) { refuse('no surface at an end'); return; }
     let r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
+    // (a line shifted sideways, or an arc's bulge, into a Keep out area the run stopped short of)
+    if (r.ok && opts.areas && trisInAreas(r.tris, opts.areas)) r = { ok: false, reason: 'in a Keep out area' };
     // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
     // minSpan, no taller than maxShortAspect x its actual height above plate or part floor
     if (r.ok && lenMm < PROP.minSpan) {
@@ -461,7 +466,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
   const run = (kind, at, len, extra = {}, maxArc = Infinity) => {
     const N = Math.ceil(len * 2), z = [];
     for (let i = 0; i <= N; i++) { const q = at(i / N); z.push(surfAt(q[0], q[1])); }
-    const ok = z.map((v, i) => Number.isFinite(v) && v > LOW && !inKeepOut(at(i / N)) && !pastCut(...at(i / N)));
+    const ok = z.map((v, i) => Number.isFinite(v) && v > LOW && !inKeepOut([...at(i / N).slice(0, 2), v]) && !pastCut(...at(i / N)));
     const emit = (a, b) => {
       const k = Math.max(1, Math.ceil((b - a) / N * len / maxArc));
       for (let j = 0; j < k; j++) piece(kind, at, len, (a + (b - a) * j / k) / N, (a + (b - a) * (j + 1) / k) / N, extra);
@@ -473,7 +478,7 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       let good = i, bad = out;
       for (let k = 0; k < 6; k++) {
         const m = (good + bad) / 2, q = at(m / N);
-        if (surfAt(q[0], q[1]) > LOW && !inKeepOut(q)) good = m; else bad = m;
+        if (surfAt(q[0], q[1]) > LOW && !inKeepOut([q[0], q[1], surfAt(q[0], q[1])])) good = m; else bad = m;
       }
       return good;
     };
@@ -965,7 +970,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   let swayKeepOut;
   if (opts.sway?.on) {
     const pre = buildSwayBraces(topo, result, rot, { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines,
-      layerHeight: opts.layerHeight, avoid: { walls: [] } });
+      layerHeight: opts.layerHeight, areas: opts.areas, avoid: { walls: [] } });
     swayKeepOut = pre.ribs.map((r) => ({ foot: r.foot, need: r.halfW + SWAY.wallHalf + SWAY.clearance + PROP.th + 1 }));
   }
   const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut,
@@ -985,7 +990,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   };
   // fallback 1, Auto's wedges: a broad leaning face a vertical wall can't reach. Before
   // the fill, as in Auto, so a fill wall that holds little doesn't veto the wedge.
-  const wedgeOpts = { tines: withTines, pitch, tineDensity: opts.tineDensity, layerHeight: opts.layerHeight };
+  const wedgeOpts = { tines: withTines, pitch, tineDensity: opts.tineDensity, layerHeight: opts.layerHeight, areas: opts.areas };
   const wedgeTris = [];
   let wedgeTines = 0;
   // a patch is served when the walls already there hold TRACED.wedgeHeld of its red (the fill's
@@ -1062,7 +1067,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   }
   let fillWalls = 0;
   if (!full && fillRegions.size) {
-    const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true, keepOut: swayKeepOut }, built);
+    const f = withFill({ ...opts, tines: withTines, coverage: fillCov, longWalls: false, fillRegions, stocky: true, swayKeepOut }, built);
     fillWalls = f.fill.walls;
     built = { ...f, fill: undefined };
   }
@@ -1070,7 +1075,7 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   // island starts included -- so no fallback of its own first
   if (full) {
     opts.progress?.auto(built.triangles);   // a live build (progress.js): the fins are in
-    built = withFill({ ...opts, tines: withTines, coverage, keepOut: swayKeepOut }, built);
+    built = withFill({ ...opts, tines: withTines, coverage, swayKeepOut }, built);
   }
   const fins = built.fins;
   const bare = bareAfterWedges(topo, rot, result, [], wedgeTris);
