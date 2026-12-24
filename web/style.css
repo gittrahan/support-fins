@@ -69,6 +69,7 @@ body.no-part #viewport canvas { pointer-events: none; }
   text-align: center;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   cursor: pointer;
+  white-space: pre-line;    /* one line per file that didn't load */
 }
 .import-error:hover {
   border-color: #ffb454;

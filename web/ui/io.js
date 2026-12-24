@@ -11,6 +11,8 @@ import { cutNegatives } from '../cut.js';
 import { isStep, readStep, warmStep } from '../step.js';
 import { isObj, readOBJ } from '../obj.js';
 import { el } from './dom.js';
+import { importBanner } from './importerror.js';
+import { loadFailure } from './i18n.js';
 import { part, topology, setPart } from './part.js';
 import { applyUniformFactor } from './scale.js';
 import { partObjectOf, restoreSession } from './session.js';
@@ -33,36 +35,30 @@ function meshHealthNote(health) {
     'The mesh has {n} open edges (a gap or hole) — check the slicer preview.', health.openEdges);
 }
 
-export function showImportError(msg) {
-  const node = el('import-error');
-  if (!node) {
-    console.error(msg);
-    return;
-  }
-  node.textContent = msg;
-  node.hidden = false;
-}
-
-export function clearImportError() {
-  const node = el('import-error');
-  if (!node) return;
-  node.textContent = '';
-  node.hidden = true;
-}
-
-const importErrorEl = el('import-error');
-if (importErrorEl) importErrorEl.addEventListener('click', clearImportError);
+const banner = importBanner(el('import-error'));
+export const showImportError = banner.show;
+export const clearImportError = banner.clear;
+// a translation that failed to load says so there too (ui/i18n.js)
+if (loadFailure) banner.show(loadFailure);
+window.addEventListener('languagefail', (e) => banner.show(e.detail.message));
 
 function clearUnitNudge() {
   const nudge = el('unit-nudge');
   if (nudge) nudge.replaceChildren();
 }
 
-function updateUnitNudge(size) {
+// answered (converted, or kept as mm): not asked again for this model
+let nudgeDone = false;
+
+/** Ask about a tiny STL/OBJ's unit, for the part on screen: after a load, and when a
+ *  plate brings its model back. */
+function syncUnitNudge() {
+
   const nudge = el('unit-nudge');
   if (!nudge) return;
-  const maxDim = size ? Math.max(size.x, size.y, size.z) : 0;
-  if ((lastImportFormat !== 'STL' && lastImportFormat !== 'OBJ') || !(maxDim > 0 && maxDim < 10)) {
+  const bb = part?.geometry.boundingBox;
+  const maxDim = bb ? Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) : 0;
+  if (nudgeDone || (lastImportFormat !== 'STL' && lastImportFormat !== 'OBJ') || !(maxDim > 0 && maxDim < 10)) {
     nudge.replaceChildren();
     return;
   }
@@ -83,10 +79,15 @@ function updateUnitNudge(size) {
     return btn;
   };
 
+  const answer = (factor) => () => {
+    nudgeDone = true;
+    clearUnitNudge();
+    if (factor) applyUniformFactor(factor);
+  };
   actions.append(
-    makeBtn(t('Inches → mm (×25.4)'), () => { clearUnitNudge(); applyUniformFactor(25.4); }),
-    makeBtn(t('Metres → mm (×1000)'), () => { clearUnitNudge(); applyUniformFactor(1000); }),
-    makeBtn(t('Keep as mm'), () => { clearUnitNudge(); }),
+    makeBtn(t('Inches → mm (×25.4)'), answer(25.4)),
+    makeBtn(t('Metres → mm (×1000)'), answer(1000)),
+    makeBtn(t('Keep as mm'), answer(0)),
   );
   nudge.replaceChildren(msg, actions);
 }
@@ -149,19 +150,21 @@ export function forgetImport() {
   lastImportMeta = null;
   lastImportFormat = null;
   pendingSession = null;
+  nudgeDone = false;
   const noteEl = el('s-import-note');
   if (noteEl) noteEl.textContent = '';
-  clearImportError();
+  // (a failed file's error stays: it isn't about the model being taken off)
   clearUnitNudge();
 }
 
 /** The import note, kept with a plate that is not showing (ui/plates.js). */
-export const importState = () => ({ importNote, baseImportNote, lastImportMeta, lastImportFormat });
+export const importState = () => ({ importNote, baseImportNote, lastImportMeta, lastImportFormat, nudgeDone });
 export function setImportState(st) {
   importNote = st.importNote;
   baseImportNote = st.baseImportNote ?? '';
   lastImportMeta = st.lastImportMeta;
   lastImportFormat = st.lastImportFormat ?? null;
+  nudgeDone = st.nudgeDone ?? false;
 }
 
 /** The part was rescaled (ui/scale.js): the supports a saved session brought back
@@ -320,6 +323,7 @@ async function parseModel(buffer) {
     // re-renders its note); a cancelled picker keeps the part, and its note.
     lastImportMeta = null;
     lastImportFormat = format;
+    nudgeDone = false;
     baseImportNote = note;
     importNote = renderImportNote(null);
     return geometry;
@@ -473,7 +477,7 @@ function afterLoad(geometry, name, beside = false) {
   const others = beside ? null : othersHistory();
   beside ||= !!others;
   const rejoin = () => (others ? setHistory(others) : beside && joinPlate());
-  const size = setPart(geometry, name);
+  setPart(geometry, name);
   rejoin();
   if (s && lastImportMeta) {
     let r = { why: 'unreadable' };
@@ -485,14 +489,13 @@ function afterLoad(geometry, name, beside = false) {
   importNote = renderImportNote();
   const noteEl = el('s-import-note');
   if (noteEl) noteEl.textContent = importNote;    // the load's report already ran
-  updateUnitNudge(size);
+  syncUnitNudge();
 }
 
 /** Load `file` onto the plate being edited: in place of its model, or with `add`
  *  beside its models (ui/models.js). */
 async function loadFile(file, add = false) {
   if (!file) return;
-  clearImportError();
   // the plate it was imported to, which a click on another tab may have left while
   // the file was read (a STEP kernel download, a 3MF's object picker)
   const plate = currentPlate(), before = importState();
@@ -547,6 +550,7 @@ function park({ geometry, mine, own }) {
  *  a plate (ui/plates.js), starting on this one if it is empty. In turn: a 3MF's
  *  object picker waits for its answer before the next file is read. */
 async function loadFiles(files) {
+  if (files.length) clearImportError();   // once: each file's error stays up
   if (files.length === 1) return loadFile(files[0]);
   for (const file of files) {
     freePlate();
@@ -566,6 +570,7 @@ el('file').addEventListener('change', (e) => {
 el('file-add').addEventListener('change', async (e) => {
   const files = [...e.target.files];
   e.target.value = '';
+  if (files.length) clearImportError();
   for (const file of files) await loadFile(file, true);
 });
 el('add-part').addEventListener('click', () => el('file-add').click());
@@ -611,6 +616,8 @@ function hasStepTransfer(dt) {
   }
   return false;
 }
+
+document.addEventListener('partchange', syncUnitNudge);
 
 document.addEventListener('partsizechange', () => {
   if (part?.geometry?.boundingBox) {
