@@ -369,7 +369,12 @@ For a user: pull every B wall out an open end -- one piece, clean, or stuck/brok
 a drill bit or rod of the bore's size pass through, and is the crown smooth or drooped?
 From below, is each D ceiling flat or sagged/stringy? Which letter wins at each size
 decides what the engine builds in round holes.
-- **Waiting on print.**
+- **2026-12-23:** T wins. Sideways bores: by a mile on the biggest, next to no difference
+  on the smaller ones. Downward holes: T again. So Auto stays on Traced fins in round holes.
+  The plate printed was the one in `print/` (2026-11-30). Auto's bore walls are still the
+  same; its downward-hole walls have changed since, and the new ones are not printed:
+  20 mm gets three parallel fins instead of four scattered walls (longest open bridge about
+  9 mm, was 16), 12 mm the same wall thinner below its top, 6 mm nearly the same.
 
 ### sampler/ -- one part with every hard shape, as the site supports it (no setting)
 Not a rung coupon: a showcase that sets nothing. A spine on the plate with, front:
