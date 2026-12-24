@@ -85,3 +85,8 @@ Deno.test('changelog: the first release lists the ten highlights since launch', 
   const card = cardHTML(stamp({releases: [], unreleased: [launch]}, '1.0.0', '2026-10-28'));
   assertEquals([...card.matchAll(/<li>/g)].length, 10);
 });
+
+Deno.test('card: the folded summary carries the version, which the fold would otherwise hide', () => {
+  const card = cardHTML(stamp({ releases: [], unreleased: [{ date: 'a', check: 'held', text: 'one' }] }, '1.0.0', '2026-10-28'));
+  assertEquals(/<summary>.*v1\.0\.0.*<\/summary>/.test(card), true, card);
+});

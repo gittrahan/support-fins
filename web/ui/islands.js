@@ -122,12 +122,11 @@ function renderIslandCard() {
   coneBtn.className = 'btn sm action-chip';
   coneBtn.textContent = markers.visible ? t('Hide red cones') : t('Show red cones');
   coneBtn.addEventListener('click', () => {
-    markers.visible = !markers.visible;
+    // through the Settings box, as a click there: its listeners (undo's among
+    // them) hear the change
     const chk = el('show-islands');
-    if (chk) chk.checked = markers.visible;
-    try { localStorage.setItem(SHOW_KEY, markers.visible ? '1' : '0'); } catch { /* storage off */ }
-    renderIslandCard();
-    requestRender();
+    chk.checked = !markers.visible;
+    chk.dispatchEvent(new Event('change', { bubbles: true }));
   });
   actions.append(coneBtn);
 
