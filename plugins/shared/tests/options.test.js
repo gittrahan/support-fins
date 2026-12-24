@@ -58,6 +58,7 @@ const SITE_EXCLUDED = {
   'file': 'loading a model is the host\'s job', 'file-add': 'adding a model to the plate is the host\'s job', 'volume': 'site build-volume preview',
   'vx': 'site build-volume preview', 'vy': 'site build-volume preview', 'vz': 'site build-volume preview',
   'plugins-computer': 'picks which plugin download to offer',
+  'pose-x': 'the part\'s pose is the host\'s', 'pose-y': 'the part\'s pose is the host\'s', 'pose-z': 'the part\'s pose is the host\'s',
   'scale-x-mm': 'the part\'s size is the host\'s (every CAD and slicer scales it)',
   'scale-x-pct': 'the part\'s size is the host\'s (every CAD and slicer scales it)',
   'scale-y-mm': 'the part\'s size is the host\'s (every CAD and slicer scales it)',

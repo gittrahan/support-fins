@@ -7,6 +7,7 @@ import { t, tn } from './i18n.js';
 import * as THREE from 'three';
 import { buildTopology, analyze, DEFAULT_THRESHOLD, MIN_REGION_AREA } from '../overhangs.js';
 import { isTallThin } from '../slender.js';
+import { anglesFromQuat, quatFromAngles, samePose } from '../poseangles.js';
 import { el } from './dom.js';
 import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
 import { setSection, followPart } from './section.js';
@@ -438,11 +439,11 @@ export function shade() {
 
   lastResult = res;
   markPrintTrisDirty();       // orientation moved: the cached print-space part is stale
-  if (finsVisible && !gizmo.dragging) refreshFins();
+  if (finsVisible && !gizmo.dragging && !turning) refreshFins();
   else if (finsVisible) markFinsStale();
 
   // where the part currently sits, the way a slicer states it
-  const [ex, ey, ez] = readableEuler(part.quaternion);
+  const [ex, ey, ez] = poseAngles();
   el('rot-now').textContent = `X ${ex}° · Y ${ey}° · Z ${ez}°`;
   // both strength views are pose-dependent, so refresh them whenever the part turns:
   // the automatic layer view (always), and the optional load-arrow verdict (if set)
@@ -453,39 +454,28 @@ export function shade() {
   return size;
 }
 
-const wrap180 = (deg) => {
-  const v = ((deg + 180) % 360 + 360) % 360 - 180;
-  if (Object.is(v, -0)) return 0;
-  return v === -180 ? 180 : v;      // half a turn reads better as +180
-};
+// The angles last set by hand (ui/rotatefields.js), and the pose they made. A pose has
+// more than one triple -- with Y at 90, X and Z are one turn -- so while the part is
+// still in that pose the page shows the numbers as they were set, not another triple.
+let setAngles = null;
 
-/**
- * Euler angles for display, in whichever of the two equivalent solutions reads
- * better. Every orientation has two XYZ triples, and the one three.js hands back
- * is often the ugly one: turning a part 90 degrees about Y twice reports
- * "X -180, Y 0, Z -180" rather than "Y 180". Same rotation, but a user reading it
- * cannot tell what they did.
- *
- * The alternate solution is verified against the original quaternion rather than
- * trusted, so a convention change in three.js degrades to the plain answer
- * instead of silently displaying a wrong one.
- */
-const _e = new THREE.Euler();
-const _q = new THREE.Quaternion();
-
-function readableEuler(q) {
-  _e.setFromQuaternion(q, 'XYZ');
-  const a = [_e.x, _e.y, _e.z].map((r) => wrap180(THREE.MathUtils.radToDeg(r)));
-  const b = [wrap180(a[0] + 180), wrap180(180 - a[1]), wrap180(a[2] + 180)];
-
-  const cost = (v) => Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2]);
-  if (cost(b) < cost(a)) {
-    _e.set(...b.map(THREE.MathUtils.degToRad), 'XYZ');
-    _q.setFromEuler(_e);
-    if (Math.abs(Math.abs(_q.dot(q)) - 1) < 1e-6) return b.map(Math.round);
-  }
-  return a.map(Math.round);
+/** The part's X, Y, Z in degrees (web/poseangles.js). */
+export function poseAngles() {
+  const q = part.quaternion.toArray();
+  return setAngles && samePose(setAngles.quat, q) ? [...setAngles.angles] : anglesFromQuat(q);
 }
+
+/** Turn the part to X, Y, Z in degrees. The caller records undo and shades. */
+export function setPoseAngles(angles) {
+  const quat = quatFromAngles(angles);
+  setAngles = { angles: [...angles], quat };
+  part.quaternion.fromArray(quat);
+}
+
+// A turn button is held (ui/rotatefields.js): as in a ring drag, the fins wait for
+// the release.
+let turning = false;
+export function setTurning(v) { turning = v; }
 
 // -------------------------------------------------------------------- reports
 

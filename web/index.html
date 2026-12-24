@@ -253,6 +253,29 @@
     <dt id="s-bores-dt" hidden><span data-i18n="Counterbores">Counterbores</span></dt> <dd id="s-bores" hidden></dd>
     <dt data-i18n="Analysis">Analysis</dt>                            <dd id="s-time">—</dd>
   </dl>
+  <hr>
+  <!-- The pose in degrees (ui/rotatefields.js): typed, or stepped by the buttons. -->
+  <div id="pose-fields" role="group" aria-label="Rotation" data-i18n-title title="The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning.">
+    <div class="pose-top"><span class="pose-head" data-i18n="Rotation">Rotation</span>
+      <span class="pose-step" role="group" aria-label="Degrees per click"><span class="pose-head" data-i18n="Step">Step</span>
+        <button type="button" class="btn sm" data-step="1" aria-pressed="false">1°</button>
+        <button type="button" class="btn sm" data-step="5" aria-pressed="true">5°</button></span></div>
+    <div class="pose-row"><label for="pose-x">X</label>
+      <button type="button" class="btn sm" data-axis="x" data-by="-1" aria-label="Turn back one step about X">−</button>
+      <input type="number" id="pose-x" step="any" value="0" autocomplete="off" aria-label="Rotation about X in degrees"><span class="unit">°</span>
+      <button type="button" class="btn sm" data-axis="x" data-by="1" aria-label="Turn one step about X">+</button>
+      <button type="button" class="btn sm quarter" data-quarter="x" aria-label="Turn 90 degrees about X">+90°</button></div>
+    <div class="pose-row"><label for="pose-y">Y</label>
+      <button type="button" class="btn sm" data-axis="y" data-by="-1" aria-label="Turn back one step about Y">−</button>
+      <input type="number" id="pose-y" step="any" value="0" autocomplete="off" aria-label="Rotation about Y in degrees"><span class="unit">°</span>
+      <button type="button" class="btn sm" data-axis="y" data-by="1" aria-label="Turn one step about Y">+</button>
+      <button type="button" class="btn sm quarter" data-quarter="y" aria-label="Turn 90 degrees about Y">+90°</button></div>
+    <div class="pose-row"><label for="pose-z">Z</label>
+      <button type="button" class="btn sm" data-axis="z" data-by="-1" aria-label="Turn back one step about Z">−</button>
+      <input type="number" id="pose-z" step="any" value="0" autocomplete="off" aria-label="Rotation about Z in degrees"><span class="unit">°</span>
+      <button type="button" class="btn sm" data-axis="z" data-by="1" aria-label="Turn one step about Z">+</button>
+      <button type="button" class="btn sm quarter" data-quarter="z" aria-label="Turn 90 degrees about Z">+90°</button></div>
+  </div>
   <div class="part-btns">
   <button type="button" class="btn sm" id="add-part" data-i18n-title
           title="Put another model on this plate, beside this one. Click a model to edit it."><span data-i18n="Add model">Add model</span></button>
