@@ -77,6 +77,9 @@ each wall off.
 - Ledge underside saggy or stringy → gap too big.
 - Pick the **fewest layers that snap off clean** in **Support gap**.
 
+This and the other results can also be set from the menu: **Calibrate ▸ Apply test
+print results** writes the ones you pick and leaves the rest alone.
+
 ## Grip (`grip/print/grip-coupon.3mf`)
 Four ramps, three walls under each, built at four **Tine grip** settings, each
 written on top of its ramp: **OFF** = Tines off, **LIGHT** = the slider all the way
