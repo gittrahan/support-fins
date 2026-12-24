@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { MODEL } from './scene.js';
+import { skinMaterial } from '../coverageshade.js';
 
 let mesh = null, shown = null;
 
@@ -19,10 +20,7 @@ export function showCoverage(part, tris, material, color) {
   for (let i = 0; i < colors.length; i += 3) { colors[i] = color.r; colors[i + 1] = color.g; colors[i + 2] = color.b; }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   g.computeVertexNormals();
-  const m = material.clone();
-  m.onBeforeCompile = material.onBeforeCompile;   // clone() leaves it out: the cut's slate
-  Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  mesh = new THREE.Mesh(g, m);
+  mesh = new THREE.Mesh(g, skinMaterial(material));
   mesh.layers.disable(MODEL);        // drawn once, as the hover overlays are
   mesh.raycast = () => {};           // a skin, never what a click lands on
   part.add(mesh);

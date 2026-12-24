@@ -57,3 +57,15 @@ export function coverageShade(topo, res, rot, tops, R, excluded = () => false) {
   }
   return { mask, tris: Float32Array.from(tris), held };
 }
+
+/** The skin's material: the part's (`material`, a three.js material, cloned), drawn
+ *  just in front of it. */
+export function skinMaterial(material) {
+  const m = material.clone();
+  m.onBeforeCompile = material.onBeforeCompile;   // clone() leaves it out: the cut's slate
+  // clone() copies the planes: Section fills the one array in place, so share it
+  m.clippingPlanes = material.clippingPlanes;
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = m.polygonOffsetUnits = -2;
+  return m;
+}

@@ -233,12 +233,14 @@ export function stashPart() {
   part.remove(hoverFace);
   hoverFace.visible = false;
   scene.remove(part);
+  // it keeps these colours while parked: no covered shade from supports it left behind
+  coverageHighlight = null;
+  paintOverhangs();
+  part.geometry.getAttribute('color').clearUpdateRanges();   // upload it all
   part = null;
   topology = null;
   lastResult = lastShadeRes = null;
   smallHoleHighlight = null;
-  coverageHighlight = null;
-  showCoverage(null);
   flatRegions = null;
   painted = paintedAttr = null;
   lastSize = null;

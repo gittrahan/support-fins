@@ -75,3 +75,20 @@ Deno.test('excluded faces are never shaded', () => {
   const got = coverageShade(topo, res, I, shortWall(topo, res).line, 500, () => true);
   assert(!got.tris.length && !got.mask.some(Boolean) && got.held === 0, 'shaded an excluded face');
 });
+
+// The skin is cut where the part is cut: Section fills scene.js's one `clip` array
+// in place, so the skin's material has to hold that array, not a copy of it.
+const THREE = await import(`${WEB}vendor/three/three.module.js`);
+
+Deno.test('the covered skin follows the section cut, turned on before or after it was built', async () => {
+  const { skinMaterial } = await import(`${WEB}coverageshade.js`);
+  const clip = [], part = new THREE.MeshStandardMaterial({ clippingPlanes: clip });
+  part.onBeforeCompile = (sh) => sh;
+  const before = skinMaterial(part);
+  clip.push(new THREE.Plane(new THREE.Vector3(1, 0, 0), 0));    // Section on afterwards
+  assert(before.clippingPlanes === clip && before.clippingPlanes.length === 1, 'not cut');
+  assert(skinMaterial(part).clippingPlanes === clip, 'not cut when built during a cut');
+  clip.length = 0;                                               // Section off
+  assert(before.clippingPlanes.length === 0, 'still cut');
+  assert(before.onBeforeCompile === part.onBeforeCompile && before.polygonOffset, 'lost the slate or the offset');
+});
