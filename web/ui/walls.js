@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { drawnWall, DRAW_MIN_LEN } from '../draw.js';
 import { paintedLines, PAINT } from '../paintwalls.js';
 import { nudgedWall } from '../nudge.js';
+import { PROP } from '../prop.js';
 import { GUSSET, gussetAt, gussetDir, sideNormal } from '../gusset.js';
 import { arcThrough, arcStations } from '../drawarc.js';
 import { planGrid } from '../fins/tall.js';
@@ -508,7 +509,7 @@ function updatePreview(hitPoint) {
       return;
     }
     const ghostOpts = { braceTall: el('tall-ribs').checked,   // the ghost shows its ribs
-                        wavy: el('wavy-fins').checked,
+                        wavy: el('wavy-fins').checked, plateOnly: el('plate-only').checked,
                         ...(gm ? { through: [gm.x, gm.y, gm.z] } : {}) };
     const { r } = wallFor([ga.x, ga.y, ga.z], [gb.x, gb.y, gb.z], tris, ghostOpts);   // slid out where a click would slide it
     if (r.ok) { ghostMesh = meshFrom(r.tris, ghostMaterial); ghostMesh?.layers.disable(MODEL); }
@@ -519,9 +520,9 @@ function updatePreview(hitPoint) {
 }
 
 /** The wall between two print-space points, slid out from the part if its foot won't fit
- *  (nudge.js); a curve is built where it was drawn. */
+ *  and every support on screen stays clear (nudge.js); a curve is built where it was drawn. */
 const wallFor = (a, b, tris, opts) => (opts.through ? { r: drawnWall(a, b, tris, 0, opts), a, b, moved: 0 }
-  : nudgedWall(a, b, tris, (p, q) => drawnWall(p, q, tris, 0, opts)));
+  : nudgedWall(a, b, tris, (p, q) => drawnWall(p, q, tris, 0, opts), (w) => !supportsOnScreen().hits(w, PROP.sideClear)));
 
 /** Commit the wall from `drawStart` to `bWorld` (through `mWorld` for a curve), if it can build. */
 function placeWall(bWorld, mWorld = null) {
@@ -532,6 +533,7 @@ function placeWall(bWorld, mWorld = null) {
                       // (with the topology, so a wall the rebuild will refuse for its ends
                       // against a side wall is refused here, not listed as failed)
                       { topo: topology, rot: rotM3.elements, offset: lastResult.offset,
+                        plateOnly: el('plate-only').checked,
                         ...(mWorld ? { through: [mWorld.x, mWorld.y, mWorld.z] } : {}) });
   if (!r.ok) {
     // a curve too tight keeps its ends: the next click tries a wider bend
@@ -887,8 +889,8 @@ export function commitPaint(faces, dabs = null, radius = 0) {
   const opts = { topo: topology, rot: rotM3.elements, offset: lastResult.offset, under: true,
                  plateOnly: el('plate-only').checked };
   const { lines, refused, held, covered } = paintedLines(tris, faces, topology,
-    (a, b) => { const w = wallFor(a, b, tris, opts); return w.r.ok && (w.moved ? { a: w.a, b: w.b } : true); },
-    { occupied: standingAt(), ...(dabs ? { dabs, radius } : {}) });
+    (a, b) => drawnWall(a, b, tris, 0, opts).ok,
+    { occupied: standingAt(), slide: (a, b) => { const w = wallFor(a, b, tris, opts); return w.r.ok ? w : null; }, ...(dabs ? { dabs, radius } : {}) });
   if (!lines.length) {
     drawMsg = covered && !refused
       ? t('walls already stand there — nothing new to add')

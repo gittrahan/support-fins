@@ -64,10 +64,8 @@ Deno.test('nudge: it follows a sloped underside', () => {
 });
 const paint = (g, dabs, radius) => {
   const faces = Array.from({ length: g.tris.length / 9 }, (_, f) => f).filter((f) => holdable(g.tris, f));
-  return paintedLines(g.tris, faces, g.topo, (a, b) => {
-    const w = nudgedWall(a, b, g.tris, g.build);
-    return w.r.ok && (w.moved ? { a: w.a, b: w.b } : true);
-  }, { dabs, radius });
+  return paintedLines(g.tris, faces, g.topo, (a, b) => g.build(a, b).ok, { dabs, radius,
+    slide: (a, b) => { const w = nudgedWall(a, b, g.tris, g.build); return w.r.ok ? w : null; } });
 };
 Deno.test('paint: one dab of the smallest brush at a corner lays a short wall that reaches it', () => {
   const g = ledge(2.5);
@@ -79,14 +77,30 @@ Deno.test('paint: one dab of the smallest brush at a corner lays a short wall th
     assert(x < 5 ? xs[0] < 0.05 : xs[1] > L - 0.05, `stops short of the corner: ${xs}`);
   }
 });
-Deno.test('paint: slid walls never land on one another or on a standing wall', () => {
-  const plate = Float64Array.from([[0, 0], [0, 20], [40, 20], [0, 0], [40, 20], [40, 0]].flatMap(([x, y]) => [x, y, 8]));
-  const topo = { adjA: Int32Array.of(0), adjB: Int32Array.of(1) };
-  const dabs = [];
-  for (let x = 2; x < 39; x += 2) dabs.push([x, 5, 8], [x, 9.5, 8]);
-  const slide = (a, b) => (a[1] < 7 ? { a: [a[0], a[1] + 2, 8], b: [b[0], b[1] + 2, 8] } : true);
-  const { lines } = paintedLines(plate, [0, 1], topo, slide, { dabs, radius: 2 });
-  assert(lines.length === 1, `kept ${lines.length}`);
-  const taken = paintedLines(plate, [0, 1], topo, slide, { dabs: dabs.filter((d) => d[1] === 5), radius: 2, occupied: (x, y) => y > 6.5 });
-  assert(taken.lines.length === 0, 'slid onto a standing wall');
+Deno.test('nudge: it never slides onto a support that stands there', () => {
+  const g = ledge(3), a = g.at(0.3, 0.4), b = g.at(9.7, 0.4), seen = [];
+  const w = nudgedWall(a, b, g.tris, g.build, (tris) => { seen.push(tris); return false; });
+  assert(!w.r.ok && w.moved === 0 && seen.length > 0, 'built on it');
+});
+const plate = Float64Array.from([[0, 0], [0, 20], [40, 20], [0, 0], [40, 20], [40, 0]].flatMap(([x, y]) => [x, y, 8]));
+const joined = { adjA: Int32Array.of(0), adjB: Int32Array.of(1) };
+const row = (y) => Array.from({ length: 19 }, (_, i) => [2 + 2 * i, y, 8]);
+const up2 = (a, b) => ({ a: [a[0], a[1] + 2, 8], b: [b[0], b[1] + 2, 8] });
+Deno.test('paint: a slid wall never lands on one of the stroke or on a standing wall', () => {
+  const dabs = [...row(5), ...row(9.5)], inPlace = (a) => a[1] > 7;
+  const { lines } = paintedLines(plate, [0, 1], joined, inPlace, { dabs, radius: 2, slide: up2 });
+  assert(lines.length === 1 && lines[0].a[1] > 9, `kept ${JSON.stringify(lines)}`);
+  const taken = paintedLines(plate, [0, 1], joined, () => false, { dabs: row(5), radius: 2, slide: up2, occupied: (x, y) => y > 6.5 });
+  assert(taken.lines.length === 0 && taken.refused > 0, 'slid onto a standing wall');
+});
+Deno.test('paint: halves of one stretch may slide side by side, whatever their ends leave between', () => {
+  const past = (a, b) => Math.max(a[0], b[0]) < 19 || Math.min(a[0], b[0]) > 20.4;   // something stands at x 19..20.4
+  const { lines } = paintedLines(plate, [0, 1], joined, () => false, { dabs: row(5), radius: 2, slide: (a, b) => (past(a, b) ? up2(a, b) : null) });
+  assert(lines.length >= 2 && lines.some((l) => l.a[0] < 1) && lines.some((l) => l.b[0] > 39), `kept ${lines.length}`);
+});
+Deno.test('paint: a stretch that builds in place, whole or halved, never slides', () => {
+  const past = (a, b) => Math.max(a[0], b[0]) < 25 || Math.min(a[0], b[0]) > 30;
+  const plain = paintedLines(plate, [0, 1], joined, past, { dabs: row(5), radius: 2 });
+  const slid = paintedLines(plate, [0, 1], joined, past, { dabs: row(5), radius: 2, slide: up2 });
+  assert(plain.lines.length >= 2 && JSON.stringify(slid) === JSON.stringify(plain), 'the stroke changed');
 });

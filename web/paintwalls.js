@@ -132,8 +132,7 @@ function clipToBrush([u0, z0, u1, z1], c, ux, uy, vx, vy, dabs, r) {
  *  as far as the painted faces' own row (`whole`) runs on. Only one the brush went down on
  *  (`us`, the dabs along the row): a sliver its rim caught stays too short. In place. */
 function grow(run, whole, us, { minLen }) {
-  const need = minLen + 0.05 - (run[2] - run[0]);
-  if (need <= 0 || !us.some((u) => u >= run[0] - 0.05 && u <= run[2] + 0.05)) return;
+  if (run[2] - run[0] >= minLen - 1e-9 || !us.some((u) => u >= run[0] - 0.05 && u <= run[2] + 0.05)) return;
   let lo = run[0], hi = run[2];
   for (let again = true; again;) {   // the faces that run on from it, edge to edge
     again = false;
@@ -155,7 +154,7 @@ function grow(run, whole, us, { minLen }) {
 /**
  * The walls that hold `faces` (indices into `tris`, the part in print space, 9 numbers
  * a face). `build([x, y, z], [x, y, z])` says whether a wall between two surface points
- * can stand (true, or `{ a, b }`: it can, slid to this line); a stretch it refuses is
+ * can stand and, if it can, stands it (the caller keeps it); a stretch it refuses is
  * halved. Returns `{ lines: [{ a, b }], held, refused }`: the walls kept, the faces that
  * were holdable, how many stretches nothing could be stood on (`refused`), and how many
  * were left out because a wall already stands there (`covered`).
@@ -164,42 +163,49 @@ function grow(run, whole, us, { minLen }) {
  * triangle (a CAD face) is painted whole by one dab, so with them every row is cut to the
  * brush's footprint, and rows are placed through the dabs, not across the triangles.
  * `options.occupied(x, y, z)`: is a wall already standing at this point?
+ * `options.slide(a, b)`: the line a refused stretch can stand on instead (`{ a, b }`), or null.
  */
 export function paintedLines(tris, faces, topo, build, options = {}) {
   const cfg = { ...PAINT, ...options };
   const lines = [];
   let held = 0, refused = 0, covered = 0;
-  // A slid wall may land by one already kept, or in one standing: they would fuse.
-  const slid = new Set();
+  // Stretches nothing could be stood under where they were painted are tried again last,
+  // slid clear of the part (`cfg.slide`, nudge.js), so no wall that builds in place changes
+  // or is lost to one that moved. A slid wall keeps off the standing walls and this stroke's
+  // others; the pieces of its own stretch lie end to end with it, as halves always do.
+  const missed = [];
   const points = ({ a, b }) => {
     const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / cfg.sample));
     return Array.from({ length: n + 1 }, (_, i) => [0, 1, 2].map((k) => a[k] + ((b[k] - a[k]) * i) / n));
   };
-  const fuses = (line, moved) => {
+  const slidTo = (own) => (a, b) => {
+    const line = cfg.slide(a, b);
+    if (!line) return null;
     const mine = points(line);
-    if (moved && cfg.occupied && mine.some((p) => cfg.occupied(...p))) return true;
-    return lines.some((l) => (moved || slid.has(l)) && points(l).some((q) => mine.some((p) =>
-      Math.hypot(p[0] - q[0], p[1] - q[1]) <= cfg.clearance && Math.abs(p[2] - q[2]) <= cfg.clearZ)));
+    if (cfg.occupied && mine.some((p) => cfg.occupied(...p))) return null;
+    return lines.slice(0, own).some((l) => points(l).some((q) => mine.some((p) =>
+      Math.hypot(p[0] - q[0], p[1] - q[1]) <= cfg.clearance && Math.abs(p[2] - q[2]) <= cfg.clearZ))) ? null : line;
   };
-  const offer = (a, b, depth) => {
+  const inPlace = (a, b) => (build(a, b) ? { a, b } : null);
+  const offer = (a, b, depth, stand = inPlace) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < cfg.minLen) { refused++; return; }
-    const w = build(a, b);   // true, or the line it was slid to (nudge.js)
-    const moved = !!w && w !== true, line = moved ? w : { a, b };
-    if (w && !((moved || slid.size) && fuses(line, moved))) {
-      if (moved) slid.add(line);
-      lines.push(line);
-      return;
-    }
+    const line = stand(a, b);
+    if (line) { lines.push(line); return; }
     if (depth >= cfg.maxDepth || len < 2 * cfg.minPiece) { refused++; return; }
     const t = 0.5, g = 0.5 / len;   // a half mm of air between the halves
     const at = (s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s];
-    offer(a, at(t - g), depth + 1);
-    offer(at(t + g), b, depth + 1);
+    offer(a, at(t - g), depth + 1, stand);
+    offer(at(t + g), b, depth + 1, stand);
+  };
+  const lay = (a, b) => {
+    const kept = lines.length, no = refused;
+    offer(a, b, 0);
+    if (cfg.slide && lines.length === kept) { refused = no; missed.push([a, b]); }
   };
   // a stretch, less what a wall already holds: each uncovered run goes on to be built
   const stretch = (a, b) => {
-    if (!cfg.occupied) { offer(a, b, 0); return; }
+    if (!cfg.occupied) { lay(a, b); return; }
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const n = Math.max(1, Math.ceil(len / cfg.sample));
     const at = (i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, a[2] + ((b[2] - a[2]) * i) / n];
@@ -210,7 +216,7 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
       if (free && from < 0) from = i;
       if (!free && from >= 0) {
         const p = at(from), q = at(i - 1);
-        if (Math.hypot(q[0] - p[0], q[1] - p[1]) >= cfg.minLen) offer(p, q, 0);
+        if (Math.hypot(q[0] - p[0], q[1] - p[1]) >= cfg.minLen) lay(p, q);
         from = -1;
       }
     }
@@ -265,12 +271,17 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
           if (s[2] > last[2]) { last[2] = s[2]; last[3] = s[3]; }
         } else runs.push(s.slice());
       }
+      const us = mine?.map((d) => d[0] * ux + d[1] * uy);
+      let end = -Infinity;
       for (const run of runs) {
-        if (mine) grow(run, whole, mine.map((d) => d[0] * ux + d[1] * uy), cfg);
+        if (mine) grow(run, whole, us, cfg);
         const [u0, z0, u1, z1] = run;
+        if (u0 < end) continue;   // widened into the last one: that one holds this stretch
+        end = u1;
         stretch([u0 * ux + c * vx, u0 * uy + c * vy, z0], [u1 * ux + c * vx, u1 * uy + c * vy, z1]);
       }
     }
   }
+  for (const [a, b] of missed) offer(a, b, 0, slidTo(lines.length));
   return { lines, held, refused, covered };
 }
