@@ -1,9 +1,3 @@
-import de from '../i18n/de.js';
-import pt from '../i18n/pt.js';
-import ar from '../i18n/ar.js';
-import nl from '../i18n/nl.js';
-import zh from '../i18n/zh.js';
-
 export const SUPPORTED_LANGS = {
   en: 'English',
   de: 'Deutsch',
@@ -37,7 +31,10 @@ function initialLang() {
 export let currentLang = initialLang();
 
 if (!SUPPORTED_LANGS[currentLang]) currentLang = 'en';
-document.documentElement.lang = currentLang;
+if (typeof document !== 'undefined' && document.documentElement) {
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+}
 
 export const norm = (s) => (s || '')
   .replace(/[“”"]/g, '"')
@@ -49,7 +46,36 @@ export const norm = (s) => (s || '')
 
 const normalized = (dict) => Object.fromEntries(Object.entries(dict).map(([k, v]) => [norm(k), v]));
 
-const DICTIONARIES = { de: normalized(de), pt: normalized(pt), ar: normalized(ar), nl: normalized(nl), zh: normalized(zh) };
+const DICTIONARIES = {};
+const pendingLoads = new Map();
+
+async function loadDictionary(lang) {
+  if (lang === 'en' || !SUPPORTED_LANGS[lang]) return null;
+  if (DICTIONARIES[lang]) return DICTIONARIES[lang];
+  if (!pendingLoads.has(lang)) {
+    const p = import(`../i18n/${lang}.js`)
+      .then((mod) => {
+        const dict = normalized(mod.default || {});
+        DICTIONARIES[lang] = dict;
+        return dict;
+      })
+      .catch(() => null)
+      .finally(() => pendingLoads.delete(lang));
+    pendingLoads.set(lang, p);
+  }
+  return pendingLoads.get(lang);
+}
+
+if (currentLang !== 'en') {
+  const bootLang = currentLang;
+  loadDictionary(bootLang).then(() => {
+    if (currentLang !== bootLang) return;
+    if (typeof document !== 'undefined' && document.querySelectorAll) updateDomTranslations();
+    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('languagechange', { detail: { lang: currentLang } }));
+    }
+  });
+}
 
 const pluralCache = new Map();
 function getPluralRule(lang, n) {
@@ -109,16 +135,26 @@ export function tn(singular, plural, n, params = {}) {
   return t(rule === 'one' ? singular : plural, allParams);
 }
 
-export function setLanguage(lang) {
+export async function setLanguage(lang) {
   if (!SUPPORTED_LANGS[lang]) return;
   currentLang = lang;
   setStoredLang(lang);
-  document.documentElement.lang = lang;
-  updateDomTranslations();
-  window.dispatchEvent(new CustomEvent('languagechange', { detail: { lang } }));
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+  if (lang !== 'en') {
+    await loadDictionary(lang);
+    if (currentLang !== lang) return;
+  }
+  if (typeof document !== 'undefined' && document.querySelectorAll) updateDomTranslations();
+  if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('languagechange', { detail: { lang } }));
+  }
 }
 
 export function updateDomTranslations() {
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
   document.querySelectorAll('[data-i18n]').forEach((node) => {
     const explicit = node.getAttribute('data-i18n');
     const orig = (node.dataset.origText ??= node.textContent.trim());

@@ -32,6 +32,6 @@ export function hideGlFail() {
 
 /** Watch a renderer's canvas for its context being lost and restored. */
 export function watchGl(canvas, onRestore) {
-  canvas.addEventListener('webglcontextlost', () => showGlFail('lost'));
+  canvas.addEventListener('webglcontextlost', (e) => { e?.preventDefault?.(); showGlFail('lost'); });
   canvas.addEventListener('webglcontextrestored', () => { hideGlFail(); onRestore(); });
 }

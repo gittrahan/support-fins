@@ -122,6 +122,7 @@ export function buildTopology(geometry) {
   const eSlot = new Int32Array(eCap).fill(-1);
   const ek = new Int32Array(nFaces * 6);
   const eFace = new Int32Array(nFaces * 3);
+  const eCount = new Uint8Array(nFaces * 3);
   let nEdges = 0;
   const adjA = [], adjB = [];
   for (let f = 0; f < nFaces; f++) {
@@ -132,13 +133,23 @@ export function buildTopology(geometry) {
       for (;;) {
         const e = eSlot[h];
         if (e < 0) {
-          eSlot[h] = nEdges; ek[nEdges * 2] = a; ek[nEdges * 2 + 1] = b; eFace[nEdges++] = f;
+          eSlot[h] = nEdges; ek[nEdges * 2] = a; ek[nEdges * 2 + 1] = b; eCount[nEdges] = 1; eFace[nEdges++] = f;
           break;
         }
-        if (ek[e * 2] === a && ek[e * 2 + 1] === b) { adjA.push(eFace[e]); adjB.push(f); break; }
+        if (ek[e * 2] === a && ek[e * 2 + 1] === b) {
+          if (eCount[e] < 255) eCount[e]++;
+          adjA.push(eFace[e]); adjB.push(f);
+          break;
+        }
         h = (h + 1) & (eCap - 1);
       }
     }
+  }
+
+  let openEdges = 0, nonManifoldEdges = 0;
+  for (let e = 0; e < nEdges; e++) {
+    if (eCount[e] === 1) openEdges++;
+    else if (eCount[e] > 2) nonManifoldEdges++;
   }
 
   return {
@@ -148,6 +159,11 @@ export function buildTopology(geometry) {
     adjB: Int32Array.from(adjB),
     vertexCount: nVerts,
     edgeCount: nEdges,
+    meshHealth: {
+      openEdges,
+      nonManifoldEdges,
+      watertight: openEdges === 0 && nonManifoldEdges === 0,
+    },
     // scratch, reused across analyze() calls so a gizmo drag allocates nothing
     _zr: new Float64Array(nFaces * 3),
     _parent: new Int32Array(nFaces),
