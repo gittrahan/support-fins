@@ -131,7 +131,7 @@ A few things that look right but aren't:
 | Bed pad | `padStyle` | `off`, `auto`, `light`, `sure` | `auto` | `--pad-style` |
 
 - **Support gap** (`gap`): Clearance between a support top and the part. Bigger = cleaner surface / easier removal; too big stops holding the overhang. Built as the nearest whole layers of your layer height, the only gaps a slicer can leave. Default 0.2mm.
-- **Side clearance** (`sideClearance`): Clearance beside a support wall's wide faces. Its narrow ends are trimmed automatically. Minimum 0.2 mm: a closer wall would fuse to the part. Default 0.35 mm.
+- **Side clearance** (`sideClearance`): The closest a support wall's wide faces may stand to the part. A wall already farther away doesn't move. Its narrow ends are trimmed automatically. Minimum 0.2 mm: a closer wall would fuse to the part. Default 0.35 mm.
 - **Bottom gap** (`bottomGap`): Gap between an FDM support and the model below it. Does not lift feet off the build plate. Zero welds the contact; larger gaps can weaken support. Default 0.2 mm. Only used when Direction is Horizontal (FDM).
 - **Line anchors** (`bottomAnchors`): Add short line contacts below FDM supports standing on the model. Requires a positive bottom gap; if no safe contact fits, the ordinary gap-only wall is retained and reported. Contacts may leave marks. Slice and print-test before use. Only used when Direction is Horizontal (FDM).
 - **Bed pad** (`padStyle`): A tilted part rests on an edge and peels off the plate without a pad. Auto: Light, or Sure hold when the part meets the plate on a point or a small round foot. Light: one layer, 0.12mm off the part, peels off like a brim. Sure hold: thicker and tacked into the part, holds harder but is harder to remove.

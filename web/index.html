@@ -562,7 +562,7 @@
     <summary><span class="sec-title" data-i18n="More settings">More settings</span><span class="sec-sum more-count" id="more-count"></span></summary>
     <div class="group">
       <h5 data-i18n="Hold the part">Hold the part</h5>
-      <label data-i18n-title class="fld row" id="side-clearance-fld" title="Clearance beside a support wall's wide faces. Its narrow ends are trimmed automatically. Minimum 0.2 mm: a closer wall would fuse to the part. Default 0.35 mm.">
+      <label data-i18n-title class="fld row" id="side-clearance-fld" title="The closest a support wall's wide faces may stand to the part. A wall already farther away doesn't move. Its narrow ends are trimmed automatically. Minimum 0.2 mm: a closer wall would fuse to the part. Default 0.35 mm.">
         <span><span data-i18n="Side clearance">Side clearance</span> <span class="mut">mm</span></span><input id="side-clearance" type="number" min="0.2" max="1" step="0.05" value="0.35">
       </label>
       <label data-i18n-title class="fld row" id="bottom-gap-fld" title="Gap between an FDM support and the model below it. Does not lift feet off the build plate. Zero welds the contact; larger gaps can weaken support. Default 0.2 mm.">
@@ -572,6 +572,7 @@
         <span data-i18n="Line anchors">Line anchors</span><input type="checkbox" id="bottom-anchors" aria-describedby="bottom-anchors-note">
       </label>
       <p class="note" id="bottom-anchors-note" hidden data-i18n="Line anchors require a positive Bottom gap. Your selection is kept while the gap is zero.">Line anchors require a positive Bottom gap. Your selection is kept while the gap is zero.</p>
+      <p class="note" id="bottom-idle-note" hidden data-i18n="Bottom gap and Line anchors act only under supports that stand on the part. None do here.">Bottom gap and Line anchors act only under supports that stand on the part. None do here.</p>
 
       <label data-tip-pic="rounded-feet" data-i18n-title class="fld row" id="rounded-feet-fld" title="Round FDM support foot corners inside the existing clearance envelope. Off keeps the original feet. Rounding reduces plate contact area; check the first layers in your slicer and print-test before using it for tall parts.">
         <span data-i18n="Rounded feet">Rounded feet</span><input type="checkbox" id="rounded-feet">
@@ -602,6 +603,7 @@
         <span><span data-i18n="Pad spread">Pad spread</span> <span class="mut">mm</span></span>
         <input type="number" id="pad-margin" min="1" max="12" step="0.5" value="4">
       </label>
+      <p class="note" id="pad-idle-note" hidden data-i18n="This part needs no pad, so these pad numbers change nothing.">This part needs no pad, so these pad numbers change nothing.</p>
       <!-- Wall lines (web/nozzle.js, after #210): lines across a wall, for a tall part
            or a big printer. 2 is the tuned wall; the tip and tines stay one line. -->
       <label data-tip-pic="wall-lines" data-i18n-title class="fld row" title="How many nozzle lines thick the walls, wedges and sway braces are. 2 is the standard wall. More lines make stiffer supports for tall parts. The contact tip and tines stay one line wide, so the supports still break off the same way.">
