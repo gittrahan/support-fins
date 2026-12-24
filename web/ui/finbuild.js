@@ -42,6 +42,12 @@ export function setFinTris(tris) {
   if (finMesh) { scene.remove(finMesh); finMesh.geometry.dispose(); }
   finTris = tris;
   finMesh = meshFrom(finTris, finMaterial, ifaceMaterial);
+  updateCoverage();
+}
+
+/** Shade the overhang the supports on screen reach (ui/part.js). Called whenever that
+ *  set changes: a build, a fin removed or restored, a drawn wall added or removed. */
+export function updateCoverage() {
   if (lastBuilt && buildSource) setCoverageHighlight(lastBuilt, buildSource.result, removedIds);
 }
 
@@ -464,7 +470,6 @@ function applyBuilt(built) {
     // self-gates on drawShown(), so it clears them when none apply.
     rebuildDrawn();
   }
-  setCoverageHighlight(built, buildSource.result, removedIds);
   scheduleInspection(built);
   updateReadout(built, performance.now() - finT0);
   updateFit();

@@ -26,7 +26,7 @@ import { updateReadout } from './readout.js';
 import { pickFace } from './pose.js';
 import { part, topology, rotM3, lastResult, updateFit } from './part.js';
 import { finsVisible, finMode, autoLike, drawAugment } from './settings.js';
-import { lastBuilt, pageLevels, swayOpts } from './finbuild.js';
+import { lastBuilt, pageLevels, swayOpts, updateCoverage } from './finbuild.js';
 
 // ---- draw mode: the user places breakaway walls by hand --------------------
 // A drawn wall IS the same kind of support the auto-placer emits, so it shares
@@ -253,7 +253,7 @@ function dropGhost() {
 export function rebuildDrawn() {
   if (drawnMesh) { scene.remove(drawnMesh); drawnMesh.geometry.dispose(); drawnMesh = null; }
   drawnTris = [];
-  if (!drawShown() || !topology || !lastResult) { syncSelection(); return; }
+  if (!drawShown() || !topology || !lastResult) { syncSelection(); updateCoverage(); return; }
   part.updateMatrixWorld();
   drawnTris = sweepDrawn({
     topology, res: lastResult, rot: rotM3.elements, tris: partPrintTriangles(), walls: drawnWalls,
@@ -264,6 +264,7 @@ export function rebuildDrawn() {
   braceMemo.stamp = null;   // the braces a preview stands clear of have moved
   if (braceShown) dropGhost();
   syncSelection();
+  updateCoverage();     // what these walls hold, or no longer hold
 }
 
 /**
