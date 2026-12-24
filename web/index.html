@@ -169,6 +169,60 @@
     <div class="menu plugins-panel" id="calibrate-menu" role="dialog" aria-label="Calibration prints" hidden>
       <p class="calibrate-intro" data-i18n="Print each with your usual profile and slicer supports off; the supports are in the file. Each sets one setting.">Print each with your usual profile and slicer supports off; the supports are in the file. Each sets one setting.</p>
       <div id="calibrate-list"></div>
+      <details class="cal-apply" id="cal-apply">
+        <summary data-i18n="Apply test print results">Apply test print results</summary>
+        <div class="cal-form">
+          <label class="cal-row" for="cal-angle">
+            <span data-i18n="Overhang">Overhang</span>
+            <span class="cal-ctrl"><input type="number" id="cal-angle" min="30" max="70" step="1" value="45"> °</span>
+          </label>
+          <label class="cal-row" for="cal-gap">
+            <span data-i18n="Support gap">Support gap</span>
+            <select id="cal-gap">
+              <option value="auto" data-i18n="Auto">Auto</option>
+              <option value="1" data-i18n="1 layer">1 layer</option>
+              <option value="2" data-i18n="2 layers">2 layers</option>
+              <option value="3" data-i18n="3 layers">3 layers</option>
+            </select>
+          </label>
+          <label class="cal-row" for="cal-grip">
+            <span data-i18n="Tine grip">Tine grip</span>
+            <select id="cal-grip">
+              <option value="off" data-i18n="Off">Off</option>
+              <option value="0" data-i18n="Light">Light</option>
+              <option value="50" data-i18n="Medium">Medium</option>
+              <option value="100" data-i18n="Firm">Firm</option>
+            </select>
+          </label>
+          <label class="cal-row" for="cal-pad-gap">
+            <span data-i18n="Pad gap">Pad gap</span>
+            <select id="cal-pad-gap">
+              <option value="auto" data-i18n="Auto">Auto</option>
+              <option value="0" data-i18n="0 mm (Sure hold)">0 mm (Sure hold)</option>
+              <option value="0.12">0.12 mm</option>
+              <option value="0.15">0.15 mm</option>
+              <option value="0.2">0.20 mm</option>
+              <option value="0.25">0.25 mm</option>
+              <option value="0.3">0.30 mm</option>
+            </select>
+          </label>
+          <label class="cal-row" for="cal-cutout">
+            <span data-i18n="Cutouts">Cutouts</span>
+            <select id="cal-cutout">
+              <option value="none" data-i18n="None">None</option>
+              <option value="diamond" data-i18n="Diamond">Diamond</option>
+              <option value="triangle" data-i18n="Triangle">Triangle</option>
+              <option value="arch" data-i18n="Arch">Arch</option>
+              <option value="lattice" data-i18n="Lattice">Lattice</option>
+              <option value="honeycomb" data-i18n="Honeycomb">Honeycomb</option>
+            </select>
+          </label>
+          <div class="cal-actions">
+            <button type="button" class="btn sm primary" id="cal-apply-btn" data-i18n="Apply to my printer">Apply to my printer</button>
+            <span class="cal-status" id="cal-status" role="status"></span>
+          </div>
+        </div>
+      </details>
       <p class="plugins-foot"><span id="calibrate-profile"></span>
         <a id="calibrate-guide" target="_blank" rel="noopener" data-i18n="Full guide">Full guide</a></p>
     </div>
@@ -814,6 +868,9 @@
     <div class="vb-row"><label class="check layers-toggle" data-i18n-title title="Show the horizontal print layers around the part.">
       <input type="checkbox" id="show-layers"><span data-i18n="Show layers">Show layers</span>
     </label></div>
+    <div class="vb-row"><label class="check layers-toggle" data-i18n-title title="Draw pull-off direction arrows beside each support wall so you know which way they snap off.">
+      <input type="checkbox" id="show-removal"><span data-i18n="Show removal arrows">Show removal arrows</span>
+    </label></div>
   </div>
   <!-- Section view (#250): cut the part with a plane to see and draw inside a bore.
        ui/section.js. View only: never reaches the build or the export. -->
@@ -828,6 +885,17 @@
             title="Show the other side of the cut instead.">Flip</button>
     <button type="button" class="btn sm" id="section-reset" data-i18n-title data-i18n="Re-aim"
             title="Aim the cut at the current view again, through the part's centre.">Re-aim</button>
+    <div class="section-layers" id="section-layer-wrap">
+      <div class="vb-row">
+        <button type="button" class="btn sm" id="section-layer-mode" aria-pressed="false" data-i18n="Print layers">Print layers</button>
+        <span class="layer-readout" id="section-layer-readout" hidden></span>
+      </div>
+      <div class="vb-row layer-scrub-row" id="section-layer-controls" hidden>
+        <button type="button" class="btn sm" id="section-layer-down" aria-label="Previous layer">−</button>
+        <input type="range" id="section-layer" min="1" max="1" step="1" value="1" aria-label="Print layer">
+        <button type="button" class="btn sm" id="section-layer-up" aria-label="Next layer">+</button>
+      </div>
+    </div>
   </div>
   <!-- View cube (#350, ui/viewcube.js): turns with the camera; click a face, edge or
        corner to look from there, drag to orbit. The View popover's buttons are the
@@ -1073,6 +1141,13 @@
      window -- the import graph fails as a whole and says nothing else -->
 <!-- Draw: the sway brace a click on the side under the cursor would stand (ui/walls.js
      updateBracePreview) -- its height, or why it can't. Follows the pointer, never takes a click. -->
+<div id="orient-tip" class="orient-tip" role="status" aria-live="polite" hidden>
+  <span id="orient-tip-msg"></span>
+  <div class="orient-tip-actions">
+    <button type="button" class="btn sm primary" id="orient-tip-apply" data-i18n="Rotate to best pose">Rotate to best pose</button>
+    <button type="button" class="btn sm" id="orient-tip-dismiss" data-i18n="Keep mine">Keep mine</button>
+  </div>
+</div>
 <div id="brace-tip" role="status"></div>
 <!-- Draw: why the wall just tried was not placed, by the click (ui/refusetip.js). -->
 <div id="refuse-tip" role="status"></div>

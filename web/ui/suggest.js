@@ -5,19 +5,52 @@ import { t, tn } from './i18n.js';
  */
 import * as THREE from 'three';
 import { suggestOrientations, layerVerdict } from '../orient.js';
+import { pickOrientNudge, ORIENT_NUDGE_MAX_FACES, ORIENT_NUDGE_MIN_OVER } from '../orient-nudge.js';
 import { el } from './dom.js';
 import { addBadge } from './toolbar.js';
 import { histPush } from './history.js';
-import { part, topology, threshold, shade } from './part.js';
+import { part, topology, threshold, lastResult, shade } from './part.js';
 import { materialDensity } from './settings.js';
-import { lastBuilt, supportTunables } from './finbuild.js';
+import { lastBuilt, builtRequest, supportTunables } from './finbuild.js';
 import { fmtGrams } from './readout.js';
 
 const _sm4 = new THREE.Matrix4();
 let suggestions = [];
+let bgTimer = null, bgCancel = null, nudgeCandidate = null, nudgeInfo = null;
+
+/** Hide the proactive orientation tip and cancel any background check in flight. */
+export function hideOrientNudge() {
+  if (bgTimer !== null) { clearTimeout(bgTimer); bgTimer = null; }
+  if (bgCancel) { const c = bgCancel; bgCancel = null; c(); }
+  nudgeCandidate = null;
+  nudgeInfo = null;
+  const tip = el('orient-tip');
+  if (tip) tip.hidden = true;
+}
+
+function showOrientNudge(nudge, curGrams) {
+  const tip = el('orient-tip');
+  const msg = el('orient-tip-msg');
+  if (!tip || !msg) return;
+  if (nudge.kind === 'free') {
+    msg.textContent = curGrams != null && curGrams >= 0.2
+      ? t('Tip: Rotating this part prints support-free ({cur} g → 0 g)!', { cur: fmtGrams(curGrams) })
+      : t('Tip: Rotating this part prints support-free (0 g)!');
+  } else {
+    msg.textContent = nudge.currentGrams != null
+      ? t('Tip: Rotating this part cuts supports from {cur} g → {best} g (−{pct}%)', {
+        cur: fmtGrams(nudge.currentGrams),
+        best: fmtGrams(nudge.bestGrams),
+        pct: nudge.savedPct,
+      })
+      : t('Tip: Rotating this part cuts overhangs by {pct}%', { pct: nudge.savedPct });
+  }
+  tip.hidden = false;
+}
 
 /** Turn the part to a suggested pose. `rot` is a column-major 3x3. */
 export function applySuggestion(rot) {
+  hideOrientNudge();
   histPush();
   // Matrix4.set takes ROW-major args; rot is column-major (THREE.Matrix3 order).
   _sm4.set(rot[0], rot[3], rot[6], 0,
@@ -141,6 +174,7 @@ export function hideSuggestions() {
   // A ranking still running belongs to what is being cleared (a new part, an undo,
   // a reset): drop it, so its list doesn't pop up after the action that cleared it.
   cancelRanking?.();
+  hideOrientNudge();
   el('suggest-list').hidden = true;
   el('suggest-list').replaceChildren();
   const note = el('suggest-note');
@@ -152,7 +186,32 @@ export function hideSuggestions() {
  *  highlighted row stands for, so drop the highlight. The ranking doesn't depend
  *  on the pose, so the list stays and any row can still be clicked. */
 export function clearSuggestionMark() {
+  hideOrientNudge();
   for (const r of el('suggest-list').children) r.classList.remove('active');
+}
+
+function populateSuggestions(candidates, confidence, curBore) {
+  suggestions = candidates;
+  suggestCurBore = curBore;
+  if (!candidates.length || confidence === 'none') {
+    el('suggest-list').hidden = true;
+    el('suggest-note').textContent = confidence === 'none'
+      ? t('No printable orientation: this part balances on a point at every angle.')
+      : t('Nothing to suggest for this part.');
+  } else {
+    renderSuggestions();
+    // Lead with the win when the best pose needs no support (or clears every
+    // bore); otherwise fall back to the honest confidence line.
+    const note = el('suggest-note');
+    const verdict = candidates[0].seating === 'point' ? null : noSupportVerdict(candidates[0]);
+    if (verdict) {
+      note.textContent = verdict.note;
+      note.className = 'hint good';
+    } else {
+      note.textContent = t('Click a pose to turn the part.');
+      note.className = 'hint';
+    }
+  }
 }
 
 /**
@@ -165,7 +224,7 @@ export function clearSuggestionMark() {
  */
 let rankId = 0;
 let cancelRanking = null;   // drops the ranking in flight; it then resolves to null
-function rankPoses(topo, thr, onProgress) {
+function rankPoses(topo, thr, onProgress, { allowInline = true, setCancel } = {}) {
   let cancelled = false;
   const inline = () => new Promise((resolve, reject) => {
     // let the button repaint before the solve blocks the thread
@@ -177,16 +236,35 @@ function rankPoses(topo, thr, onProgress) {
   let w = null;
   try {
     w = new Worker(new URL('../suggestworker.js', import.meta.url), { type: 'module' });
-  } catch { /* no Worker here: rank inline */ }
+  } catch { /* no Worker here: rank inline if allowed */ }
   const id = ++rankId;
+  const register = setCancel ?? ((fn) => { cancelRanking = fn; });
   return new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (setCancel) setCancel(null, cancel);
+      else if (cancelRanking === cancel) cancelRanking = null;
+    };
+    const finish = (v) => {
+      if (settled) return;
+      settled = true;
+      done();
+      w?.terminate();
+      w = null;
+      resolve(v);
+    };
     const cancel = () => { cancelled = true; finish(null); };
-    const done = () => { if (cancelRanking === cancel) cancelRanking = null; };
-    const finish = (v) => { done(); w?.terminate(); resolve(v); };
     // inline stays cancellable until it runs: it checks `cancelled` first
     // the inline run reports no progress: drop a stale "Ranking… 40%" first
-    const fallBack = () => { w?.terminate(); w = null; onProgress?.(null); resolve(inline().finally(done)); };
-    cancelRanking = cancel;
+    const fallBack = () => {
+      w?.terminate(); w = null;
+      if (!allowInline) { finish(null); return; }
+      if (settled) return;
+      settled = true;
+      onProgress?.(null);
+      resolve(inline().finally(done));
+    };
+    register(cancel);
     if (!w) { fallBack(); return; }
     w.onmessage = (e) => {
       if (e.data.id !== id) return;
@@ -201,6 +279,7 @@ function rankPoses(topo, thr, onProgress) {
     delete topoMsg._insideGrid;
     delete topoMsg.vid;         // islands.js's too: the engine never reads it (19 MB at 1.5M faces)
     delete topoMsg._vgraph;    // islands.js's vertex graph: page-only, and big
+    delete topoMsg._faceAdj;   // counterbore.js's face adjacency: page-only
     try {
       w.postMessage({ id, topology: topoMsg, threshold: thr, tunables: supportTunables() });
     } catch (err) {
@@ -212,6 +291,8 @@ function rankPoses(topo, thr, onProgress) {
 
 el('suggest-orient').addEventListener('click', () => {
   if (!part || !topology) return;
+  // Cancel any background auto-orient worker first so two suggest workers never race.
+  hideOrientNudge();
   const btn = el('suggest-orient');
   btn.disabled = true; btn.textContent = t('Ranking…');
   const topo = topology;
@@ -222,28 +303,7 @@ el('suggest-orient').addEventListener('click', () => {
   rankPoses(topo, threshold, progress).then((ranked) => {
     // cancelled (hideSuggestions), or a different part was loaded while it ranked
     if (!ranked || topo !== topology) return;
-    const { candidates, confidence } = ranked;
-    suggestions = candidates;
-    suggestCurBore = curBore;
-    if (!candidates.length || confidence === 'none') {
-      el('suggest-list').hidden = true;
-      el('suggest-note').textContent = confidence === 'none'
-        ? t('No printable orientation: this part balances on a point at every angle.')
-        : t('Nothing to suggest for this part.');
-    } else {
-      renderSuggestions();
-      // Lead with the win when the best pose needs no support (or clears every
-      // bore); otherwise fall back to the honest confidence line.
-      const note = el('suggest-note');
-      const verdict = candidates[0].seating === 'point' ? null : noSupportVerdict(candidates[0]);
-      if (verdict) {
-        note.textContent = verdict.note;
-        note.className = 'hint good';
-      } else {
-        note.textContent = t('Click a pose to turn the part.');
-        note.className = 'hint';
-      }
-    }
+    populateSuggestions(ranked.candidates, ranked.confidence, curBore);
   }).catch((err) => {
     console.error('Suggest orientation failed', err);
   }).finally(() => {
@@ -251,8 +311,72 @@ el('suggest-orient').addEventListener('click', () => {
   });
 });
 
+el('orient-tip-apply')?.addEventListener('click', () => {
+  if (!nudgeCandidate) return;
+  const rot = nudgeCandidate.rot;
+  hideOrientNudge();
+  applySuggestion(rot);
+  const list = el('suggest-list');
+  if (list) {
+    for (const r of list.children) r.classList.remove('active');
+    list.children[0]?.classList.add('active');
+  }
+});
+el('orient-tip-dismiss')?.addEventListener('click', hideOrientNudge);
+
+const setBgCancel = (fn, prev) => {
+  if (fn !== null) bgCancel = fn;
+  else if (bgCancel === prev) bgCancel = null;
+};
+
+function scheduleAutoOrientCheck() {
+  hideOrientNudge();
+  if (
+    !part || !topology || !lastResult
+    || topology.nFaces > ORIENT_NUDGE_MAX_FACES
+    || lastResult.regions.length === 0
+    || lastResult.overArea < ORIENT_NUDGE_MIN_OVER
+  ) return;
+  const topo = topology, res = lastResult, thr = threshold;
+  bgTimer = setTimeout(() => {
+    bgTimer = null;
+    const list = el('suggest-list'), btn = el('suggest-orient');
+    if (topo !== topology || lastResult !== res || !list?.hidden || btn?.disabled) return;
+    rankPoses(topo, thr, null, { allowInline: false, setCancel: setBgCancel }).then((ranked) => {
+      if (!ranked || topo !== topology || lastResult !== res) return;
+      const listNow = el('suggest-list'), btnNow = el('suggest-orient');
+      if (!listNow?.hidden || btnNow?.disabled) return;
+      const { candidates, confidence } = ranked;
+      if (!candidates.length || confidence === 'none') return;
+      const curBuilt = builtRequest()?.built ?? null;
+      const curBore = (curBuilt?.props ?? []).filter((q) => q.inBore).length;
+      // Cache and populate the Suggest list silently (leaving #suggest-pop folded)
+      // so opening Suggest later is instant.
+      populateSuggestions(candidates, confidence, curBore);
+      const curGrams = curBuilt?.volume > 0 ? curBuilt.volume * materialDensity / 1000 : null;
+      const bestGrams = candidates[0]?.volume != null ? candidates[0].volume * materialDensity / 1000 : null;
+      const nudge = pickOrientNudge({
+        currentOverArea: res.overArea,
+        currentRegions: res.regions.length,
+        currentGrams: curGrams,
+        best: candidates[0],
+        bestGrams,
+      });
+      if (!nudge) return;
+      nudgeCandidate = candidates[0];
+      nudgeInfo = { nudge, curGrams };
+      showOrientNudge(nudge, curGrams);
+    }).catch(() => { /* silent background check */ });
+  }, 400);
+}
+document.addEventListener('partchange', scheduleAutoOrientCheck);
+
 // Its badge in the view toolbar (toolbar.js): folding the popover keeps the list
 // (and the ranking) intact, so reopening it shows the same poses.
 addBadge('suggest-badge', { pop: 'suggest-pop' });
 
-window.addEventListener('languagechange', () => { const btn = el('suggest-orient'); if (btn) btn.textContent = btn.classList.contains('open') ? t('Suggest orientation ▾') : t('Suggest orientation'); });
+window.addEventListener('languagechange', () => {
+  const btn = el('suggest-orient');
+  if (btn) btn.textContent = btn.classList.contains('open') ? t('Suggest orientation ▾') : t('Suggest orientation');
+  if (nudgeInfo) showOrientNudge(nudgeInfo.nudge, nudgeInfo.curGrams);
+});

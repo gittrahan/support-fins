@@ -127,6 +127,93 @@ async function fetchEstimates() {
   } catch { /* offline: the downloads still work, just without estimates */ }
 }
 
+const PAD_GAP_CHOICES = ['0', '0.12', '0.15', '0.2', '0.25', '0.3'];
+
+function nearestPadGap(mm) {
+  let best = '0.12', bestDist = Infinity;
+  for (const choice of PAD_GAP_CHOICES) {
+    const d = Math.abs(Number(choice) - mm);
+    if (d < bestDist) { bestDist = d; best = choice; }
+  }
+  return best;
+}
+
+function syncCalForm() {
+  const angle = el('cal-angle'), gap = el('cal-gap'), grip = el('cal-grip');
+  const padGap = el('cal-pad-gap'), cutout = el('cal-cutout'), status = el('cal-status');
+  if (!angle || !gap || !grip || !padGap || !cutout) return;
+
+  angle.value = el('thr').value;
+  gap.value = el('gap').value;
+
+  if (!el('tines').checked) {
+    grip.value = 'off';
+  } else {
+    const d = el('tine-density').valueAsNumber;
+    grip.value = d <= 25 ? '0' : d >= 75 ? '100' : '50';
+  }
+
+  const padStyle = el('bed-pad').value;
+  if (padStyle === 'auto' || padStyle === 'off') padGap.value = 'auto';
+  else if (padStyle === 'sure') padGap.value = '0';
+  else if (padStyle === 'light') padGap.value = '0.12';
+  else padGap.value = nearestPadGap(el('pad-gap').valueAsNumber);
+
+  cutout.value = el('cutout').value;
+  if (status) status.textContent = '';
+}
+
+function applyCalResults() {
+  const rawAngle = Number(el('cal-angle').value);
+  const angle = Math.round(Math.max(30, Math.min(70, Number.isFinite(rawAngle) ? rawAngle : 45)));
+  el('cal-angle').value = String(angle);
+  const thr = el('thr');
+  thr.value = String(angle);
+  thr.dispatchEvent(new Event('input', { bubbles: true }));
+  thr.dispatchEvent(new Event('change', { bubbles: true }));
+
+  const gap = el('gap');
+  gap.value = el('cal-gap').value;
+  gap.dispatchEvent(new Event('change', { bubbles: true }));
+
+  const gripVal = el('cal-grip').value;
+  const tines = el('tines');
+  tines.checked = gripVal !== 'off';
+  tines.dispatchEvent(new Event('change', { bubbles: true }));
+  if (gripVal !== 'off') {
+    const density = el('tine-density');
+    density.value = gripVal;
+    density.dispatchEvent(new Event('input', { bubbles: true }));
+    density.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  const padVal = el('cal-pad-gap').value;
+  const bedPad = el('bed-pad');
+  if (padVal === 'auto') {
+    bedPad.value = 'auto';
+    bedPad.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (padVal === '0') {
+    bedPad.value = 'sure';
+    bedPad.dispatchEvent(new Event('change', { bubbles: true }));
+  } else {
+    bedPad.value = 'custom';
+    bedPad.dispatchEvent(new Event('change', { bubbles: true }));
+    el('pad-h').value = '0.2';
+    el('pad-grip').value = '0';
+    el('pad-margin').value = '4';
+    const pg = el('pad-gap');
+    pg.value = padVal;
+    pg.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  const cutout = el('cutout');
+  cutout.value = el('cal-cutout').value;
+  cutout.dispatchEvent(new Event('change', { bubbles: true }));
+
+  const status = el('cal-status');
+  if (status) status.textContent = t('Applied to your settings ✓');
+}
+
 function setOpen(open) {
   panel.hidden = !open;
   btn.setAttribute('aria-expanded', String(open));
@@ -136,6 +223,7 @@ function setOpen(open) {
       el(m).hidden = true;
       el(b).setAttribute('aria-expanded', 'false');
     }
+    syncCalForm();
     fetchEstimates();
     list.querySelector('summary')?.focus();
   }
@@ -143,6 +231,12 @@ function setOpen(open) {
 
 el('calibrate-guide').href = GUIDE;
 render();
+
+el('cal-apply-btn')?.addEventListener('click', applyCalResults);
+for (const id of ['cal-angle', 'cal-gap', 'cal-grip', 'cal-pad-gap', 'cal-cutout']) {
+  el(id)?.addEventListener('input', () => { const s = el('cal-status'); if (s) s.textContent = ''; });
+  el(id)?.addEventListener('change', () => { const s = el('cal-status'); if (s) s.textContent = ''; });
+}
 
 btn.addEventListener('click', () => setOpen(panel.hidden));
 for (const other of ['export', 'plugins']) {
