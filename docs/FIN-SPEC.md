@@ -481,6 +481,10 @@ Draw > Gusset, a click on the side, then a click on the overhang.
 
 Station checks see only the stations, so at a step in the underside a wall's slanted edge can run through the part between two of them (1.7 mm deep on a tilted front panel). Every wall Draw or Full coverage places is measured once built: a body point `CUT_DEPTH` = 0.2 mm or more inside the part (exact pierce test, then samples every 0.4 mm on the wall's faces) is a cut. Full coverage rebuilds the line either side, stopping 2 stations short of the cut and parting up to 3 times; Draw refuses and asks for two lines. Contact under 0.2 mm isn't treated as a cut: on a knuckle at X30, 553 of 558 lines that crossed or nearly touched the part were under it, and refusing those cost 11% more bare overhang. The row search skips the measurement, since it throws most builds away; the walls it keeps are measured. Auto is unchanged.
 
+## Hand walls on narrow ledges (Draw) — `web/nudge.js`, `web/paintwalls.js`
+
+A foot is at least `footMin` 1.6 mm either side, so on a ledge 2–4 mm deep most lines were refused as too close to the part (GitHub #526). A straight line or painted stretch refused for that reason alone moves square to itself in 0.25 mm steps, up to 2 mm, to the first place it builds, and only while its whole length is still under the same underside (within 0.75 mm of height a step). The preview shows it where it will stand. A painted wall that would land within `PAINT.clearance` of another wall is refused. A dab that covers less than the 2 mm minimum is widened to it along the painted face.
+
 ## Joined walls and ties (Full coverage) — `web/fins/fill.js`, `web/prop/ties.js`
 
 Not printed yet. A figure's fill walls stood apart, each on its own ("all the fins become
