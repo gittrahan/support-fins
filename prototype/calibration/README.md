@@ -114,8 +114,8 @@ plate can't pass for the kind. Bars on the plate at the left end: 1 FLAT, 2 RIBS
 height where a fingernail first catches; how far the top gives when pushed; snaps off clean.
 If FLAT is clean to the top the plate says nothing: run it faster. `build.js` needs no gen.py.
 - **2026-12-23, Bambu Lab A1:** RIBS best, WAVY close behind and solid, FLAT went bad
-  partway up. The waves' one flaw was looks: rough where the wave runs out into the
-  straight top. So Wavy fins stays off by default and Brace tall walls stays on.
+  partway up. The waves didn't look their best where they go from waved to straight.
+  So Wavy fins stays off by default and Brace tall walls stays on.
 
 ### shim/ -- can a loose sheet on the plate hold a ceiling just above it?
 An underside under about 0.8 mm gets no support: a wall needs more room, and a face under
