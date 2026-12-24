@@ -132,6 +132,32 @@ lays them as boxes. **0.2 mm layers, 0.2 first layer, adaptive layers off, no br
 3-0 and 2-0 are what prints today. Score each: ceiling flat / lines sagging / lines loose;
 shim came out whole / in pieces / welded; stayed on the plate. If 3-0 looks as good as 3-2,
 no shim is needed. Checked in OrcaSlicer 2.5.2 (A1): every pocket slices to the layers above.
+- **2026-12-23:** 4-3 best, a very good ceiling, but a bit hard to take off. 4-2 probably next,
+  though its ceiling was clearly a supported one. So one empty layer over the shim, and
+  the open question is how to get hold of it: `shim-pull/`.
+
+### shim-pull/ -- how do you get a shim out?
+On `shim/` the best shim was a bit hard to take off: 0.6 mm thick, 0.35 mm from the pocket's
+sides, nothing to grab. Same pockets, one empty layer over every shim, six ways to take
+hold. The back three are closed all round; the front three are open at the front edge, as
+where a low underside reaches the part's outline.
+
+| pocket | open - shim layers | the shim |
+|---|---|---|
+| PLAIN | 4-3 | a full sheet, the control |
+| STUB | 4-3 | a sheet with a 3 mm wide stub, 3.2 mm of room each side for needle-nose tips (from underneath; the pocket is 0.8 mm deep) |
+| ZIP | 4-3 | one zig-zag ribbon ending in that stub: it peels off a strip at a time |
+| TAB | 4-3 | a sheet that runs out past the edge into a 12 x 11 x 2 mm finger tab |
+| ZIPTAB | 4-3 | the ribbon, ending in the same finger tab |
+| TAB 3-2 | 3-2 | TAB with a thinner shim, under a ceiling 0.6 mm up |
+
+Score each: came out by fingers / pliers / needed prying; whole or torn; the ceiling, and
+whether it sags where STUB and ZIP leave it bare round the stub (about 9 x 9 mm) or shows
+the ribbon's slots. If a stub is enough, closed pockets can have shims too; if only the
+tabs are, shims are for undersides that reach the outline. No pocket is open at the front without a tab, so TAB against PLAIN
+tests the tab and the open edge together. The engine builds no shim: `build.js` lays them as boxes.
+**0.2 mm layers, 0.2 first layer, adaptive layers off, no brim.** Sliced in OrcaSlicer 2.5.2
+(A1): one empty layer over every shim.
 - **waiting on print.**
 
 ### foot/ -- how should a wall on the part meet the part?
