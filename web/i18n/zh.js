@@ -372,6 +372,8 @@ export default {
   "Lay a face flat": "放平一个面",
   "Click a face to lay it flat — Esc cancels": "点击一个面即可放平 —— 按 Esc 取消",
   "Show layers": "显示层",
+  "Show removal arrows": "显示拆除方向箭头",
+  "An arrow beside each support showing which way it comes off the part.": "每个支撑旁的箭头显示它从零件上取下的方向。",
   "Suggest orientation": "推荐摆位",
   "Suggest orientation ▾": "推荐摆位 ▾",
   "Ranking…": "正在排序…",

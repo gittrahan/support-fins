@@ -73,6 +73,7 @@ const SITE_EXCLUDED = {
   'scale-z-mm': 'the part\'s size is the host\'s (every CAD and slicer scales it)',
   'scale-z-pct': 'the part\'s size is the host\'s (every CAD and slicer scales it)',
   'scale-uniform': 'the part\'s size is the host\'s (every CAD and slicer scales it)',
+  'show-removal': 'site display',
   'show-layers': 'site display', 'highlight-small': 'site display', 'show-islands': 'site display', 'show-rings': 'site display',
   'nav-preset': 'site mouse navigation', 'opts-search': 'site settings search',
   'pad-h': 'Custom pad', 'pad-gap': 'Custom pad', 'pad-grip': 'Custom pad', 'pad-margin': 'Custom pad',

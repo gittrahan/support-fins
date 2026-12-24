@@ -366,6 +366,8 @@ export default {
   "Lay a face flat": "وضع أحد الأوجه على سطح الطباعة",
   "Click a face to lay it flat — Esc cancels": "انقر على أحد الأوجه لوضعه على سطح الطباعة — اضغط Esc للإلغاء",
   "Show layers": "إظهار الطبقات",
+  "Show removal arrows": "إظهار أسهم الإزالة",
+  "An arrow beside each support showing which way it comes off the part.": "سهم بجانب كل دعامة يبيّن اتجاه نزعها عن القطعة.",
   "Suggest orientation": "اقتراح وضعية",
   "Suggest orientation ▾": "اقتراح وضعية ▾",
   "Ranking…": "جارٍ الترتيب…",

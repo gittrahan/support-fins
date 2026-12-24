@@ -338,6 +338,8 @@ export default {
   "Lay a face flat": "Apoiar face na mesa",
   "Click a face to lay it flat — Esc cancels": "Clique numa face para apoiá-la na mesa — Esc cancela",
   "Show layers": "Mostrar camadas",
+  "Show removal arrows": "Mostrar setas de remoção",
+  "An arrow beside each support showing which way it comes off the part.": "Uma seta ao lado de cada suporte mostra para que lado ele sai da peça.",
   "Suggest orientation": "Sugerir orientação",
   "Suggest orientation ▾": "Sugerir orientação ▾",
   "Ranking…": "Classificando…",
