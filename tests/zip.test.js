@@ -103,3 +103,12 @@ Deno.test('zip: an end-of-central-directory signature inside the archive comment
   const entries = await unzip(bytes);
   assert(entries.has('model') && new TextDecoder().decode(entries.get('model')) === 'example', 'archive content is preserved');
 });
+
+Deno.test('zip: an archive with a trailing newline can still be read', async () => {
+  const original = await bytesOf(zipStore([{ name: 'model', data: 'example' }]));
+  const bytes = new Uint8Array(original.length + 1);
+  bytes.set(original);
+  bytes[original.length] = 0x0a;
+  const entries = await unzip(bytes);
+  assert(entries.has('model') && new TextDecoder().decode(entries.get('model')) === 'example', 'archive content is preserved');
+});

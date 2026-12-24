@@ -96,12 +96,11 @@ export function readOBJ(bytes) {
       }
     } else if (key === 'f') {
       if (!cur) start('');
-      const refs = rest.split(/\s+/);
-      if (refs.length < 3) throw new Error(`OBJ face has fewer than three vertices (line ${ln + 1})`);
-      const ix = refs.map((tok) => index(tok, ln + 1));
+      const ix = rest.split(/\s+/).map((tok) => index(tok, ln + 1));
+      if (ix.length < 3) continue;
       // A polygon fans from its first corner: right for the convex faces
       // exporters write (and every triangle and quad that isn't bow-tied).
-      cur.out = grow(cur.out, cur.n + 9 * Math.max(0, ix.length - 2));
+      cur.out = grow(cur.out, cur.n + 9 * (ix.length - 2));
       for (let j = 1; j + 1 < ix.length; j++) {
         for (const a of [ix[0], ix[j], ix[j + 1]]) {
           cur.out[cur.n++] = verts[a]; cur.out[cur.n++] = verts[a + 1]; cur.out[cur.n++] = verts[a + 2];
