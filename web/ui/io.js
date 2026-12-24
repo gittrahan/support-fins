@@ -20,6 +20,8 @@ import { freePlate, currentPlate, returnTo, dropEmptyPlate, isBusy } from './pla
 import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
 import { setHistory } from './history.js';
 import { uiLocked } from './lock.js';
+import { seedBareFromBlockers } from './leavebare.js';
+import { BLOCKER } from '../fins/blockers.js';
 import { enableFinsOnLoad } from './settings.js';
 
 export let importNote = '';
@@ -119,6 +121,13 @@ export function renderImportNote(health = topology?.meshHealth) {
       '{n} negative parts not cut: they are not closed solids', m.uncut));
     if (m.extras) notes.push(tn('kept {n} modifier/support blocker for the 3MF export',
       'kept {n} modifiers/support blockers for the 3MF export', m.extras));
+    if (m.blockers) notes.push(tn('imported {n} painted support blocker as Leave bare, for this way up',
+      'imported {n} painted support blockers as Leave bare, for this way up', m.blockers));
+    if (m.blockersSkipped) notes.push(tn('{n} painted support blocker not applied, so that overhang is supported as usual (Leave bare only takes a whole overhang)',
+      '{n} painted support blockers not applied, so those overhangs are supported as usual (Leave bare only takes a whole overhang)', m.blockersSkipped));
+    if (m.blockersOver) notes.push(tn('{n} painted support blocker not applied: only {most} can be carried over, so that overhang is supported as usual',
+      '{n} painted support blockers not applied: only {most} can be carried over, so those overhangs are supported as usual', m.blockersOver, { most: BLOCKER.most }));
+    if (m.blockersCut) notes.push(t('painted support blockers not applied: cutting the negative parts changed the mesh'));
     if (m.unit && m.unit !== 'millimeter') notes.push(t('converted from {unit} to mm', { unit: m.unit }));
     if (m.session === 'restored') {
       notes.push(m.restored
@@ -171,9 +180,10 @@ export function setImportState(st) {
 /** The part was rescaled (ui/scale.js): the supports a saved session brought back
  *  are gone with it, so the note no longer says they were restored. */
 export function forgetSessionNote() {
-  if (!lastImportMeta?.session) return;
+  if (!lastImportMeta?.session && !lastImportMeta?.blockers) return;
   lastImportMeta.session = null;
   lastImportMeta.restored = null;
+  lastImportMeta.blockers = null;     // the marks start over at a new size, as walls do
   importNote = renderImportNote();
   const noteEl = el('s-import-note');
   if (noteEl) noteEl.textContent = importNote;
@@ -209,6 +219,19 @@ function mergeObjectPositions(objs) {
   let off = 0;
   for (const o of objs) { all.set(o.positions, off); off += o.positions.length; }
   return all;
+}
+
+/** The painted blockers of `objs` as one array per face of the merged part, each the
+ *  share of the face painted (null when none). */
+function mergeSupportBlockers(objs) {
+  if (!objs.some((o) => o.supportBlockers?.length)) return null;
+  const out = new Float32Array(objs.reduce((n, o) => n + o.positions.length / 9, 0));
+  let off = 0;
+  for (const o of objs) {
+    o.supportBlockers?.forEach((f, i) => { out[off + f] = o.supportBlockerShares[i]; });
+    off += o.positions.length / 9;
+  }
+  return out;
 }
 
 /**
@@ -348,6 +371,8 @@ async function parseModel(buffer) {
   // the part's painted/material colours, by triangle, for the 3MF export (#236);
   // the triangles keep their order all the way there
   geometry.userData.colors = mergeColors(cuts.objects);
+  const blockers = mergeSupportBlockers(cuts.objects);
+  if (blockers) geometry.userData.supportBlockers = blockers;
   // A slicer's own parts go back out in the 3MF export, beside the part AS THE FILE
   // HAD IT: the slicer makes the cut again, so moving or deleting a negative part
   // there does what it says, and no paint is lost to the cut (#104).
@@ -380,6 +405,7 @@ async function parseModel(buffer) {
     cut: cuts.cut,
     uncut: cuts.uncut,
     why: cuts.why,
+    blockersCut: cuts.blockersCut,
     unit,
     session: own ? 'pending' : null,
   };
@@ -409,7 +435,10 @@ async function cutChosen(chosen) {
     for (const o of chosen) {
       const c = await cutNegatives(o);
       tally.cut += c.cut; tally.uncut += c.uncut; tally.why ||= c.why;
-      tally.objects.push({ ...o, positions: c.positions, colors: c.colors });
+      // a cut renumbers the faces: the paint no longer says where (said on import)
+      if (c.cut && o.supportBlockers) tally.blockersCut = true;
+      tally.objects.push({ ...o, positions: c.positions, colors: c.colors,
+        supportBlockers: c.cut ? null : o.supportBlockers });
     }
   } finally {
     spinner.classList.remove('show');
@@ -488,6 +517,10 @@ function afterLoad(geometry, name, beside = false) {
     restoredSession = !r.why;
     lastImportMeta.restored = r.n ?? null;
     lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
+  }
+  if (!restoredSession && geometry.userData.supportBlockers) {
+    const { applied, skipped, over } = seedBareFromBlockers(geometry.userData.supportBlockers);
+    if (lastImportMeta) Object.assign(lastImportMeta, { blockers: applied, blockersSkipped: skipped, blockersOver: over });
   }
   importNote = renderImportNote();
   const noteEl = el('s-import-note');

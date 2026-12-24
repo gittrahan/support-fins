@@ -23,7 +23,8 @@ import { el } from './dom.js';
 import { onRest } from './rest.js';
 import { viewport, renderer, scene, camera, meshFrom, ifaceMaterial, raycaster, pointer, clip, MODEL } from './scene.js';
 import { keptHit } from './section.js';
-import { removedIds } from './remove.js';
+import { removedIds, finUnder } from './remove.js';
+import { inFront, selectionKind } from './select.js';
 import { histPush } from './history.js';
 import { updateReadout } from './readout.js';
 import { pickFace } from './pose.js';
@@ -433,8 +434,7 @@ function pickSupport(ev) {
   raycaster.setFromCamera(pointer, camera);
   const hit = keptHit(raycaster.intersectObject(drawnMesh, false));
   if (!hit || hit.faceIndex == null) return null;
-  const onPart = part ? keptHit(raycaster.intersectObject(part, false)) : null;
-  if (onPart && onPart.distance < hit.distance) return null;   // the part is in front
+  if (!inFront(hit, part ? keptHit(raycaster.intersectObject(part, false)) : null)) return null;
   return drawnWalls.find((w) => w.ok && hit.faceIndex >= w.triStart && hit.faceIndex < w.triEnd) ?? null;
 }
 
@@ -451,7 +451,15 @@ export function selectedNote() {
   return t('selected: {what}{tines}. Press Delete or Remove selected to take it out (Esc to keep it)', { what, tines });
 }
 
+const claimWall = selectionKind('wall', () => {
+  if (!selectedWall) return;
+  selectedWall = null;
+  syncSelection();
+  updateReadout(lastBuilt);
+});
+
 export function selectWall(w) {
+  claimWall();
   selectedWall = selectedWall === w ? null : w;   // a second click deselects
   drawMsg = '';
   syncSelection();
@@ -957,7 +965,7 @@ export function drawHover(ev) {
  *  upright side); otherwise it hides its preview and the caller's hover runs. */
 export function braceHover(ev) {
   const hit = pickFace(ev);
-  if (hit && swayHit(hit)) {
+  if (hit && swayHit(hit) && !finUnder(ev)) {
     updateBracePreview(hit, ev);
     renderer.domElement.style.cursor = 'crosshair';
     return true;
@@ -1000,8 +1008,10 @@ export function dropBracePreview() {
 export function braceClick(e) {
   const sup = pickSupport(e);
   if (sup) { selectWall(sup); return true; }
+  if (finUnder(e)) return false;   // a fin in front of the side: the click selects it
   const hit = pickFace(e);
   if (!hit || !swayHit(hit)) return false;
+  claimWall();                     // an auto fin's selection goes with the click
   if (selectedWall) { selectedWall = null; syncSelection(); }
   placeSway(hit);
   return true;

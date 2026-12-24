@@ -437,6 +437,15 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
   font-weight: 600;
 }
 .btn.primary:hover { background: #6cb5ff; color: #06121f; }
+.btn.warn {
+  border-color: color-mix(in srgb, #ffb454 70%, transparent);
+  color: #ffb454;
+}
+.btn.warn:hover {
+  border-color: #ffb454;
+  background: #ffb454;
+  color: #06121f;
+}
 /* Active fins indicator: subtle green tint so Export's solid blue .primary leads. */
 #fins-toggle.on {
   border-color: color-mix(in srgb, #59d98e 55%, transparent);
@@ -531,6 +540,63 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
   border-radius: 8px;
   background: color-mix(in srgb, var(--panel) 88%, transparent);
   backdrop-filter: blur(6px);
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#stats .card-head {
+  margin-bottom: 7px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+}
+#stats.collapsed,
+#fin-opts.collapsed {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+#stats.collapsed .card-head {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+#stats.collapsed > :not(.card-head),
+#fin-opts.collapsed > :not(.card-head) {
+  display: none;
+}
+.card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-collapse {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.card-collapse:hover {
+  color: var(--accent);
+  border-color: var(--line);
+  background: color-mix(in srgb, #fff 5%, transparent);
 }
 #stats dl {
   display: grid;
@@ -1531,6 +1597,34 @@ body.debug-fps #fps { display: block; }
 }
 #toast[hidden] { display: none; }
 
+/* Direct-click fin selection chip (ui/remove.js): floating pill above #viewbar. */
+.fin-pick-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 7;       /* over the export checklist, which stands in the same place */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid color-mix(in srgb, #ffb454 60%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 6px 24px rgb(0 0 0 / .42);
+}
+.fin-pick-bar > span {
+  color: #ffb454;
+  font-weight: 600;
+}
+@media (max-width: 900px) and (min-width: 601px) {
+  .fin-pick-bar { bottom: 116px; }
+}
 /* Post-export handoff checklist (ui/export.js): floats bottom-center above #viewbar. */
 .handoff {
   position: fixed;
@@ -1666,6 +1760,7 @@ body.debug-fps #fps { display: block; }
   #stats { width: auto; max-width: none; align-self: stretch; }
   #right-rail { top: calc(var(--topbar-h) + var(--chips-h)); left: 14px; bottom: 64px; }
   #fin-opts { width: auto; max-width: none; align-self: stretch; }
+  .card-collapse { width: 32px; height: 32px; font-size: 15px; }
   #status { width: auto; max-width: none; align-self: stretch; }
   #plates {
     top: var(--topbar-h); bottom: auto; left: auto; right: 14px;

@@ -23,6 +23,7 @@ import {
 } from './ui/scene.js';
 import {
   removeActive, cancelRemove, clearFinHover, hoverRemove, clickRemove,
+  clickSelectFin, hasSelectedFin, clearSelectedFin,
 } from './ui/remove.js';
 import { undo, redo } from './ui/history.js';
 import { loadURL } from './ui/io.js';
@@ -226,7 +227,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
   // Lay a face flat -- ONLY when armed via the button. Off by default so a stray
   // viewport click orbits instead of silently discarding a careful rotation.
-  if (layActive()) layClick(e);
+  if (layActive()) { layClick(e); return; }
+
+  // Direct-click fin selection: click an auto fin to highlight and optionally remove it.
+  clickSelectFin(e);
 });
 
 // Cancel an armed mode / wall-in-progress: Escape, or a right-click in the viewport.
@@ -236,6 +240,7 @@ addEventListener('keydown', (e) => {
   if (bareActive()) { cancelBare(); return; }
   if (keepActive()) { cancelKeep(); return; }
   if (layActive()) { cancelLay(); return; }
+  if (hasSelectedFin()) { clearSelectedFin(); return; }
   if (drawActive() && drawStart) {
     clearPreview();
     updateReadout(lastBuilt);
@@ -249,6 +254,7 @@ function cancelArmed() {
   if (bareActive()) { cancelBare(); return; }
   if (keepActive()) { cancelKeep(); return; }
   if (layActive()) { cancelLay(); return; }
+  if (hasSelectedFin()) { clearSelectedFin(); return; }
   if (drawActive() && drawStart) { clearPreview(); updateReadout(lastBuilt); }
 }
 // No browser menu over the viewport while a mode is armed (the orbit controls

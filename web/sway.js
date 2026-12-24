@@ -41,9 +41,11 @@ import { clip, lowestHit, maxSInBox } from './swayhit.js';
 import { cropForRib } from './swaycrop.js';
 import { columnPatch, partSlab } from './swaycolumn.js';
 import { loftExtrude, ribbon, roundedPolygon } from './solids.js';
+import { CUT, cutWall } from './cutout.js';
 import { markSupportRole, recordSupportSolid, separateSupportRoles } from './support-roles.js';
 
 export const SWAY = {
+  cutouts: false,   // cut the ribs with the walls' cutout pattern: off until a cut brace has been test printed
   // which faces take a brace
   maxLeanDeg: 30,     // a face leaning further than this is an overhang or a roof, not a side
   // ...unless it faces UP: the back of a leaning arm (GH #351). A brace placed by hand
@@ -205,6 +207,179 @@ function frameOf(p) {
   const toWorld = (s, uu, z) => [nh.x * s + p.u.x * uu, nh.y * s + p.u.y * uu, z];
   const sOf = (q) => q[0] * nh.x + q[1] * nh.y;
   return { nh, toWorld, sOf };
+}
+
+// Solid margins kept around cutout windows in a sway brace rib (mm):
+// inner chord holds the tines, outer chord carries cross ribs and stiffness,
+// top/bottom rails frame the rib above the foot and below the top edge.
+const SWAY_CUT = {
+  innerChord: 2.2,
+  outerChord: 2.2,
+  topRail: 2.0,
+  botRail: 2.0,
+};
+
+/**
+ * Route a sway rib body through cutout.js cutWall (SWAY.cutouts, with a pattern set).
+ * Converts the rib's (s, z) outline into vertical stations along s (inner edge
+ * toward outer edge) with [zBot(s), zTop(s)] and shifted hole-zone bounds that
+ * preserve >= 2.2 mm inner/outer chords and >= 2.0 mm top/bottom rails.
+ * Returns true if cutWall emitted the cut rib, false to fall back to solid.
+ */
+function cutSwayRib(out, fr, uc, th, H, sIn, sOut, heights, insets) {
+  if (CUT.pattern === 'none' || H <= SWAY.footH + SWAY_CUT.botRail + SWAY_CUT.topRail) return false;
+  const zs = insets.length ? heights : [0, H];
+  const sIns = zs.map((z) => sIn(z));
+  // Require sIn(z) to be quasiconvex (never bulging into +s then dipping back) so
+  // every vertical line s = const intersects the rib in a single [zBot, zTop] span.
+  let rising = false;
+  for (let i = 1; i < sIns.length; i++) {
+    if (sIns[i] > sIns[i - 1] + 1e-6) rising = true;
+    else if (rising && sIns[i] < sIns[i - 1] - 1e-6) return false;
+  }
+  const minPlateau = (arr) => {
+    let best = Infinity, kLo = 0, kHi = 0;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] < best - 1e-9) { best = arr[i]; kLo = kHi = i; }
+      else if (arr[i] <= best + 1e-9) kHi = i;
+    }
+    return { best, kLo, kHi };
+  };
+  const { best: sMin, kLo, kHi } = minPlateau(sIns);
+  const sOut0 = sOut(0), sOutH = sOut(H), slopeOut = (sOutH - sOut0) / H;
+  const sMax = Math.max(sOut0, sOutH);
+  if (sMax - sMin <= 2 * CUT.post + CUT.pitch) return false;
+
+  const evalInner = (curve, cLo, cHi, s, lo, hi) => {
+    if (s < curve[cLo] - 1e-9) return null;
+    for (let i = 0; i < cLo; i++) {
+      const sa = curve[i], sb = curve[i + 1];
+      if (s <= sa + 1e-9) {
+        if (s >= sb - 1e-9 && sa > sb + 1e-9) {
+          const t = Math.max(0, Math.min(1, (sa - s) / (sa - sb)));
+          lo = Math.max(lo, zs[i] + (zs[i + 1] - zs[i]) * t);
+        } else if (s < sb - 1e-9) {
+          lo = Math.max(lo, zs[i + 1]);
+        }
+      }
+    }
+    for (let i = cHi; i < curve.length - 1; i++) {
+      const sa = curve[i], sb = curve[i + 1];
+      if (s <= sb + 1e-9) {
+        if (s >= sa - 1e-9 && sb > sa + 1e-9) {
+          const t = Math.max(0, Math.min(1, (s - sa) / (sb - sa)));
+          hi = Math.min(hi, zs[i] + (zs[i + 1] - zs[i]) * t);
+        } else if (s < sa - 1e-9) {
+          hi = Math.min(hi, zs[i]);
+        }
+      }
+    }
+    return hi > lo + 1e-9 ? [lo, hi] : null;
+  };
+
+  const zSpan = (s) => {
+    let lo = 0, hi = H;
+    if (slopeOut < -1e-9) hi = Math.min(hi, (s - sOut0) / slopeOut);
+    else if (slopeOut > 1e-9) lo = Math.max(lo, (s - sOut0) / slopeOut);
+    else if (s > sOut0 + 1e-9) return null;
+    return evalInner(sIns, kLo, kHi, s, lo, hi);
+  };
+
+  // Shifted inner and outer curves that guarantee >= 2.2 mm perpendicular chords.
+  const segSlope = (j) => (sIns[j + 1] - sIns[j]) / Math.max(1e-9, zs[j + 1] - zs[j]);
+  const sInHole = sIns.map((v, i) => {
+    const g0 = i > 0 ? Math.hypot(1, segSlope(i - 1)) : 1;
+    const g1 = i + 1 < sIns.length ? Math.hypot(1, segSlope(i)) : 1;
+    return v + SWAY_CUT.innerChord * Math.max(g0, g1);
+  });
+  let holeRising = false;
+  for (let i = 1; i < sInHole.length; i++) {
+    if (sInHole[i] > sInHole[i - 1] + 1e-6) holeRising = true;
+    else if (holeRising && sInHole[i] < sInHole[i - 1] - 1e-6) return false;
+  }
+  const { kLo: hKLo, kHi: hKHi } = minPlateau(sInHole);
+  const sOutHole0 = sOut0 - SWAY_CUT.outerChord * Math.hypot(1, slopeOut);
+
+  const holeSpan = (s) => {
+    let lo = SWAY.footH + SWAY_CUT.botRail, hi = H - SWAY_CUT.topRail;
+    if (slopeOut < -1e-9) hi = Math.min(hi, (s - sOutHole0) / slopeOut);
+    else if (slopeOut > 1e-9) lo = Math.max(lo, (s - sOutHole0) / slopeOut);
+    else if (s > sOutHole0 - 1e-9) return null;
+    return evalInner(sInHole, hKLo, hKHi, s, lo, hi);
+  };
+
+  // Trim razor tips where zTop - zBot drops to zero so every station is a clean
+  // non-degenerate cross-section. At the outer toe on the bed (z = 0), stopping at
+  // zTop = min(footH, 0.5) keeps the trimmed sliver strictly inside the foot.
+  let sLo = sMin, sHi = sMax;
+  const hiEnd = zSpan(sHi);
+  if (!hiEnd || hiEnd[1] - hiEnd[0] < 0.5) {
+    if (slopeOut < -1e-9) sHi = sOut0 + slopeOut * Math.min(SWAY.footH, 0.5);
+    else if (slopeOut > 1e-9) sHi = sOut0 + slopeOut * (H - 0.05);
+  }
+  const loEnd = zSpan(sLo);
+  if (!loEnd || loEnd[1] - loEnd[0] < 0.05) {
+    let a = sLo, b = Math.min(sHi, sLo + 0.5);
+    for (let k = 0; k < 20; k++) {
+      const m = (a + b) / 2, sp = zSpan(m);
+      if (sp && sp[1] - sp[0] >= 0.05) b = m;
+      else a = m;
+    }
+    sLo = b;
+  }
+  if (sHi - sLo <= 2 * CUT.post + CUT.pitch) return false;
+
+  // Build station coordinates along s. For a vertical inner edge, leave no station
+  // strictly inside (sLo, sLo + innerChord) so cutWall's snap(CUT.post) lands on
+  // sLo + innerChord, preserving the full 2.2 mm solid inner chord for tines.
+  const vertInner = !insets.length && Math.abs(sIns[sIns.length - 1] - sIns[0]) < 1e-6;
+  const sPostL = sLo + SWAY_CUT.innerChord;
+  const raw = [sLo, sHi];
+  if (sPostL < sHi - 0.5) raw.push(sPostL);
+  const kinks = [sOut0, sOutH, ...sIns];
+  if (Math.abs(slopeOut) > 1e-9) {
+    kinks.push(sOutHole0 + slopeOut * (H - SWAY_CUT.topRail));
+    kinks.push(sOutHole0 + slopeOut * (SWAY.footH + SWAY_CUT.botRail));
+  }
+  for (const x of kinks) {
+    if (x > (vertInner ? sPostL : sLo) + 1e-4 && x < sHi - 1e-4) raw.push(x);
+  }
+  const start = vertInner && sPostL < sHi - 0.5 ? sPostL : sLo;
+  const steps = Math.max(4, Math.ceil((sHi - start) / 1.0));
+  for (let i = 1; i < steps; i++) raw.push(start + (sHi - start) * i / steps);
+  raw.sort((a, b) => a - b);
+  const sList = [];
+  for (const x of raw) if (!sList.length || x - sList[sList.length - 1] > 1e-4) sList.push(x);
+
+  const sx = fr.nh.y, sy = -fr.nh.x;
+  const hw = th / 2;
+  const st = [], full = [];
+  for (const sVal of sList) {
+    const span = zSpan(sVal);
+    if (!span || span[1] - span[0] < 0.04) return false;
+    const [bot, top] = span;
+    const h = top - bot;
+    const ztip = top - Math.min(0.1, h * 0.2);
+    const minBotTip = bot + Math.min(0.1, h * 0.2);
+    const hole = holeSpan(sVal);
+    let botTip, holeTop;
+    if (hole) {
+      botTip = Math.max(minBotTip, Math.min(ztip - 0.02, hole[0] - CUT.rail));
+      holeTop = hole[1] + CUT.rail;
+    } else {
+      botTip = minBotTip;
+      const lo = botTip + CUT.rail;
+      holeTop = lo <= ztip - 0.05 ? lo + CUT.rail : ztip;
+    }
+    const p = [fr.nh.x * sVal + fr.uDir.x * uc, fr.nh.y * sVal + fr.uDir.y * uc];
+    const P = (o, z) => [p[0] + sx * o, p[1] + sy * o, z];
+    // Inset the 0.1 mm top lip by 0.01 mm so cutWall's 6-vertex top-band cap is
+    // strictly convex (no collinear zero-area fan triangle on the end caps).
+    const tipHalf = Math.max(0.05, hw - 0.01);
+    full.push([P(+hw, bot), P(+hw, top), P(-hw, top), P(-hw, bot)]);
+    st.push({ p, sx, sy, top, ztip, holeTop, tipHalf, sh: hw, bot, botTip, taperBot: false });
+  }
+  return cutWall(st, full, out, { th, tip: Math.max(0.1, th - 0.02), minStations: 3 });
 }
 
 /**
@@ -469,14 +644,16 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
 
   const out = [];
   const P = (s, z, uu) => fr.toWorld(s, uu, z);
-  if (insets.length) {
-    const local = [];
-    ribbon(heights.map((z) => [P(sIn(z), z, uc - th / 2), P(sOut(z), z, uc - th / 2),
-                              P(sOut(z), z, uc + th / 2), P(sIn(z), z, uc + th / 2)]), local);
-    pushSolid(local, out);
-  } else {
-    prism([[sIn(0), 0], [sOut(0), 0], [sOut(H), H], [sIn(H), H]],
-          uc - th / 2, uc + th / 2, P, out);
+  if (!SWAY.cutouts || CUT.pattern === 'none' || !cutSwayRib(out, fr, uc, th, H, sIn, sOut, heights, insets)) {
+    if (insets.length) {
+      const local = [];
+      ribbon(heights.map((z) => [P(sIn(z), z, uc - th / 2), P(sOut(z), z, uc - th / 2),
+                                P(sOut(z), z, uc + th / 2), P(sIn(z), z, uc + th / 2)]), local);
+      pushSolid(local, out);
+    } else {
+      prism([[sIn(0), 0], [sOut(0), 0], [sOut(H), H], [sIn(H), H]],
+            uc - th / 2, uc + th / 2, P, out);
+    }
   }
   const footPoly = [[sFootIn, uc - footHalfW], [sFootOut, uc - footHalfW], [sFootOut, uc + footHalfW], [sFootIn, uc + footHalfW]];
   prism(S.roundFeet ? roundedPolygon(footPoly, footHalfW) : footPoly,

@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { el } from './dom.js';
 import { scene, renderer, camera, raycaster, pointer, meshFrom, clip, MODEL } from './scene.js';
 import { keptHit } from './section.js';
+import { inFront, selectionKind } from './select.js';
 import { setGizmo } from './pose.js';
 import { part, updateFit } from './part.js';
 import { finsVisible, autoLike, drawAugment, setDrawAugment, syncAugmentUI } from './settings.js';
@@ -39,12 +40,21 @@ let removedBy = new Map();          // id -> the removed sig it matched (ui/fink
 export let removeMode = false;      // armed: hover highlights a fin red, click removes it
 let hoverFinMesh = null;     // red translucent overlay of the fin under the pointer
 let hoverFinId = null;       // id of the fin hoverFinMesh currently draws (rebuild cache)
+let selectedFin = null;      // directly clicked auto fin (outside removeMode)
+let selectedFinMesh = null;  // amber translucent overlay of the selected fin
 let triToFin = [];           // filtered finMesh triangle index → finRecords index
 
 // Red hover overlay for the fin a removal click would drop. Same depth/offset
 // trick as hoverFace so it reads on top of the green fin mesh.
 const hoverFinMaterial = new THREE.MeshStandardMaterial({
   color: 0xff4d4d, roughness: 0.6, metalness: 0.0, transparent: true, opacity: 0.55,
+  side: THREE.DoubleSide, depthTest: true, polygonOffset: true,
+  polygonOffsetFactor: -4, polygonOffsetUnits: -4, clippingPlanes: clip,
+});
+
+// Amber highlight overlay for a directly clicked fin (outside removeMode).
+const selectedFinMaterial = new THREE.MeshStandardMaterial({
+  color: 0xffb454, roughness: 0.6, metalness: 0.0, transparent: true, opacity: 0.65,
   side: THREE.DoubleSide, depthTest: true, polygonOffset: true,
   polygonOffsetFactor: -4, polygonOffsetUnits: -4, clippingPlanes: clip,
 });
@@ -64,6 +74,7 @@ function rebuildFinMesh() {
   if (!lastBuilt) return;
   matchRecords();
   clearFinHover();   // ids may shift after a rebuild; force the next hover to redraw
+  clearSelectedFin();
   const { tris, map } = keptTriangles(lastBuilt.triangles, finRecords, removedIds);
   triToFin = map;
   setFinTris(tris);
@@ -82,6 +93,8 @@ function pickFin(ev) {
   raycaster.setFromCamera(pointer, camera);
   const hit = keptHit(raycaster.intersectObject(finMesh, false));
   if (!hit || hit.faceIndex == null) return null;
+  // the part is cast only on a fin hit: it is the slow one, and this runs per pointer move
+  if (!inFront(hit, part ? keptHit(raycaster.intersectObject(part, false)) : null)) return null;
   const fi = triToFin[hit.faceIndex];
   return fi != null ? finRecords[fi] : null;
 }
@@ -112,6 +125,7 @@ function beginRemove() {
   setMove(false);      // its press would take the fin click
   cancelBare();        // the pointer modes are exclusive
   cancelKeep();
+  clearSelectedFin();
   removeMode = true;
   clearPreview();
   setGizmo();
@@ -122,13 +136,72 @@ function beginRemove() {
 export function cancelRemove() {
   removeMode = false;
   clearFinHover();
+  clearSelectedFin();
   renderer.domElement.style.cursor = '';
   setGizmo();
   syncRemoveUI();
 }
 
 // a live Full build (ui/lock.js) disarms Remove: the fins it would drop are being replaced
-onLockChange((locked) => { if (locked && removeMode) cancelRemove(); });
+onLockChange((locked) => {
+  if (!locked) return;
+  if (removeMode) cancelRemove();
+  if (selectedFin) clearSelectedFin();
+});
+
+/** A click here would select an auto fin (so it is not the brace tool's). */
+export const finUnder = (ev) => finsVisible && autoLike() && !removeMode && !!pickFin(ev);
+
+const claimFin = selectionKind('fin', () => clearSelectedFin());
+
+export const hasSelectedFin = () => !!selectedFin;
+
+/** Clear direct-click fin selection, overlay mesh, and floating action chip. */
+export function clearSelectedFin() {
+  if (selectedFinMesh) {
+    scene.remove(selectedFinMesh);
+    selectedFinMesh.geometry.dispose();
+    selectedFinMesh = null;
+  }
+  selectedFin = null;
+  const bar = el('fin-pick-bar');
+  if (bar) bar.hidden = true;
+}
+
+/** Direct-click selection (outside removeMode): click an auto fin to highlight it
+ *  in amber and surface a one-click removal chip. */
+export function clickSelectFin(ev) {
+  if (!finsVisible || !autoLike() || removeMode || !finMesh) return false;
+  const rec = pickFin(ev);
+  if (rec) {
+    if (selectedFin?.id === rec.id) {
+      clearSelectedFin();
+      return true;
+    }
+    clearSelectedFin();
+    claimFin();
+    selectedFin = rec;
+    selectedFinMesh = meshFrom(finTrisForRecord(rec), selectedFinMaterial);
+    selectedFinMesh?.layers.disable(MODEL);
+    const bar = el('fin-pick-bar');
+    if (bar) bar.hidden = false;
+    return true;
+  }
+  if (selectedFin) clearSelectedFin();
+  return false;
+}
+
+/** Remove the currently direct-selected fin, recording an undo step. */
+export function removeSelectedFin() {
+  if (!selectedFin || !selectedFin.sig) return;
+  histPush();
+  let sig = selectedFin.sig;
+  for (let n = 1; removedSigs.has(sig); n++) sig = `${selectedFin.sig}~${n}`;
+  removedSigs.add(sig);
+  clearSelectedFin();
+  rebuildFinMesh();
+  syncRemoveUI();
+}
 
 /** Drop the red hover overlay. */
 export function clearFinHover() {
@@ -176,6 +249,7 @@ export function clickRemove(ev) {
  * Returns the KEPT triangles -- the fin mesh shows the filtered set.
  */
 export function adoptFins(built) {
+  clearSelectedFin();
   finRecords = assignKeys((built.fins ?? []).map((f) => ({ ...f })));
   matchRecords();
   const { tris, map } = keptTriangles(built.triangles, finRecords, removedIds);
@@ -193,11 +267,13 @@ function matchRecords() {
 
 /** No auto fins on screen (fins off, or Draw mode): no records to pick from. */
 export function forgetFins() {
+  clearSelectedFin();
   finRecords = []; triToFin = []; removedIds = new Set(); removedBy = new Map();
 }
 
 /** A new part: signatures can coincidentally match a different model's fins. */
 export function resetRemovals() {
+  clearSelectedFin();
   removedSigs = new Set();
   removedIds = new Set();
   removedBy = new Map();
@@ -205,6 +281,7 @@ export function resetRemovals() {
 
 /** Undo/redo: put back a snapshot's removals, disarmed. */
 export function restoreRemovals(sigs) {
+  clearSelectedFin();
   removedSigs = new Set(sigs ?? []);
   removeMode = false;
 }
@@ -212,6 +289,16 @@ export function restoreRemovals(sigs) {
 el('remove-fins-toggle').addEventListener('click', () => {
   if (removeMode) cancelRemove();
   else beginRemove();
+});
+el('fin-pick-remove')?.addEventListener('click', () => removeSelectedFin());
+el('fin-pick-cancel')?.addEventListener('click', () => clearSelectedFin());
+addEventListener('keydown', (e) => {
+  if (!selectedFin) return;
+  if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+  const target = e.target;
+  if (target instanceof Element && (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.closest('[contenteditable]'))) return;
+  e.preventDefault();
+  removeSelectedFin();
 });
 el('restore-fins').addEventListener('click', () => {
   // Restore only THIS orientation's removals: drop the sigs that matched a fin in

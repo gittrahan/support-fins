@@ -253,6 +253,7 @@ export function analyze(topo, thresholdDeg = DEFAULT_THRESHOLD, rot = IDENTITY3)
 
   return {
     over, kept, onBed, regions,
+    up: [rot[2], rot[5], rot[8]],   // print +z in the part's frame (fins/leavebare.js)
     rawRegionCount: raw.length,
     overArea, bedArea, overFaceCount,
     // where the rotated part sits, so the caller can drop it onto the plate

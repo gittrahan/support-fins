@@ -239,8 +239,11 @@
      scrolls, so a short window can't push the card under the toolbar. -->
 <div id="left-rail">
 <aside id="stats" hidden>
+  <div class="card-head">
+    <span class="card-title" id="s-name">—</span>
+    <button type="button" class="card-collapse" id="stats-collapse" aria-expanded="true" data-i18n-title title="Collapse part stats">▾</button>
+  </div>
   <dl>
-    <dt data-i18n="File">File</dt>             <dd id="s-name">—</dd>
     <dt data-i18n="Triangles">Triangles</dt>        <dd id="s-tris">—</dd>
     <dt data-i18n="Size">Size</dt>             <dd id="s-bbox">—</dd>
     <dt data-i18n="Volume">Volume</dt>           <dd id="s-fit">—</dd>
@@ -296,6 +299,7 @@
      a second row on narrower screens: the act of turning fins on moved every
      other control out from under the pointer. -->
 <aside id="fin-opts" hidden>
+  <div class="card-head"><span class="card-title" data-i18n="Support options">Support options</span><button type="button" class="card-collapse" id="opts-collapse" aria-expanded="true" data-i18n-title title="Collapse options">▾</button></div>
   <!-- Settings search (local issue 42, ui/search.js): narrows the panel to the
        settings whose name matches, opening the sections they're folded in. -->
   <div class="opts-search">
@@ -321,6 +325,16 @@
       <span class="printer-txt" id="sum-printer"></span>
       <span class="printer-edit"><span class="when-shut" data-i18n="Edit">Edit</span><span class="when-open" data-i18n="Done">Done</span></span>
     </summary>
+    <label class="fld row" data-i18n-title title="Your slicer. Sets 3MF compatibility automatically.">
+      <span data-i18n="Slicer">Slicer</span><select id="slicer">
+        <option value="bambu" selected>Bambu Studio</option>
+        <option value="orca">OrcaSlicer</option>
+        <option value="prusa3">PrusaSlicer 3</option>
+        <option value="prusa2">PrusaSlicer 2</option>
+        <option value="cura">Cura</option>
+        <option value="other" data-i18n="Other">Other</option>
+      </select>
+    </label>
     <!-- Nozzle: the support widths scale from their 0.4 numbers (web/nozzle.js) so a
          0.6 or 0.8 nozzle doesn't drop the tines or lay the wall as one line. -->
     <label data-tip-pic="nozzle" class="fld row" id="nozzle-fld" data-i18n-title title="Your printer's nozzle diameter. The walls, contact tips and tines are sized in nozzle lines, so they widen for a bigger nozzle and the tines narrow for a smaller one.">
@@ -1133,6 +1147,7 @@
      window -- the import graph fails as a whole and says nothing else -->
 <!-- Draw: the sway brace a click on the side under the cursor would stand (ui/walls.js
      updateBracePreview) -- its height, or why it can't. Follows the pointer, never takes a click. -->
+<div id="fin-pick-bar" class="fin-pick-bar" role="status" hidden><span data-i18n="Fin selected">Fin selected</span><button type="button" class="btn sm warn" id="fin-pick-remove" data-i18n="Remove fin">Remove fin</button><button type="button" class="btn sm" id="fin-pick-cancel" data-i18n="Cancel">Cancel</button></div>
 <div id="export-handoff" class="handoff" role="status" aria-live="polite" hidden>
   <div class="handoff-head">
     <strong id="handoff-title"></strong>

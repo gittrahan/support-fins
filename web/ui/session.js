@@ -67,10 +67,19 @@ export function sessionOf(partTris, model = liveModel()) {
                                     : { a: at(d.a), b: at(d.b), ...(d.m ? { m: at(d.m) } : {}), ...(d.under ? { under: true } : {}) }),
     removed: [...model.removed],
     // Leave bare's marks (ui/leavebare.js): points on the part, as a wall's ends are
-    ...(model.bare?.length ? { bare: model.bare.map((p) => at({ x: p[0], y: p[1], z: p[2] })) } : {}),
+    ...bareOf(model.bare ?? [], at),
     // Keep out's areas (ui/keepout.js): their corners; up is the plate's, as exported
     ...(model.keep?.length ? { keep: model.keep.map((a) => a.corners.map((p) => at({ x: p[0], y: p[1], z: p[2] }))) } : {}),
   };
+}
+
+/** `bare` (points) and `blockers` (painted blockers' marks, fins/blockers.js, two
+ *  points and an area: a key of their own, so an older page still reads the rest). */
+function bareOf(marks, at) {
+  const xyz = (p, i = 0) => at({ x: p[i], y: p[i + 1], z: p[i + 2] });
+  const bare = marks.filter((p) => p.length === 3).map((p) => xyz(p));
+  const blockers = marks.filter((p) => p.length === 7).map((p) => [...xyz(p), ...xyz(p, 3), p[6]]);
+  return { ...(bare.length ? { bare } : {}), ...(blockers.length ? { blockers } : {}) };
 }
 
 /** Which of a 3MF's objects is the part a session was saved with: the export names
@@ -114,6 +123,7 @@ function readable(s) {
   if (s.finsVisible !== undefined && typeof s.finsVisible !== 'boolean') return false;
   if (s.removed !== undefined && !(Array.isArray(s.removed) && s.removed.every((x) => typeof x === 'string'))) return false;
   if (s.bare !== undefined && !(Array.isArray(s.bare) && s.bare.every(point))) return false;
+  if (s.blockers !== undefined && !(Array.isArray(s.blockers) && s.blockers.every((a) => Array.isArray(a) && a.length === 7 && a.every(Number.isFinite)))) return false;
   if (s.keep !== undefined && !(Array.isArray(s.keep) && s.keep.every((c) => Array.isArray(c) && c.length === 4 && c.every(point)))) return false;
   return Array.isArray(s.walls ?? []) && (s.walls ?? []).every((w) =>
     w && point(w.a) && (w.kind === 'sway' || (w.kind === 'gusset' && point(w.b) && point(w.n)) || (w.kind === undefined && point(w.b) && (w.m === undefined || point(w.m)))));
@@ -169,7 +179,7 @@ export function restoreSession(s, beside = false) {
     } else walls.push({ a: vec(w.a), b: vec(w.b), ...(w.m ? { m: vec(w.m) } : {}), ...(w.under === true ? { under: true } : {}), ok: false, info: null });
   }
   restoreState({
-    quat: [0, 0, 0, 1], walls, load: null, removedSigs: s.removed ?? [], bareMarks: s.bare ?? [],
+    quat: [0, 0, 0, 1], walls, load: null, removedSigs: s.removed ?? [], bareMarks: [...(s.bare ?? []), ...(s.blockers ?? [])],
     keepAreas: (s.keep ?? []).map((corners) => ({ corners, up: [0, 0, 1] })),
     finMode: beside ? finMode : s.finMode ?? finMode,
     finsVisible: beside ? finsVisible : s.finsVisible ?? true, drawAugment: false,

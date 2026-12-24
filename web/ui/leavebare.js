@@ -25,8 +25,9 @@ import { clearPreview, syncDrawControls } from './walls.js';
 import { histPush } from './history.js';
 import { setMove } from './move.js';
 import { bareMask, overhangPatches } from '../fins/leavebare.js';
+import { blockerMarks } from '../fins/blockers.js';
 
-export let bareMarks = [];       // [[x, y, z]], points on the part in its own frame
+export let bareMarks = [];       // [[x, y, z]], points on the part in its own frame (7 numbers: fins/blockers.js)
 export let bareMode = false;     // armed: hover lights an overhang, click marks or unmarks it
 let refresh = () => {};          // rebuild the fins (ui/finbuild.js refreshFins, set by app.js)
 export function setBareRefresh(fn) { refresh = fn; }
@@ -169,6 +170,23 @@ export function resetBare() {
 export function restoreBare(marks) {
   bareMarks = (marks ?? []).map((p) => [...p]);
   if (bareMode) cancelBare();
+}
+
+/**
+ * Seed Leave bare from a 3MF's painted support blockers (`painted`: per face of the
+ * part setPart just loaded, the share of it painted). Only patches painted all over
+ * are carried (fins/blockers.js); returns { applied, skipped } patch counts. No undo
+ * entry: it is part of the load.
+ */
+export function seedBareFromBlockers(painted) {
+  if (!topology || !lastResult || painted.length !== topology.nFaces) return { applied: 0, skipped: 0, over: 0 };
+  const { marks, skipped, over } = blockerMarks(topology, lastResult, painted);
+  if (marks.length) {
+    bareMarks = marks;
+    paintOverhangs();
+    if (finsVisible) refresh();
+  }
+  return { applied: marks.length, skipped, over };
 }
 
 // A live Full build (ui/lock.js) leaves it armed, unlike Remove fins (whose fins
