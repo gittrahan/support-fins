@@ -754,4 +754,5 @@ export default {
   "{n} left bare": {"other": "{n} 个不加支撑"},
   "none: every overhang is marked Leave bare": "无：每个悬垂都已标记为不加支撑",
   "{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it": {"other": "{n} 个标记为不加支撑的悬垂将在无支撑下打印（{area} mm²）— 用“不加支撑”再次点击即可为其添加支撑"},
+  "red cones": "红色锥标",
 };
