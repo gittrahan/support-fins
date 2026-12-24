@@ -93,13 +93,18 @@ Deno.test('obj: inline comments, CR-only lines and `\\` continuations read', () 
   assert([...p].join() === '0,0,0,1,0,0,0,1,0', `${[...p]}`);
 });
 
-Deno.test('obj: malformed face indices and incomplete faces fail even in otherwise valid models', () => {
+Deno.test('obj: malformed face indices fail even in otherwise valid models', () => {
   const vertices = 'v 0 0 0\nv 1 0 0\nv 0 1 0\n';
   const validFace = 'f 1 2 3\n';
-  for (const face of ['f 1.5 2 3', 'f 1junk 2 3']) {
+  for (const face of ['f 1.5 2 3', 'f 1junk 2 3', 'f 1junk 2']) {
     throws(() => readOBJ(enc(vertices + validFace + face)), /bad face index.*line 5/, face);
   }
-  throws(() => readOBJ(enc(vertices + validFace + 'f 1 2')), /fewer than three vertices.*line 5/, 'incomplete face');
+  throws(() => readOBJ(enc(vertices + validFace + 'f 1 4')), /vertex that isn't there.*line 5/, 'short face with out-of-range index');
+});
+
+Deno.test('obj: faces with fewer than three valid indices are skipped', () => {
+  const model = readOBJ(enc('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1\nf 1 2\nf 1 2 3\n'));
+  assert(model.objects.length === 1 && model.objects[0].tris === 1, 'only the complete face becomes a triangle');
 });
 
 Deno.test('obj: coordinates must remain finite in the imported Float32 geometry', () => {
