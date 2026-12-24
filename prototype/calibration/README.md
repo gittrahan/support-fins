@@ -158,7 +158,8 @@ tabs are, shims are for undersides that reach the outline. No pocket is open at 
 tests the tab and the open edge together. The engine builds no shim: `build.js` lays them as boxes.
 **0.2 mm layers, 0.2 first layer, adaptive layers off, no brim.** Sliced in OrcaSlicer 2.5.2
 (A1): one empty layer over every shim.
-- **waiting on print.**
+- **2026-12-24:** TAB best, ZIP next. ZIP is the pick for a shim, since few undersides reach
+  the part's edge where a tab fits; TAB is worth keeping for those that do.
 
 ### foot/ -- how should a wall on the part meet the part?
 Six ledges 15 mm up, a 12 mm wall under each, 1 mm in from the free edge. Ledge k
