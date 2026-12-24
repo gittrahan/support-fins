@@ -45,6 +45,7 @@ import { CUT, cutWall } from './cutout.js';
 import { markSupportRole, recordSupportSolid, separateSupportRoles } from './support-roles.js';
 
 export const SWAY = {
+  cutouts: false,   // cut the ribs with the walls' cutout pattern: off until a cut brace has been test printed
   // which faces take a brace
   maxLeanDeg: 30,     // a face leaning further than this is an overhang or a roof, not a side
   // ...unless it faces UP: the back of a leaning arm (GH #351). A brace placed by hand
@@ -219,7 +220,7 @@ const SWAY_CUT = {
 };
 
 /**
- * Route a sway rib body through cutout.js cutWall when CUT.pattern !== 'none'.
+ * Route a sway rib body through cutout.js cutWall (SWAY.cutouts, with a pattern set).
  * Converts the rib's (s, z) outline into vertical stations along s (inner edge
  * toward outer edge) with [zBot(s), zTop(s)] and shifted hole-zone bounds that
  * preserve >= 2.2 mm inner/outer chords and >= 2.0 mm top/bottom rails.
@@ -643,7 +644,7 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
 
   const out = [];
   const P = (s, z, uu) => fr.toWorld(s, uu, z);
-  if (CUT.pattern === 'none' || !cutSwayRib(out, fr, uc, th, H, sIn, sOut, heights, insets)) {
+  if (!SWAY.cutouts || CUT.pattern === 'none' || !cutSwayRib(out, fr, uc, th, H, sIn, sOut, heights, insets)) {
     if (insets.length) {
       const local = [];
       ribbon(heights.map((z) => [P(sIn(z), z, uc - th / 2), P(sOut(z), z, uc - th / 2),

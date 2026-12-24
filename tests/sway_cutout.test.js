@@ -1,4 +1,5 @@
-// Sway brace cutouts (web/sway.js + web/cutout.js): when CUT.pattern !== 'none',
+// Sway brace cutouts (web/sway.js + web/cutout.js). Off as shipped (SWAY.cutouts): a wall
+// pattern leaves the braces solid. Switched on, with CUT.pattern !== 'none',
 // tall sway brace ribs are opened up through cutWall while keeping solid inner/outer
 // chords (>= 2.2 mm) and top/bottom rails (>= 2.0 mm). When CUT.pattern === 'none',
 // the solid geometry is untouched.
@@ -9,6 +10,13 @@ const sway = await import(`${WEB}sway.js`);
 const { CUT } = await import(`${WEB}cutout.js`);
 
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+/** Runs `fn` with brace cutouts switched on. */
+function withCutouts(fn) {
+  const was = sway.SWAY.cutouts;
+  sway.SWAY.cutouts = true;
+  try { fn(); } finally { sway.SWAY.cutouts = was; }
+}
 const LAYER = 0.2;
 
 function signedVolume(tris) {
@@ -57,7 +65,7 @@ function assertFiniteNonDegenerate(tris, label) {
   }
 }
 
-Deno.test('sway cutouts: CUT.pattern === none produces exact identical triangles', () => {
+Deno.test('sway cutouts: CUT.pattern === none produces exact identical triangles', () => withCutouts(() => {
   const topo = blockTopo(-15, 15, -15, 15, 0, 180);
   const res = analyze(topo, 45, ID);
   const was = CUT.pattern;
@@ -72,9 +80,9 @@ Deno.test('sway cutouts: CUT.pattern === none produces exact identical triangles
   } finally {
     CUT.pattern = was;
   }
-});
+}));
 
-Deno.test('sway cutouts: 180 mm slender block drops volume >= 20% for honeycomb and arch, keeps tines and closedness', () => {
+Deno.test('sway cutouts: 180 mm slender block drops volume >= 20% for honeycomb and arch, keeps tines and closedness', () => withCutouts(() => {
   const topo = blockTopo(-15, 15, -15, 15, 0, 180);
   const res = analyze(topo, 45, ID);
   const was = CUT.pattern;
@@ -111,9 +119,9 @@ Deno.test('sway cutouts: 180 mm slender block drops volume >= 20% for honeycomb 
     CUT.pattern = 'none';
     CUT.pattern = was;
   }
-});
+}));
 
-Deno.test('sway cutouts: bar.stl honeycomb drops volume >= 20% and keeps tines unchanged', () => {
+Deno.test('sway cutouts: bar.stl honeycomb drops volume >= 20% and keeps tines unchanged', () => withCutouts(() => {
   const topo = loadModel('bar');
   const res = analyze(topo, 45, ID);
   const was = CUT.pattern;
@@ -135,9 +143,9 @@ Deno.test('sway cutouts: bar.stl honeycomb drops volume >= 20% and keeps tines u
     CUT.pattern = 'none';
     CUT.pattern = was;
   }
-});
+}));
 
-Deno.test('sway cutouts: hand-placed swayAtFace with honeycomb builds closed cut brace', () => {
+Deno.test('sway cutouts: hand-placed swayAtFace with honeycomb builds closed cut brace', () => withCutouts(() => {
   const topo = blockTopo(-15, 15, -15, 15, 0, 180);
   const res = analyze(topo, 45, ID);
   let side = -1;
@@ -159,6 +167,23 @@ Deno.test('sway cutouts: hand-placed swayAtFace with honeycomb builds closed cut
     assertFiniteNonDegenerate(cut.tris, 'hand honeycomb');
   } finally {
     CUT.pattern = 'none';
+    CUT.pattern = was;
+  }
+}));
+
+Deno.test('sway cutouts: as shipped, a wall cutout pattern leaves every brace solid', () => {
+  const topo = blockTopo(-15, 15, -15, 15, 0, 180);
+  const res = analyze(topo, 45, ID);
+  const was = CUT.pattern;
+  const build = () => JSON.stringify(sway.buildSwayBraces(topo, res, ID, { tines: true, layerHeight: LAYER }).triangles);
+  try {
+    CUT.pattern = 'none';
+    const solid = build();
+    for (const pattern of ['honeycomb', 'arch', 'diamond']) {
+      CUT.pattern = pattern;
+      assert(build() === solid, `${pattern} changed a brace`);
+    }
+  } finally {
     CUT.pattern = was;
   }
 });
