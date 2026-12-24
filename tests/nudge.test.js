@@ -104,3 +104,11 @@ Deno.test('paint: a stretch that builds in place, whole or halved, never slides'
   const slid = paintedLines(plate, [0, 1], joined, past, { dabs: row(5), radius: 2, slide: up2 });
   assert(plain.lines.length >= 2 && JSON.stringify(slid) === JSON.stringify(plain), 'the stroke changed');
 });
+Deno.test('paint: a widened dab gives way to a longer stretch beside it', () => {
+  // a dab whose rim just catches the row at the strip's end, then a stroke from 2.8 on
+  const dabs = [[0.3, 5.95, 8], ...Array.from({ length: 26 }, (_, i) => [2.8 + i / 2, 5, 8])];
+  const plain = paintedLines(plate, [0, 1], joined, () => true, { dabs: dabs.slice(1), radius: 1 });
+  const { lines } = paintedLines(plate, [0, 1], joined, () => true, { dabs, radius: 1 });
+  assert(plain.lines.length === 1 && lines.some((l) => JSON.stringify(l) === JSON.stringify(plain.lines[0])), `long wall lost: ${JSON.stringify(lines)}`);
+  for (const l of lines) for (const m of lines) assert(l === m || l.a[0] > m.b[0] || m.a[0] > l.b[0], 'two walls overlap');
+});
