@@ -16,6 +16,7 @@ export default {
   "Give each named support part (bodies, tines, interfaces) its filament in the slicer's object list.": "عيّن لكل جزء دعم مُسمّى (الأجسام والأسنان وطبقات التلامس) خيطه في قائمة الكائنات ببرنامج التقطيع.",
   "Exported {name} — Next in your slicer": "تم تصدير {name} — التالي في برنامج التقطيع",
   "Exported all plates — Next in your slicer": "تم تصدير كل الألواح — التالي في برنامج التقطيع",
+  "Could not load sample model:": "تعذّر تحميل النموذج التجريبي:",
   "Loading…": "جارٍ التحميل…",
   "cones hidden": "المخاريط مخفية",
   "Hide red cones": "إخفاء المخاريط الحمراء",

@@ -177,6 +177,7 @@ function land(j, built) {
   if (s.fins) { s.fins.removeFromParent(); s.fins.geometry.dispose(); }
   s.fins = tris.length ? ghostFins(tris) : null;
   s.added = tris;
+  s.hasPad = !!built?.padTriangles?.length;
   s.finsKey = key;
   redraw();
   scheduleParked();

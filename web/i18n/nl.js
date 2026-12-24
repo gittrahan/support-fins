@@ -15,6 +15,7 @@ export default {
   "Give each named support part (bodies, tines, interfaces) its filament in the slicer's object list.": "Geef elk benoemd steunonderdeel (lichamen, tanden, contactlagen) zijn filament in de objectenlijst van de slicer.",
   "Exported {name} — Next in your slicer": "{name} geëxporteerd — Nu in je slicer",
   "Exported all plates — Next in your slicer": "Alle platen geëxporteerd — Nu in je slicer",
+  "Could not load sample model:": "Voorbeeldmodel kon niet worden geladen:",
   "Loading…": "Laden…",
   "cones hidden": "kegels verborgen",
   "Hide red cones": "Rode kegels verbergen",

@@ -27,6 +27,7 @@ const KEYS = {
   ],
   "web/ui/io.js": [
     "Loading…",
+    "Could not load sample model:",
   ],
   "web/ui/islands.js": [
     "cones hidden",

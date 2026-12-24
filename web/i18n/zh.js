@@ -24,6 +24,7 @@ export default {
   "Give each named support part (bodies, tines, interfaces) its filament in the slicer's object list.": "在切片软件的对象列表中，为每个已命名的支撑部件（主体、齿、接触层）指定耗材。",
   "Exported {name} — Next in your slicer": "已导出 {name} — 接下来在切片软件中",
   "Exported all plates — Next in your slicer": "已导出所有打印板 — 接下来在切片软件中",
+  "Could not load sample model:": "无法加载示例模型：",
   "Loading…": "正在加载…",
   "cones hidden": "锥标已隐藏",
   "Hide red cones": "隐藏红色锥标",

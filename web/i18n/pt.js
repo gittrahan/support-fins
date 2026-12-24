@@ -15,6 +15,7 @@ export default {
   "Give each named support part (bodies, tines, interfaces) its filament in the slicer's object list.": "Dê a cada parte de suporte nomeada (corpos, dentes, interfaces) o seu filamento na lista de objetos do fatiador.",
   "Exported {name} — Next in your slicer": "{name} exportado — Agora, no fatiador",
   "Exported all plates — Next in your slicer": "Todas as mesas exportadas — Agora, no fatiador",
+  "Could not load sample model:": "Não foi possível carregar o modelo de exemplo:",
   "Loading…": "Carregando…",
   "cones hidden": "cones ocultos",
   "Hide red cones": "Ocultar cones vermelhos",
