@@ -22,8 +22,8 @@ const STEP = 10; // mm to the "up" point: long enough that rounding can't tilt i
 /**
  * @param painted per face, the share of it painted as a blocker (0..1)
  * @param result  analyze()'s result for the pose the file was read in
- * @returns { marks, skipped }: patches carried as marks, and patches painted only
- *          in part (or past BLOCKER.most), which keep their support
+ * @returns { marks, skipped, over }: patches carried as marks, patches painted only
+ *          in part, and whole ones past BLOCKER.most; the last two keep their support
  */
 export function blockerMarks(topo, result, painted) {
   const root = overhangPatches(topo, result.over), by = new Map();
@@ -38,13 +38,14 @@ export function blockerMarks(topo, result, painted) {
     if (share >= BLOCKER.whole && a > g.faceArea) { g.face = f; g.faceArea = a; }
   }
   const touched = [...by.values()].filter((g) => g.painted > 0);
-  const whole = touched.filter((g) => g.face >= 0 && g.painted >= BLOCKER.whole * g.area)
-    .sort((a, b) => b.area - a.area).slice(0, BLOCKER.most);
+  const all = touched.filter((g) => g.face >= 0 && g.painted >= BLOCKER.whole * g.area)
+    .sort((a, b) => b.area - a.area);
+  const whole = all.slice(0, BLOCKER.most);
   const P = topo.pos, up = result.up;
   const marks = whole.map(({ face, area }) => {
     const o = face * 9;
     const p = [0, 1, 2].map((k) => (P[o + k] + P[o + 3 + k] + P[o + 6 + k]) / 3);
     return [...p, ...p.map((v, k) => v + STEP * up[k]), area];
   });
-  return { marks, skipped: touched.length - whole.length };
+  return { marks, skipped: touched.length - all.length, over: all.length - whole.length };
 }

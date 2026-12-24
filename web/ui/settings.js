@@ -399,6 +399,13 @@ function syncSlicerFormat() {
       }
     } catch { /* storage off */ }
     if (hadSaved) syncSlicerFormat();
+    // and back: the 3MF format picked by hand names the slicer it fits
+    el('material-format')?.addEventListener('change', (e) => {
+      const old = e.target.value === 'prusa2';
+      if (old === (slicer.value === 'prusa2')) return;
+      slicer.value = old ? 'prusa2' : 'bambu';
+      try { localStorage.setItem(SLICER_KEY, slicer.value); } catch { /* storage off */ }
+    });
     slicer.addEventListener('change', () => {
       try { localStorage.setItem(SLICER_KEY, slicer.value); } catch { /* storage off */ }
       syncSlicerFormat();

@@ -179,14 +179,14 @@ export function restoreBare(marks) {
  * entry: it is part of the load.
  */
 export function seedBareFromBlockers(painted) {
-  if (!topology || !lastResult || painted.length !== topology.nFaces) return { applied: 0, skipped: 0 };
-  const { marks, skipped } = blockerMarks(topology, lastResult, painted);
+  if (!topology || !lastResult || painted.length !== topology.nFaces) return { applied: 0, skipped: 0, over: 0 };
+  const { marks, skipped, over } = blockerMarks(topology, lastResult, painted);
   if (marks.length) {
     bareMarks = marks;
     paintOverhangs();
     if (finsVisible) refresh();
   }
-  return { applied: marks.length, skipped };
+  return { applied: marks.length, skipped, over };
 }
 
 // A live Full build (ui/lock.js) leaves it armed, unlike Remove fins (whose fins

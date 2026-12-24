@@ -3,7 +3,7 @@
 // not be carried over.
 import { WEB, assert, assertClose, analyze, buildTopology, fins } from './_util.js';
 
-const { blockerMarks } = await import(`${WEB}fins/blockers.js`);
+const { blockerMarks, BLOCKER } = await import(`${WEB}fins/blockers.js`);
 const { bareMask, maskArea, validMarks } = await import(`${WEB}fins/leavebare.js`);
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -65,4 +65,18 @@ Deno.test('painted blocker: the mark lets go when its overhang grows past what w
   const { marks } = blockerMarks(topo, res, paint(topo, res));
   marks[0][6] = 1000;    // as if only 1000 mm2 had been this overhang when painted
   assert(bareMask(topo, res, marks) === null, 'a bigger overhang was left bare');
+});
+
+Deno.test('painted blockers past the limit: counted as over it, not as painted in part', () => {
+  const t = [], q = (a, b, c, d) => t.push(a, b, c, a, c, d);
+  for (let i = 0; i < BLOCKER.most + 6; i++) {          // separate 2 x 2 ceilings
+    const x = i * 5;
+    q([x, 0, 10], [x, 2, 10], [x + 2, 2, 10], [x + 2, 0, 10]);
+  }
+  q([0, 5, 0], [0, 7, 0], [2, 7, 0], [2, 5, 0]);        // something on the plate
+  const pos = new Float32Array(t.flat());
+  const topo = buildTopology({ getAttribute: () => ({ array: pos }) }), res = analyze(topo, 45, I);
+  const got = blockerMarks(topo, res, paint(topo, res));
+  assert(got.marks.length === BLOCKER.most && got.over === 6 && got.skipped === 0,
+    `${got.marks.length} ${got.over} ${got.skipped}`);
 });

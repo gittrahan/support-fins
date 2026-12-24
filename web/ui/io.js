@@ -18,6 +18,7 @@ import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
 import { setHistory } from './history.js';
 import { uiLocked } from './lock.js';
 import { seedBareFromBlockers } from './leavebare.js';
+import { BLOCKER } from '../fins/blockers.js';
 
 export let importNote = '';
 export let lastImportMeta = null;
@@ -55,6 +56,8 @@ export function renderImportNote() {
       'imported {n} painted support blockers as Leave bare, for this way up', m.blockers));
     if (m.blockersSkipped) notes.push(tn('{n} painted support blocker not applied, so that overhang is supported as usual (Leave bare only takes a whole overhang)',
       '{n} painted support blockers not applied, so those overhangs are supported as usual (Leave bare only takes a whole overhang)', m.blockersSkipped));
+    if (m.blockersOver) notes.push(tn('{n} painted support blocker not applied: only {most} can be carried over, so that overhang is supported as usual',
+      '{n} painted support blockers not applied: only {most} can be carried over, so those overhangs are supported as usual', m.blockersOver, { most: BLOCKER.most }));
     if (m.blockersCut) notes.push(t('painted support blockers not applied: cutting the negative parts changed the mesh'));
     if (m.unit && m.unit !== 'millimeter') notes.push(t('converted from {unit} to mm', { unit: m.unit }));
     if (m.session === 'restored') {
@@ -415,10 +418,10 @@ function afterLoad(geometry, name, beside = false) {
     restoredSession = !r.why;
   }
   if (!restoredSession && geometry.userData.supportBlockers) {
-    const { applied, skipped } = seedBareFromBlockers(geometry.userData.supportBlockers);
-    if (lastImportMeta) Object.assign(lastImportMeta, { blockers: applied, blockersSkipped: skipped });
+    const { applied, skipped, over } = seedBareFromBlockers(geometry.userData.supportBlockers);
+    if (lastImportMeta) Object.assign(lastImportMeta, { blockers: applied, blockersSkipped: skipped, blockersOver: over });
   }
-  if (lastImportMeta && (s || lastImportMeta.blockers || lastImportMeta.blockersSkipped)) {
+  if (lastImportMeta && (s || lastImportMeta.blockers || lastImportMeta.blockersSkipped || lastImportMeta.blockersOver)) {
     importNote = renderImportNote();
     el('s-import-note').textContent = importNote;    // the load's report already ran
   }

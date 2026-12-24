@@ -738,4 +738,5 @@ export default {
   "painted support blockers not applied: cutting the negative parts changed the mesh": "未应用涂绘的支撑屏蔽：切除负零件后网格已改变",
   "imported {n} painted support blockers as Leave bare, for this way up": {"one": "已将 {n} 处涂绘的支撑屏蔽导入为“不加支撑”（仅限当前朝向）", "other": "已将 {n} 处涂绘的支撑屏蔽导入为“不加支撑”（仅限当前朝向）"},
   "{n} painted support blockers not applied, so those overhangs are supported as usual (Leave bare only takes a whole overhang)": {"one": "有 {n} 处涂绘的支撑屏蔽未应用，该悬垂照常支撑（“不加支撑”只能作用于整个悬垂）", "other": "有 {n} 处涂绘的支撑屏蔽未应用，这些悬垂照常支撑（“不加支撑”只能作用于整个悬垂）"},
+  "{n} painted support blockers not applied: only {most} can be carried over, so those overhangs are supported as usual": { one: "有 {n} 处涂绘的支撑屏蔽未应用：最多只能沿用 {most} 个，因此该悬垂按常规支撑", other: "有 {n} 处涂绘的支撑屏蔽未应用：最多只能沿用 {most} 个，因此这些悬垂按常规支撑" },
 };

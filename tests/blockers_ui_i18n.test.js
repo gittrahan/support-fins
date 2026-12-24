@@ -16,7 +16,8 @@ const KEYS = {
   "web/ui/io.js": [
     "imported {n} painted support blockers as Leave bare, for this way up",
     "{n} painted support blockers not applied, so those overhangs are supported as usual (Leave bare only takes a whole overhang)",
-    "painted support blockers not applied: cutting the negative parts changed the mesh"
+    "painted support blockers not applied: cutting the negative parts changed the mesh",
+    "{n} painted support blockers not applied: only {most} can be carried over, so those overhangs are supported as usual"
 ],
 };
 
