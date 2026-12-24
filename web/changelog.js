@@ -79,6 +79,8 @@ export function cardHTML(data) {
   const rs = releases(data);
   if (!rs.length) return '';
   const out = [
+    '<details class="whatsnew-fold">',
+    `  <summary><span data-i18n="What's new">What's new</span> <span class="ver">${esc(rs[0].tag)}</span></summary>`,
     '<section id="whatsnew" class="whatsnew">',
     `  <h2><span data-i18n="What's new">What's new</span> <span class="ver">${esc(rs[0].tag)}</span></h2>`,
     '  <div class="list" tabindex="0">',
@@ -89,7 +91,8 @@ export function cardHTML(data) {
   });
   out.push('  </div>',
     `  <a href="${RELEASES_URL}" target="_blank" rel="noopener" data-i18n="See all releases">See all releases</a>`,
-    '</section>');
+    '</section>',
+    '</details>');
   return out.join('\n');
 }
 
