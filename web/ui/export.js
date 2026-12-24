@@ -15,7 +15,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { finMode, finsVisible } from './settings.js';
 import { part, topology, lastResult, rotM3, partName } from './part.js';
-import { activeAdded, buildPending } from './finbuild.js';
+import { activeAdded, buildPending, padTris } from './finbuild.js';
 import { sessionOf } from './session.js';
 import { sessionForm, settingsKeyOf, VIEWER_IDS } from './history.js';
 import { parkedSettled } from './parkedbuild.js';
@@ -43,7 +43,8 @@ export function buildExportGeometry() {
     mesh: part, topology, rot: rotM3.elements, offset: lastResult.offset, name: partName,
     // whichever walls the live mode contributes -- hand-drawn in Draw, suggested
     // in Suggest -- plus the pad, all already in print space
-    added: activeAdded(), layerHeight: el('layer-height').valueAsNumber, model: undefined,
+    added: activeAdded(), hasPad: finsVisible && padTris.length > 0,
+    layerHeight: el('layer-height').valueAsNumber, model: undefined,
   });
 }
 
@@ -52,7 +53,7 @@ export function buildExportGeometry() {
  * `rot`, seated at `offset`, with the supports it `added`; `model`, what its saved
  * session reads (session.js sessionOf; undefined: the one on screen).
  */
-function modelGeometry({ mesh, topology, rot, offset, name: partName, added, layerHeight, model }) {
+function modelGeometry({ mesh, topology, rot, offset, name: partName, added, hasPad, layerHeight, model }) {
   const dz = offset.z;
   const dx = offset.x, dy = offset.y;
   const { pos } = topology;
@@ -88,11 +89,12 @@ function modelGeometry({ mesh, topology, rot, offset, name: partName, added, lay
       ...stepCutters(mesh).map((e) => ({ kind: 'negative', name: 'counterbore steps', tris: toPrint(e.positions),
         ...((model ? model.form['material-format'] : el('material-format').value) === 'prusa2' ? { settings: { prusa2: [] } } : {}) }))],
   } : null;
-  // the two settings the slicer must match, carried in the file name (#279)
+  // the settings the slicer must match, carried in the file name (#279)
   const savedNozzle = model ? Number(model.form.nozzle ?? nozzle) : nozzle;
-  const name = (stem, ext) => exportName(`${base}-${stem}`, ext, { nozzle: savedNozzle, layerHeight });
+  const savedFirstLayer = model ? Number(model.form['first-layer'] ?? 0.2) : el('first-layer').valueAsNumber;
+  const name = (stem, ext) => exportName(`${base}-${stem}`, ext, { nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer });
   const capturedSession = sessionOf(partTris, model);
-  return { partTris, finTris, base, name, nozzle: savedNozzle, layerHeight, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
+  return { partTris, finTris, hasPad, base, name, nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
            materialFormat: model ? model.form['material-format'] ?? 'components' : el('material-format').value,
            session: () => capturedSession };
 }
@@ -110,6 +112,7 @@ function parkedGeometry(m, plate, shown) {
   const form = Object.fromEntries(Object.entries(st.form).filter(([id]) => !VIEWER_IDS.has(id)));
   return modelGeometry({
     mesh, topology: s.part.topology, rot, offset: mesh.position, name: s.part.name, added: s.added,
+    hasPad: s.hasPad,
     layerHeight: shown ? el('layer-height').valueAsNumber : Number(st.form['layer-height']),
     model: { rot, offset: mesh.position, finMode: st.finMode, finsVisible: st.finsVisible, form,
              walls: s.state.walls, removed: s.state.removedSigs, bare: s.state.bareMarks,
@@ -250,9 +253,66 @@ btn.addEventListener('click', () => setOpen(menu.hidden));
 /** Own the entire user action, including parked builds, partition and serialization.
  * Export-all stages its files before downloading, so a failure writes nothing. */
 let materialExport = false, exportWarnings = [];
+let exportedPlates = 0, handoffMaterial = false, exportedPad = false, exportedHeights = [];
+
+const fmtMm = (v) => String(+Number(v).toFixed(2));
+
+function hideHandoff() {
+  const box = el('export-handoff');
+  if (box) box.hidden = true;
+}
+
+function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: fl, hasPad, materialParts }) {
+  const box = el('export-handoff');
+  const titleEl = el('handoff-title');
+  const listEl = el('handoff-list');
+  if (!box || !titleEl || !listEl) return;
+
+  titleEl.textContent = title;
+  listEl.replaceChildren();
+
+  const addItem = (...nodes) => {
+    const li = document.createElement('li');
+    li.append(...nodes);
+    listEl.append(li);
+  };
+  const bold = (txt) => {
+    const s = document.createElement('strong');
+    s.textContent = txt;
+    return s;
+  };
+  addItem(bold(t('Turn slicer supports OFF')), ...(hasPad ? [` ${t('Turn auto-brim off too.')}`] : []));
+
+  const layerReliant = format !== 'export-fins' || !el('layerh-fld')?.hidden;
+  // Export all gives a list, one per plate: name every height a file was made for
+  const heights = (v) => [...new Set([].concat(v).map(Number).filter((n) => n > 0))];
+  const lhs = heights(lh), fls = heights(fl);
+  if (layerReliant && Number(noz) > 0 && lhs.length) {
+    const parts = [`${fmtMm(noz)} mm ${t('nozzle')}`, `${lhs.map(fmtMm).join(' / ')} mm ${t('layers')}`];
+    if (fls.some((v) => Math.abs(v - 0.2) > 1e-6)) {
+      parts.push(`${fls.map(fmtMm).join(' / ')} mm ${t('first layer')}`);
+    }
+    addItem(bold(t('Match profile:')), ` ${parts.join(' · ')}`);
+  }
+
+  // whole sentences, so a translation can order them its own way
+  if (format === 'export-3mf' || format === 'all') {
+    addItem(bold(t('Keep objects together')),
+      ` — ${t('Don’t use Auto-Arrange. “No config, geometry only” and, in Bambu Studio, “G-code path conflict” messages are expected.')}`);
+  }
+
+  if (materialParts) {
+    addItem(bold(t('Assign filaments')),
+      ` — ${t('Give each named support part (bodies, tines, interfaces) its filament in the slicer’s object list.')}`);
+  }
+
+  box.hidden = false;
+}
+
 async function runExport(fn) {
   if (exporting) return;
   exporting = true;
+  hideHandoff();
   el('export-error').hidden = true;
   el('export-warning').hidden = true;
   exportWarnings = [];
@@ -281,18 +341,31 @@ async function runExport(fn) {
 }
 for (const [id, write] of Object.entries(FORMATS)) {
   el(id).addEventListener('click', () => runExport(async () => {
+    let gs;
     if (id !== 'export-3mf' || currentPlate().models.length === 1) {
       const g = buildExportGeometry();
-      if (g) download(...await write([id === 'export-3mf' ? placed(g, liveXY()) : g]));
-      return;
+      gs = g ? [id === 'export-3mf' ? placed(g, liveXY()) : g] : null;
+    } else {
+      const plate = currentPlate();
+      gs = await whileWaiting(async () => {
+        const settled = await parkedSettled();
+        if (currentPlate() !== plate) return plateReady(plate) ? plateGeometry(plate) : null;
+        return settled ? plateGeometry() : locked(plateGeometryLive);
+      });
     }
-    const plate = currentPlate();
-    const gs = await whileWaiting(async () => {
-      const settled = await parkedSettled();
-      if (currentPlate() !== plate) return plateReady(plate) ? plateGeometry(plate) : null;
-      return settled ? plateGeometry() : locked(plateGeometryLive);
+    if (!gs?.length) return;
+    const [blob, filename] = await write(gs);
+    download(blob, filename);
+    const first = gs[0];
+    showHandoff({
+      title: t('Exported {name} — Next in your slicer', { name: filename }),
+      format: id,
+      nozzle: first.nozzle,
+      layerHeight: first.layerHeight,
+      firstLayer: first.firstLayer,
+      hasPad: gs.some((g) => g.hasPad),
+      materialParts: materialExport,
     });
-    if (gs?.length) download(...await write(gs));
   }));
 }
 
@@ -315,20 +388,52 @@ el('export-arrange').addEventListener('click', () => {
   arrange();
 });
 // Every plate, one 3MF each (ui/plates.js); shown only with more than one plate.
-el('export-all').addEventListener('click', () => runExport(exportAll));
+el('export-all').addEventListener('click', () => runExport(async () => {
+  exportedPlates = 0;
+  handoffMaterial = exportedPad = false;
+  exportedHeights = [];
+  await exportAll();
+  if (exportedPlates > 0) {
+    showHandoff({
+      title: t('Exported all plates — Next in your slicer'),
+      format: 'all',
+      nozzle,
+      layerHeight: exportedHeights.map((g) => g.layerHeight),
+      firstLayer: exportedHeights.map((g) => g.firstLayer),
+      hasPad: exportedPad,
+      materialParts: handoffMaterial,
+    });
+  }
+}));
 
 /** `gs` (plateGeometry) as a 3MF, [blob, name], for Export all plates; null when
  *  there is nothing to write. A promise: the file is deflated. */
-export const plate3MF = async (gs) => (gs.length ? FORMATS['export-3mf'](gs) : null);
+export const plate3MF = async (gs) => {
+  if (!gs.length) return null;
+  const res = await FORMATS['export-3mf'](gs);
+  if (res) {
+    exportedPlates++;
+    exportedHeights.push({ layerHeight: gs[0].layerHeight, firstLayer: gs[0].firstLayer });
+    exportedPad ||= gs.some((g) => g.hasPad);
+    if (materialExport) handoffMaterial = true;
+  }
+  return res;
+};
 
 /** The plate being edited the old way (plateGeometryLive), for Export all plates
  *  when one's parked builds are not current (it holds the plates still). */
 export const plate3MFLive = async () => plate3MF(await plateGeometryLive());
+
+el('handoff-close')?.addEventListener('click', hideHandoff);
+document.addEventListener('partchange', hideHandoff);
 
 // click-away / Esc close it, the usual menu contract
 document.addEventListener('pointerdown', (e) => {
   if (!menu.hidden && !e.target.closest('.menu-wrap')) setOpen(false);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
+  if (e.key !== 'Escape') return;
+  if (!menu.hidden) { setOpen(false); btn.focus(); return; }
+  const box = el('export-handoff');
+  if (box && !box.hidden) hideHandoff();
 });

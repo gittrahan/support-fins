@@ -140,3 +140,37 @@ Deno.test('report: a part stretched per axis (#440) files its matrix and replays
     assert(replayReport(raw, { ...filed, scale: 1.5 }).why?.includes('the part is'), 'a uniform 150 % is not this part');
   } finally { applyTunables(DEFAULTS); }
 });
+
+const { meshVolumeMM3 } = await import(new URL('../web/measurepose.js', import.meta.url).href);
+
+Deno.test('report: coverage includes support volume/grams and summary lists Support added', () => {
+  try {
+    const page = pageBuild('auto');
+    assert(Number.isFinite(page.built.volume) && page.built.volume > 0, 'expected positive support volume');
+    const cov = reportCoverage(page.built, page.res);
+    // the bed pad is support the print adds too, so it's in the figure
+    const vol = meshVolumeMM3([...page.built.triangles, ...page.built.padTriangles]);
+    assert(cov.supportVolumeMm3 === Math.round(vol),
+      `supportVolumeMm3 ${cov.supportVolumeMm3} !== ${Math.round(vol)}`);
+    const expectedGrams = Math.round(vol * 1.24 / 100) / 10;
+    assert(cov.supportGrams === expectedGrams, `supportGrams ${cov.supportGrams} !== ${expectedGrams}`);
+
+    const url = new URL(reportUrl(page.rep, cov, { where: 'printfins.com', when: '2026-10-27' }));
+    const lines = url.searchParams.get('summary').split('\n');
+    const placedIdx = lines.findIndex((l) => l.startsWith('Supports placed: '));
+    assert(placedIdx >= 0, `missing Supports placed line:\n${lines.join('\n')}`);
+    assert(lines[placedIdx + 1] === `Support added: ${expectedGrams} g`,
+      `expected Support added right after Supports placed, got "${lines[placedIdx + 1]}"`);
+
+    // zero/missing volume omits the fields and the summary line
+    const emptyCov = reportCoverage({ ...page.built, triangles: [], padTriangles: [] }, page.res);
+    // what the page shows wins: drawn walls added, removed fins out, at its density
+    const shown = reportCoverage(page.built, page.res, { addedMm3: 1000, density: 1.27 });
+    assert(shown.supportVolumeMm3 === 1000 && shown.supportGrams === 1.3, JSON.stringify(shown));
+    assert(emptyCov.supportVolumeMm3 === undefined && emptyCov.supportGrams === undefined,
+      'zero volume should omit supportVolumeMm3 and supportGrams');
+    const emptySum = new URL(reportUrl(page.rep, emptyCov, { where: 'printfins.com', when: '2026-10-27' }))
+      .searchParams.get('summary');
+    assert(!emptySum.includes('Support added:'), 'zero volume should omit Support added line');
+  } finally { applyTunables(DEFAULTS); }
+});

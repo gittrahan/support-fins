@@ -2,7 +2,7 @@
 // can stand as their own "<name> supports" object, and which have to become a
 // part of the model. The rule and the split are the site's; this only puts the
 // engine's triangles in print space first.
-import { strandedFrom, splitAt, negativesReach, PLATE_Z } from '../../web/threemf.js';
+import { strandedFrom, splitMaterialAt, negativesReach, PLATE_Z } from '../../web/threemf.js';
 
 /** One role of `extras` from readThreeMFParts, as negativesReach reads it. */
 const soup = (flat) => Array.from({ length: flat.length / 3 }, (_, i) => [flat[3 * i], flat[3 * i + 1], flat[3 * i + 2]]);
@@ -11,27 +11,37 @@ const soup = (flat) => Array.from({ length: flat.length / 3 }, (_, i) => [flat[3
  *  the bed: a part under it wasn't analysed, or the object floats. */
 export const startsAboveBed = (offset) => -offset.z > PLATE_Z;
 
-/**
- * @param triangles  the engine's flat triangles; `offset` takes them to print space
- * @param negatives  async () => the object's negative parts, as flat print-space positions.
- *                   Only asked for when something is stranded.
- * @returns {{ own, onPart, refused }} flat print-space triangles (offset already applied):
- *   `own` for the supports object, `onPart` for a part of the model. `refused`: nothing
- *   moves, all stay in `own` and a slicer may refuse that object. Either
- *   'floating': startsAboveBed, so walls joining the model could print on nothing; or
- *   'negative': walls are stranded but a negative part reaches them, and in the model
- *   they would be cut away.
- */
-export async function strandProject(triangles, offset, negatives) {
-  const points = [];
-  for (let i = 0; i < triangles.length; i += 3) {
-    points.push([triangles[i] - offset.x, triangles[i + 1] - offset.y, triangles[i + 2] - offset.z]);
-  }
-  const keep = (refused) => ({ own: points.flat(), onPart: [], refused });
+// Keep the same point representation as the site writer. In particular, do
+// not round the partition coordinates back to the engine's float32 soup.
+export function printSpaceParts({ triangles, materialParts, offset }, filament) {
+  return (materialParts ?? [{ triangles, filament }]).map((part) => {
+    const points = [];
+    for (let i = 0; i < part.triangles.length; i += 3) {
+      points.push([part.triangles[i] - offset.x, part.triangles[i + 1] - offset.y, part.triangles[i + 2] - offset.z]);
+    }
+    return { ...part, triangles: points };
+  });
+}
+
+/** Split print-space parts between a separate supports object and the model.
+ *  If the model floats or a cutter could cut the moved fins, keep all parts
+ *  separate and report why. Load cutters only when a move is needed. */
+export async function strandProject(parts, offset, negatives) {
+  const keep = (refused) => ({ own: parts, onPart: [], refused });
   if (startsAboveBed(offset)) return keep('floating');
-  const [own, onPart] = splitAt(points, strandedFrom(points));
-  if (onPart.length && negativesReach((await negatives()).map((p) => ({ kind: 'negative', tris: soup(p) })), onPart)) {
-    return keep('negative');
+  // One height sweep across all roles: a tine can start well above the
+  // bed while its body keeps the supports object printable up to it.
+  const cut = strandedFrom(...parts.map((part) => part.triangles));
+  if (cut === Infinity) return keep(null);
+  const split = parts.map((part) => splitMaterialAt(part, cut));
+  let own = split.map(([part]) => part).filter((p) => p.triangles.length);
+  let onPart = split.map(([, part]) => part).filter((p) => p.triangles.length);
+  // As in the site writer, never leave only the crest in its own object.
+  if (!own.some((p) => !p.role || p.role === 'body')) {
+    own = [];
+    onPart = parts;
   }
-  return { own: own.flat(), onPart: onPart.flat(), refused: null };
+  const cutters = (await negatives()).map((p) => ({ kind: 'negative', tris: soup(p) }));
+  if (cutters.length && negativesReach(cutters, onPart.flatMap((p) => p.triangles))) return keep('negative');
+  return { own, onPart, refused: null };
 }

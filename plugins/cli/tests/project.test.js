@@ -748,6 +748,61 @@ for (const [shape, ownObject] of [['bore', false], ['gap', true]]) {
   });
 }
 
+const roleFlags = ['--fin-extruder', '1', '--tine-extruder', '2', '--interface-extruder', '3', '--interface-mode', 'all'];
+const rolePalette = { filament_colour: ['#FFFFFF', '#FFFFFF', '#234567'], filament_type: ['PETG', 'PETG', 'PETG'] };
+
+for (const shape of ['gap', 'bore']) {
+  Deno.test(`project: stranded material roles retain their slots and topology (${shape})`, async () => {
+    // Flat ledges have no horizontal tines. Slope both ledges so a single
+    // role must survive on both sides of the gap, including under reflection.
+    const slope = (b) => b.map((v, i) => i % 3 === 2 ? v + b[i - 2] / 2 : v);
+    const positions = [...block(0, 60, 0, 20, 0, 30), ...block(0, 4, 0, 20, 30, 60),
+      ...slope(block(4, 40, 0, 20, 54, 62)), ...(shape === 'gap' ? slope(block(-20, 0, 0, 20, 16, 20)) : [])];
+    const source = await fixture({ positions, upright: true, mirror: true, savedSettings: rolePalette });
+    const r = await finned(source, roleFlags);
+    assert(r.code === 0, r.err.join('\n'));
+    const { supportObject, materials } = r.result.objects[0];
+    const mixed = shape === 'gap';
+    assert(!!supportObject === mixed, 'wrong supports object');
+    const objects = children(xmlTree(await r.zip.text(CONFIG)), 'object');
+    const meshes = children(child(xmlTree(await r.zip.text(SUPPORTS)), 'resources'), 'object');
+    assert(meshes.length === (mixed ? 6 : 3), JSON.stringify(Object.keys(r.solids)));
+    assert(r.result.report.includes(`${meshes.length} support parts added`), r.result.report);
+    const faces = [0, 0, 0];
+    for (const id of mixed ? ['10', supportObject] : ['10']) {
+      const joined = id === '10';
+      const parts = children(objects.find((o) => o.attrs.id === id), 'part').filter((p) => metadata(p).name.includes('supports'));
+      assert(parts.length === 3, 'expected a body, tine and interface part');
+      for (const [i, p] of parts.entries()) {
+        const m = metadata(p);
+        assert(m.name.endsWith(' supports on part') === joined, m.name);
+        for (const k of ['extruder', 'wall_filament', 'sparse_infill_filament', 'solid_infill_filament']) {
+          assert(+m[k] === i + 1, `${m.name} lost ${k}`);
+        }
+        const z = r.solids[m.name];
+        assert(z.length && z.every((v) => joined ? v >= 30 : v < 16), m.name);
+        const mesh = child(meshes.find((o) => o.attrs.id === p.attrs.id), 'mesh');
+        faces[i] += children(child(mesh, 'triangles'), 'triangle').length;
+      }
+    }
+    equal(faces, materials.map((m) => m.triangles), 'the split lost material triangles');
+    const members = new Map(await Promise.all([...r.zip.entries.keys()].map(async (n) => [n, await r.zip.read(n)])));
+    const back = readThreeMFParts(members, { buildIndex: 0, doublePrecision: true, outwardWinding: true }).objects[0];
+    assert(back.positions.length === positions.length, 'joined materials imported as model faces');
+  });
+}
+
+Deno.test('project: stranded material roles stay separate if a cutter reaches them', async () => {
+  const source = await fixture({ positions: stranded.gap(), upright: true, savedSettings: rolePalette,
+    cutters: [{ positions: block(-6, 58, 8, 12, 30, 34) }] });
+  const r = await finned(source, roleFlags);
+  assert(r.code === 1 && r.result.outputWritten && r.result.summary.unprintable === 1, r.err.join('\n'));
+  assert(r.result.objectResults[0].warnings.some((s) => s.includes('negative part reaches')));
+  // These flat ledges have interfaces but no horizontal tines.
+  assert(Object.keys(r.solids).length === 2 && !r.parts.some(([name]) => name.endsWith(' supports on part')));
+  equal(r.result.objects[0].materials.map((m) => m.filament), [1, 3], 'wrong slots on refused supports');
+});
+
 Deno.test('project: stranded fins a negative part reaches stay apart, warned and not a success', async () => {
   // a cutter inside the block the upper wall runs through, clear of the faces
   const cutter = { positions: block(-6, 58, 8, 12, 30, 34) };

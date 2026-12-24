@@ -8,6 +8,7 @@ import { WEB, assert, assertClose, blockTopo, tiltedBlockTopo, rotX } from './_u
 const { suggestOrientations, suggestStrengthPose, layerVerdict, loadAlignment } =
   await import(`${WEB}orient.js`);
 const { analyze } = await import(`${WEB}overhangs.js`);
+const { buildFins } = await import(`${WEB}fins.js`);
 
 const IDENT = rotX(0);   // as-loaded pose
 
@@ -137,4 +138,16 @@ Deno.test('suggestOrientations: a huge part ranks without fin builds', async () 
   const seen = [];
   suggestOrientations(loadModel('torus'), { cheapAbove: 0, onProgress: (f) => seen.push(f) });
   assert(seen.length > 0 && Math.abs(seen.at(-1) - 1) < 1e-9, `progress ended at ${seen.at(-1)}`);
+});
+
+Deno.test('suggestOrientations: each finalist is built on its own analysis, not the last pose\'s', async () => {
+  const { loadModel } = await import('./_util.js');
+  const topo = loadModel('torus');
+  const { candidates } = suggestOrientations(topo, { top: 3 });
+  assert(candidates.some((c) => c.walls > 0), 'no finalist took a wall: the test proves nothing');
+  for (const c of candidates) {
+    const b = buildFins(topo, analyze(topo, 45, c.rot), c.rot, { mode: 'prop', bedPad: true });
+    assert(c.walls === b.props.length, `walls ${c.walls}, built alone ${b.props.length}`);
+    assertClose(c.volume, b.volume, 1e-6, 'volume');
+  }
 });

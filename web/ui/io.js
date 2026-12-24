@@ -20,6 +20,7 @@ import { freePlate, currentPlate, returnTo, dropEmptyPlate, isBusy } from './pla
 import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
 import { setHistory } from './history.js';
 import { uiLocked } from './lock.js';
+import { enableFinsOnLoad } from './settings.js';
 
 export let importNote = '';
 export let lastImportMeta = null;
@@ -479,16 +480,19 @@ function afterLoad(geometry, name, beside = false) {
   const rejoin = () => (others ? setHistory(others) : beside && joinPlate());
   setPart(geometry, name);
   rejoin();
+  let restoredSession = false;
   if (s && lastImportMeta) {
     let r = { why: 'unreadable' };
     try { r = restoreSession(s, beside); } catch (err) { console.error(err); }
     rejoin();
+    restoredSession = !r.why;
     lastImportMeta.restored = r.n ?? null;
     lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
   }
   importNote = renderImportNote();
   const noteEl = el('s-import-note');
   if (noteEl) noteEl.textContent = importNote;    // the load's report already ran
+  if (!restoredSession && !beside) enableFinsOnLoad();
   syncUnitNudge();
 }
 
@@ -574,8 +578,26 @@ el('file-add').addEventListener('change', async (e) => {
   for (const file of files) await loadFile(file, true);
 });
 el('add-part').addEventListener('click', () => el('file-add').click());
-// the empty plate's own Import button (index.html #drop .empty)
+// the landing card's and empty plate's Import + Sample buttons (index.html #drop)
+el('drop-import')?.addEventListener('click', () => el('file').click());
 el('empty-import').addEventListener('click', () => el('file').click());
+for (const id of ['drop-sample', 'empty-sample']) {
+  const btn = el(id);
+  btn?.addEventListener('click', async () => {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = t('Loading…');
+    try {
+      await loadURL('calibration/angle-coupon.stl');
+    } catch (err) {
+      console.error(err);
+      alert(`${t('Could not load sample model:')}\n${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+}
 
 /** Load a model that is already on the web (the sample model, a demo link). */
 export async function loadURL(url) {

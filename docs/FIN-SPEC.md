@@ -414,7 +414,10 @@ and gets ribs at the plate. Only these numbers are new; the rest are the wall's 
 Not from the video. A straight wall's body bent into a sine, like corrugated card, once
 every wall is placed: the same walls, contact line, gap and tines as the flat build, for
 ~5% more plastic in a bent wall. Beam arithmetic on the section, not a print: ~40x a flat
-0.6 mm sheet's stiffness across its thin side at 1.5 mm. **Not print-tested yet.**
+0.6 mm sheet's stiffness across its thin side at 1.5 mm. **Printed 2026-12-23** (A1, 120 mm
+fins, `prototype/calibration/wavy/`): solid where the flat fin went bad partway up, but the
+ribbed one was a little better, so this stays off by default. The waves didn't look their
+best where they go from waved to straight.
 
 | what | number | why |
 |---|---|---|
@@ -430,7 +433,8 @@ every wall is placed: the same walls, contact line, gap and tines as the flat bu
 
 ## Tall-wall ribs (Brace tall walls) — `web/fins/tall.js`, `web/prop/brace.js`
 
-Not printed yet. A user: "you're definitely going to want some sort of bracing for fins
+Ribbed 120 mm walls printed 2026-12-23 (A1, `prototype/calibration/wavy/`): the best of the
+three kinds; the tall/ coupon is still to print. A user: "you're definitely going to want some sort of bracing for fins
 taller than 10cm or they wobble too much, maybe just a perpendicular fin." A wall is a
 1 mm sheet on a foot that stops at `footMax`, tied to the part only by its tines at the
 top. The rib is the Wall ribs' own triangle (below); only when and where are new. The
@@ -476,6 +480,10 @@ Draw > Gusset, a click on the side, then a click on the overhang.
 ## Wall bodies inside the part (Full coverage, Draw) — `web/prop/bodycut.js`, `web/fins/stepsplit.js`
 
 Station checks see only the stations, so at a step in the underside a wall's slanted edge can run through the part between two of them (1.7 mm deep on a tilted front panel). Every wall Draw or Full coverage places is measured once built: a body point `CUT_DEPTH` = 0.2 mm or more inside the part (exact pierce test, then samples every 0.4 mm on the wall's faces) is a cut. Full coverage rebuilds the line either side, stopping 2 stations short of the cut and parting up to 3 times; Draw refuses and asks for two lines. Contact under 0.2 mm isn't treated as a cut: on a knuckle at X30, 553 of 558 lines that crossed or nearly touched the part were under it, and refusing those cost 11% more bare overhang. The row search skips the measurement, since it throws most builds away; the walls it keeps are measured. Auto is unchanged.
+
+## Hand walls on narrow ledges (Draw) — `web/nudge.js`, `web/paintwalls.js`
+
+A foot is at least `footMin` 1.6 mm either side, so on a ledge 2–4 mm deep most lines were refused as too close to the part (GitHub #526). A straight line or painted stretch refused for that reason alone moves square to itself in 0.25 mm steps, up to 2 mm, to the first place it builds, and only while its whole length is still under the same underside (within 0.75 mm of height a step). The preview shows it where it will stand. It also keeps `sideClear` off every support on screen. A painted stretch slides only when no piece of it builds where it was painted, after the rest of the stroke is laid, and not within `PAINT.clearance` of another wall. A dab that covers less than the 2 mm minimum is widened to it along the painted face.
 
 ## Joined walls and ties (Full coverage) — `web/fins/fill.js`, `web/prop/ties.js`
 

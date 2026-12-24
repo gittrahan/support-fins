@@ -332,7 +332,8 @@ function drawnWallOn(a, b, tris, zBed, opts) {
   if (line.every((p, i) => top(i) >= PROP.minHeight)
       && (bandHitsPart(line, tris, (i) => footFor(top(i)), zBed - 0.01, () => zBed + PROP.baseH + PROP.gap)
        || bandHitsPart(line, tris, () => PROP.th / 2, zBed - 0.01, (i) => zBed + top(i) / 2))) {
-    return { ok: false, reason: 'too close to the part — the wall’s foot would cut '
+    // (footCuts: a line a little further out may fit -- nudge.js tries)
+    return { ok: false, footCuts: true, reason: 'too close to the part — the wall’s foot would cut '
       + 'into it; draw the line a little further out' };
   }
   // Reaching here means no real floor was found below the overhang, so this is a

@@ -9,11 +9,15 @@
 /** "0.24", "0.6": at most two decimals, no trailing zeros, no float noise. */
 const mm = (v) => String(+Number(v).toFixed(2));
 
-/** `part-fins` + `-0.6nozzle-0.24layer` + `.3mf`. A setting that isn't a
- *  positive number is left out of the name. */
-export function exportName(stem, ext, { nozzle, layerHeight } = {}) {
+/** `part-fins` + `-0.6nozzle-0.24layer` (+ `-0.28first` when non-default) + `.3mf`.
+ *  A setting that isn't a positive number is left out of the name. */
+export function exportName(stem, ext, { nozzle, layerHeight, firstLayer } = {}) {
   const tags = [];
   if (Number(nozzle) > 0) tags.push(`${mm(nozzle)}nozzle`);
   if (Number(layerHeight) > 0) tags.push(`${mm(layerHeight)}layer`);
+  const fl = typeof firstLayer === 'string' && firstLayer.trim() !== '' ? Number(firstLayer) : firstLayer;
+  if (Number.isFinite(fl) && fl > 0 && Math.abs(fl - 0.2) > 1e-6) {
+    tags.push(`${mm(fl)}first`);
+  }
   return [stem, ...tags].join('-') + ext;
 }

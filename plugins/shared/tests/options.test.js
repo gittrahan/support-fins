@@ -53,7 +53,7 @@ const SITE_EXCLUDED = {
   'sway-cross-height': 'browser sway cross-ribs only; plugin dialogs retain the default rib height ratio',
   'tall-ribs': 'the plugins build with the engine default (on, as the site starts); a dialog control can follow',
   'paint-size': 'browser-only brush radius for Draw > Paint; hosts place walls by their own tools',
-  'wavy-fins': 'off by default and waiting on a print test; plugin dialogs follow if it holds',
+  'wavy-fins': 'off by default: it printed solid, but the tall-wall ribs did a little better, so it is a site option for now',
   'tall-ribs-height': 'browser tall-wall rib threshold; plugin dialogs retain the default 100 mm height',
   'file': 'loading a model is the host\'s job', 'file-add': 'adding a model to the plate is the host\'s job', 'volume': 'site build-volume preview',
   'vx': 'site build-volume preview', 'vy': 'site build-volume preview', 'vz': 'site build-volume preview',

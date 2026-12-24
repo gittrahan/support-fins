@@ -17,7 +17,7 @@ import { lastBuilt, finMesh, setFinTris } from './finbuild.js';
 import { clearPreview, syncDrawControls } from './walls.js';
 import { updateReadout } from './readout.js';
 import { histPush } from './history.js';
-import { assignKeys, matchRemoved } from './finkeys.js';
+import { assignKeys, matchRemoved, keptTriangles } from './finkeys.js';
 import { setMove } from './move.js';
 import { onLockChange } from './lock.js';
 import { syncKeepUI, cancelKeep } from './keepout.js';
@@ -49,23 +49,6 @@ const hoverFinMaterial = new THREE.MeshStandardMaterial({
   polygonOffsetFactor: -4, polygonOffsetUnits: -4, clippingPlanes: clip,
 });
 
-/** Flatten the KEPT fin records' triangle segments into one vertex array, tagging
- *  each triangle with its owning record so a pick can map faceIndex → fin. */
-function filteredTriangles(allTris, records, removed) {
-  const tris = [];
-  const map = [];   // triangle index → record index
-  for (let i = 0; i < records.length; i++) {
-    if (removed.has(records[i].id)) continue;
-    for (const [lo, hi] of (records[i].triRanges ?? [])) {
-      for (let t = lo; t < hi; t += 3) {
-        tris.push(allTris[t], allTris[t + 1], allTris[t + 2]);
-        map.push(i);
-      }
-    }
-  }
-  return { tris, map };
-}
-
 /** The original (unfiltered) triangles of one fin record, for the hover overlay. */
 function finTrisForRecord(rec) {
   const out = [];
@@ -81,7 +64,7 @@ function rebuildFinMesh() {
   if (!lastBuilt) return;
   matchRecords();
   clearFinHover();   // ids may shift after a rebuild; force the next hover to redraw
-  const { tris, map } = filteredTriangles(lastBuilt.triangles, finRecords, removedIds);
+  const { tris, map } = keptTriangles(lastBuilt.triangles, finRecords, removedIds);
   triToFin = map;
   setFinTris(tris);
   updateReadout(lastBuilt);
@@ -195,7 +178,7 @@ export function clickRemove(ev) {
 export function adoptFins(built) {
   finRecords = assignKeys((built.fins ?? []).map((f) => ({ ...f })));
   matchRecords();
-  const { tris, map } = filteredTriangles(built.triangles, finRecords, removedIds);
+  const { tris, map } = keptTriangles(built.triangles, finRecords, removedIds);
   triToFin = map;
   return tris;
 }

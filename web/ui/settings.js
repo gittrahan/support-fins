@@ -16,7 +16,7 @@ import { removeMode, syncRemoveUI, cancelRemove } from './remove.js';
 import { setDrawMsg, clearPreview, syncDrawControls } from './walls.js';
 import { lastBuilt, refreshFins } from './finbuild.js';
 import { setGizmo } from './pose.js';
-import { paintOverhangs } from './part.js';
+import { part, paintOverhangs } from './part.js';
 import { cancelBare } from './leavebare.js';
 import { cancelKeep } from './keepout.js';
 import { syncMore } from './more.js';
@@ -439,12 +439,24 @@ el('wall-lines').addEventListener('change', () => {
   debouncedRefresh();
 });
 
+/** Keep the top bar's primary CTA focused on the next step:
+ *  Import (no part) -> Add fins (part loaded, fins off) -> Export (fins on). */
+export function syncPrimaryCTA() {
+  const hasPart = !!part;
+  el('import-btn')?.classList.toggle('primary', !hasPart);
+  const fin = el('fins-toggle');
+  fin.classList.toggle('primary', hasPart && !finsVisible);
+  fin.classList.toggle('on', hasPart && finsVisible);
+  el('export').classList.toggle('primary', hasPart && finsVisible);
+}
+document.addEventListener('partchange', syncPrimaryCTA);
+
 /** The fins-toggle button's appearance for the current finsVisible. Factored out
  *  so undo/redo can re-sync it after restoring the flag. */
 export function syncFinsToggleUI() {
-  el('fins-toggle').classList.toggle('primary', finsVisible);
   el('fins-toggle').textContent = finsVisible ? t('Fins on') : t('Add fins');
   el('fin-opts').hidden = !finsVisible;
+  syncPrimaryCTA();
   syncSectionSums();
 }
 
@@ -512,11 +524,33 @@ export function syncSectionSums() {
 el('fin-opts').addEventListener('input', syncSectionSums);
 el('fin-opts').addEventListener('change', syncSectionSums);
 
-/** Fins on or off: the Fins button, and Cancel on a build (off). Off drops any
+/** Turn fins on automatically after importing a model, without pushing an undo
+ *  entry so Undo doesn't undo the initial load. */
+export function enableFinsOnLoad() {
+  if (finsVisible || finsTurnedOff) {
+    syncPrimaryCTA();
+    return;
+  }
+  finsVisible = true;
+  if (removeMode) cancelRemove();
+  syncFinsToggleUI();
+  syncAugmentUI();
+  syncDrawControls();
+  syncRemoveUI();
+  setGizmo();
+  refreshFins();
+}
+
+// the user's own last word on the Fins button: an import doesn't overrule it
+let finsTurnedOff = false;
+
+/** Fins on or off: the Fins button (`own`, which later imports respect), and Cancel
+ *  on a build (off). Off drops any
  *  build in flight -- refreshFins ends its Worker and unlocks a live one. */
-function setFinsOn(on) {
+function setFinsOn(on, own = true) {
   histPush();
   finsVisible = on;
+  if (own) finsTurnedOff = !on;
   if (!finsVisible) drawAugment = false;
   if (removeMode) cancelRemove();
   syncFinsToggleUI();
@@ -534,7 +568,7 @@ el('fins-toggle').addEventListener('click', () => setFinsOn(!finsVisible));
 // the Fins button, and whose Stop still finishes a build that, on a huge part, can
 // run on for minutes
 for (const id of ['spinner-cancel', 'live-cancel']) {
-  el(id).addEventListener('click', () => { if (finsVisible) setFinsOn(false); });
+  el(id).addEventListener('click', () => { if (finsVisible) setFinsOn(false, false); });
 }
 
 el('augment-toggle').addEventListener('click', () => {
@@ -564,6 +598,7 @@ export function initSettings() {
   applyNozzle(Number(el('nozzle').value));   // ...and the widths to the remembered nozzle
   applyWallLines(Number(el('wall-lines').value));
   fitWallLines();
+  syncPrimaryCTA();
 }
 
 window.addEventListener('languagechange', () => { syncCoverageUI(); if (typeof syncSectionSums === "function") syncSectionSums(); el('fins-toggle').textContent = finsVisible ? t('Fins on') : t('Add fins'); el('augment-toggle').textContent = drawAugment ? t('Done adding fins') : t('+ Add a fin'); });

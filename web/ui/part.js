@@ -13,7 +13,7 @@ import { isTallThin } from '../slender.js';
 import { el } from './dom.js';
 import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
 import { setSection, followPart } from './section.js';
-import { showToolbar } from './toolbar.js';
+import { showToolbar, openBadge } from './toolbar.js';
 import { removeMode, cancelRemove, resetRemovals } from './remove.js';
 import { poseKeepOut, resetKeep } from './keepout.js';
 import { pageBareMask, resetBare } from './leavebare.js';
@@ -395,10 +395,21 @@ export function paintOverhangs(res = lastResult) {
   // card; the sliver count in the readout above stays.
   const warn = el('over-warn');
   if (dropped > 0 && highlightSmall) {
-    warn.textContent = t('⚠ Small overhangs (under {area} mm²): {n} shaded amber. Some may remain unsupported. Check support coverage after generation.',
+    const msg = document.createElement('p');
+    msg.className = 'warn-msg';
+    msg.textContent = t('⚠ Small overhangs (under {area} mm²): {n} shaded amber. Some may remain unsupported. Check support coverage after generation.',
       { n: dropped, area: MIN_REGION_AREA });
+    const actions = document.createElement('div');
+    actions.className = 'fin-actions';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn sm action-chip';
+    btn.textContent = t('Find better orientation');
+    btn.addEventListener('click', () => openBadge('suggest-badge'));
+    actions.append(btn);
+    warn.replaceChildren(msg, actions);
   } else {
-    warn.textContent = '';
+    warn.replaceChildren();
   }
 }
 
