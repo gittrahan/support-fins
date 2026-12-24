@@ -16,6 +16,7 @@
  * that same box by setPart (whatever bed shift the 3MF items carry), with the
  * rotation reset -- so a stored point IS its new local point.
  */
+import { poseChosen } from './posechoice.js';
 import * as THREE from 'three';
 import { el } from './dom.js';
 import { part, topology, rotM3, lastResult } from './part.js';
@@ -185,6 +186,7 @@ export function restoreSession(s, beside = false) {
     finsVisible: beside ? finsVisible : s.finsVisible ?? true, drawAugment: false,
     form: beside ? {} : formOf(s.form),
   });
+  poseChosen(part);
   resetHistory();          // a fresh part: undo starts here, not at the plain load
   return { n: walls.length };
 }

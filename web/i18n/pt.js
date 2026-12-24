@@ -517,6 +517,10 @@ export default {
   "No printable orientation: this part balances on a point at every angle.": "Nenhuma orientação imprimível: esta peça se equilibra num ponto em qualquer ângulo.",
   "Nothing to suggest for this part.": "Nada a sugerir para esta peça.",
 
+  "Turned another way, this part needs no supports ({now} g now).": "Virada de outro jeito, esta peça não precisa de suportes (agora {now} g).",
+  "Turned another way, this part needs {best} g of supports instead of {now} g (−{pct}%).": "Virada de outro jeito, esta peça precisa de {best} g de suportes em vez de {now} g (−{pct}%).",
+  "Turn it": "Virar",
+  "Keep mine": "Deixar assim",
   // Readout, picker, section recaps, and the engine's refusal reasons (shown through t()).
   "tris": "triângulos",
   "Merge {n} & load": "Unir {n} e carregar",

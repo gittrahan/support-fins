@@ -51,6 +51,7 @@ import { bareActive, cancelBare, hoverBare, clickBare, clearBareHover, setBareRe
 import { initSettings } from './ui/settings.js';
 import './ui/search.js';
 import './ui/tips.js';
+import './ui/orientnudge.js';
 import { part, topology, rotM3, lastResult, threshold } from './ui/part.js';
 import { gizmo, hoverFace, layActive, cancelLay, layHover, layClick, ringPressTurned, clearRingPress } from './ui/pose.js';
 import { planeBusy, renderGhost } from './ui/section.js';

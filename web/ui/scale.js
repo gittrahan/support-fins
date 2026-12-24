@@ -15,6 +15,7 @@
  * A slicer's own parts (#104) scale with it, about the same centre, so the 3MF
  * export still puts them where the part is.
  */
+import { samePart } from './posechoice.js';
 import { modelledColors, modelledPositions } from './counterbores.js';
 import * as THREE from 'three';
 import { el } from './dom.js';
@@ -116,8 +117,9 @@ function setScale(m) {
     };
   }
   const quat = part.quaternion.clone();
-  const keep = base;
+  const keep = base, was = part;
   setPart(geometry, partName, { quat });
+  samePart(was, part);
   base = keep;                 // setPart's resetScale cleared it: this is still the part
   // back at 100 % (a stretch undone by hand, give or take a rounding): as loaded
   L = m.every((v, i) => Math.abs(v - IDENTITY[i]) < 1e-12) ? IDENTITY : m;

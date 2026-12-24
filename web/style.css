@@ -49,6 +49,29 @@ body.no-part #plates { display: none; }
   pointer-events: none;
 }
 
+/* Another way up is better (ui/orientnudge.js): under the plate tabs. */
+#orient-tip {
+  position: fixed;
+  left: 50%; top: calc(var(--topbar-h) + var(--chips-h, 0px) + 52px);
+  transform: translateX(-50%);
+  z-index: 3;                /* under the top bar's menus */
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid #59d98e;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+#orient-tip[hidden] { display: none; }
+#orient-tip-msg { flex: 1 1 220px; }
+.orient-tip-btns { display: flex; gap: 6px; margin-left: auto; }
+
 /* Import failure toast (ui/io.js): dismissible floating warning banner visible
    even when body.no-part hides #status. */
 .note.import-error,
