@@ -49,12 +49,12 @@ import { bareActive, cancelBare, hoverBare, clickBare, clearBareHover, setBareRe
 import { initSettings } from './ui/settings.js';
 import './ui/search.js';
 import './ui/tips.js';
+import './ui/orientnudge.js';
 import { part, topology, rotM3, lastResult, threshold } from './ui/part.js';
 import { gizmo, hoverFace, layActive, cancelLay, layHover, layClick, ringPressTurned, clearRingPress } from './ui/pose.js';
 import { planeBusy, renderGhost } from './ui/section.js';
 import { moveActive } from './ui/move.js';
 import './ui/paint.js';
-import './ui/orientnudge.js';
 import { watchTaps } from './ui/tap.js';
 
 // Leave bare rebuilds the fins on a mark, and is exclusive with Remove fins

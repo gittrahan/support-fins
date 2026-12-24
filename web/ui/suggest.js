@@ -250,7 +250,8 @@ function rankPoses(topo, thr, figures, onProgress, onMeasured, quiet) {
     // the inline run reports no progress: drop a stale "Ranking… 40%" first
     const fallBack = () => {
       w?.terminate(); w = null;
-      if (quiet) { finish(null); return; }     // nobody asked: not worth freezing the page for
+      // nobody asked: not worth freezing the page for (Suggest opened meanwhile: they have now)
+      if (quiet && el('suggest-pop').hidden) { finish(null); return; }
       onProgress?.(null);
       resolve(inline().finally(done));
     };

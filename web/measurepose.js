@@ -53,8 +53,9 @@ export function landedRot(rot) {
 
 /**
  * The fins and grams of `topo` posed `rot` under `figures` = { opts, removed,
- * stepBores }: `{ walls, volume }` (volume: fins and bed pad, mm^3, what the
- * receipt counts), or null when this pose's build can't be known here -- the page
+ * stepBores }: `{ walls, volume, bare }` (volume: fins and bed pad, mm^3, what the
+ * receipt counts; bare: mm² of overhang the build leaves unheld, null when it doesn't
+ * say), or null when this pose's build can't be known here -- the page
  * cuts counterbore steps into it first (ui/counterbores.js).
  */
 export function measurePose(topo, rot, { threshold = 45, figures }) {
@@ -73,7 +74,7 @@ export function measurePose(topo, rot, { threshold = 45, figures }) {
     walls = records.length - gone.size;
     tris = keptTriangles(built.triangles, records, gone).tris;
   }
-  return { walls, volume: meshVolumeMM3([...tris, ...(built.padTriangles ?? [])]) };
+  return { walls, volume: meshVolumeMM3([...tris, ...(built.padTriangles ?? [])]), bare: built.bare?.area ?? null };
 }
 
 /** Whether measurePoses builds this pose. */

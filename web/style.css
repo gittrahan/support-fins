@@ -54,7 +54,7 @@ body.no-part #plates { display: none; }
   position: fixed;
   left: 50%; top: calc(var(--topbar-h) + var(--chips-h, 0px) + 52px);
   transform: translateX(-50%);
-  z-index: 4;
+  z-index: 3;                /* under the top bar's menus */
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   width: max-content;
   max-width: min(520px, calc(100vw - 32px));

@@ -1,9 +1,8 @@
-// When another way up is worth a tip (web/orient-nudge.js), and that it never freezes the
-// page or speaks an untranslated language.
+// When another way up is worth a tip (web/orient-nudge.js), and that the tip is translated.
 import { WEB, assert } from './_util.js';
 import { orientNudge } from '../web/orient-nudge.js';
 
-const now = { overArea: 400, grams: 10, bestWalls: 3 };
+const now = { overArea: 400, grams: 10, bestWalls: 3, bare: 0, bestBare: 0 };
 const face = (o) => ({ seating: 'face', regions: 1, overArea: 100, ...o });
 
 Deno.test('orient tip: no supports at all, or far fewer', () => {
@@ -26,6 +25,8 @@ Deno.test('orient tip: quiet when the win is small, unmeasured, or a worse print
     'measured as unknown': { best: face(), bestGrams: NaN },
     'nothing on screen': { grams: 0, best: face(), bestGrams: 0 },
     'overhang left with nothing under it': { best: face(), bestGrams: 0, bestWalls: 0 },
+    'some of it left with nothing under it': { best: face(), bestGrams: 3, bestBare: 60 },
+    'how much is left bare unknown': { best: face(), bestGrams: 3, bestBare: null },
     'no pose': { best: undefined, bestGrams: 0 },
   };
   for (const [why, o] of Object.entries(quiet)) assert(orientNudge({ ...now, ...o }) === null, why);

@@ -15,10 +15,10 @@ import { finMode, finsVisible, materialDensity } from './settings.js';
 import { lastBuilt, buildPending, activeAdded } from './finbuild.js';
 import { drawnWalls } from './walls.js';
 import { fmtGrams } from './readout.js';
+import { settled, told } from './posechoice.js';
 import { applyBest, onSuggestCleared, rankQuietly, figuresHold } from './suggest.js';
 
 const tip = el('orient-tip');
-const seen = new WeakSet();      // parts already ranked, or not to be
 let shown = null;                // { nudge, best } on screen
 
 const asLoaded = () => Math.abs(part.quaternion.w) > 1 - 1e-9;
@@ -46,18 +46,20 @@ function render() {
 
 function consider() {
   if (shown && !figuresHold()) hide();       // a setting changed: those weights are another build's
-  if (!part || !lastResult || !lastBuilt || seen.has(part)
+  if (!part || !lastResult || !lastBuilt || settled.has(part)
       || !finsVisible || finMode === 'draw' || drawnWalls.length || buildPending()) return;
-  seen.add(part);
+  settled.add(part);
   if (!asLoaded() || topology.nFaces > NUDGE.maxFaces || !(lastResult.overArea >= NUDGE.minOver)) return;
   const on = part;
   rankQuietly((best, figure) => {
     if (part !== on || !asLoaded() || !lastResult || buildPending() || !figuresHold()) return;
     const grams = (mm3) => mm3 * materialDensity / 1000;
     const nudge = orientNudge({ overArea: lastResult.overArea, grams: grams(meshVolumeMM3(activeAdded())),
-                                best, bestGrams: grams(figure?.volume), bestWalls: figure?.walls });
+                                best, bestGrams: grams(figure?.volume), bestWalls: figure?.walls,
+                                bare: lastBuilt.bare?.area, bestBare: figure?.bare });
     if (!nudge) return;
     shown = { nudge, best };
+    told.add(part);
     render();
   });
 }
