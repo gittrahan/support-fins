@@ -652,4 +652,5 @@ export default {
   "Build guide": "دليل البناء",
   "Run python3 plugins/rhino/build.py (needs Rhino 8), drag the .yak onto Rhino or install it with yak, and restart. Commands: SupportFins, SupportFinsDraw, SupportFinsSettings.": "شغّل python3 plugins/rhino/build.py (يتطلب Rhino 8)، ثم اسحب ملف .yak إلى Rhino أو ثبّته باستخدام yak، وأعد التشغيل. الأوامر: SupportFins وSupportFinsDraw وSupportFinsSettings.",
   "node support-fins.mjs part.stl (or deno run -RW support-fins.mjs part.stl) → part-fins.3mf, part + fins. Pass --preserve-project on a Bambu Studio or MakerWorld project .3mf to keep its plates, layout and settings while adding fins. --help lists every setting.": "node support-fins.mjs part.stl (أو deno run -RW support-fins.mjs part.stl) → part-fins.3mf، القطعة + الزعانف. أضف --preserve-project مع ملف مشروع .3mf من Bambu Studio أو MakerWorld للاحتفاظ بألواحه وترتيبه وإعداداته. يعرض --help كل إعداد.",
+  "Custom…": "مخصص…",
 };

@@ -618,6 +618,7 @@ function hasStepTransfer(dt) {
 }
 
 document.addEventListener('partchange', syncUnitNudge);
+window.addEventListener('languagechange', syncUnitNudge);
 
 document.addEventListener('partsizechange', () => {
   if (part?.geometry?.boundingBox) {

@@ -13,6 +13,9 @@ const KEYS = {
     "Keep as mm",
     "Could not read {name}: {msg}",
   ],
+  "web/ui/volume.js": [
+    "Custom…",
+  ],
   "web/ui/plugins.js": [
     "2.5 nightly or newer · Orca Cloud or manual .py · experimental",
     "Easiest (1-click): in OrcaSlicer 2.5 open the Orca Cloud plugin hub, search \"Support Fins\" and subscribe so Orca updates it for you. Manual fallback: Plugins ▸ Install plugin, pick support_fins_orca.py and tick it. Then Process settings ▸ Advanced ▸ Others ▸ Slicing Pipeline Plugin ▸ Add plugin ▸ Support Fins. Slice; answer Yes to any first-slice permission prompt.",
