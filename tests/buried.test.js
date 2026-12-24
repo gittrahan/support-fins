@@ -105,3 +105,23 @@ Deno.test('buried: a level edge sunk at both ends but open between them still st
   assert(starts(topoOf(PLATE, bar)) === 0, 'along a full plate');
   assert(starts(topoOf(...posts, bar)) === 1, 'between two posts');
 });
+
+Deno.test('buried: two loose boxes standing on each other are still loose', () => {
+  assert(loose(topoOf(PLATE, block(40, 50, 0, 10, 10, 16), block(41, 49, 1, 9, 16, 22))) === 1, 'flush');
+  assert(loose(topoOf(PLATE, block(40, 50, 0, 10, 10, 16), block(41, 49, 1, 9, 15, 22))) === 2, 'sunk: both named');
+  // the lower one of a stack that stands on the plate is joined on
+  assert(loose(topoOf(PLATE, block(0, 10, 0, 10, 9, 16), block(5, 40, 1, 9, 12, 22))) === 0, 'on the plate');
+});
+
+Deno.test('buried: a stray open face beside the part hides no cavity ceiling', () => {
+  const part = [block(-20, 20, -20, 20, 0, 40), flip(block(-10, 10, -10, 10, 10, 30)), block(18, 40, -5, 5, 0, 20)];
+  assert(red(topoOf(...part, [50, -30, 5, 50, 30, 5, 50, 0, 80])) >= 400, 'the ceiling went');
+});
+
+Deno.test('buried: a slot under a big face keeps it red', () => {
+  // 300 mm of cover with a 2 mm slot, off centre and off the diagonal
+  for (const [a, b] of [[40.3, 42.3], [-101.7, -99.7]]) {
+    const t = topoOf(block(-160, a, -160, 160, 0, 10), block(b, 160, -160, 160, 0, 10), block(-150, 150, -150, 150, 5, 30));
+    assert(red(t) === 90000, `${red(t)} mm2`);
+  }
+});

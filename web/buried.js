@@ -10,13 +10,12 @@
  * overhang, whole.
  */
 import { closedShells } from './shells.js';
-import { insidePart, shellHolds } from './inside.js';
+import { heldByShells } from './inside.js';
 
 const FRONT = 0.02;       // mm in front of the face: past the weld's rounding, short of any print gap
 const INSET = 0.05;       // mm in from the face's edges, where a ray would run along the other solid's skin
-const PITCH = 1.0;        // mm between the points read on a face
-const MOST = 48;          // points along a side at most
-const AS_IS = [1, 0, 0, 0, 1, 0, 0, 0, 1], ZERO = { x: 0, y: 0, z: 0 };   // in the mesh's own frame
+const PITCH = 1.0;        // mm between the points read on a face: a slot narrower than this is a bridge
+const MOST = 100000;      // points on one face at most; a bigger one stays an overhang, unread
 const NOT = 1, BURIED = 2;
 
 /** Per part: which faces have been read, and which solids' boxes meet. Not enumerable,
@@ -46,7 +45,7 @@ function neighbours(c, s) {
 }
 
 /** Calls `each(x, y, z)` with points just in front of face `f`, its corners first,
- *  until it returns true. */
+ *  until it returns true; returns true too for a face too big to read. */
 function inFront(topo, f, each) {
   const { pos, nrm, area } = topo, o = f * 9, n = f * 3;
   const A = [pos[o], pos[o + 1], pos[o + 2]], B = [pos[o + 3], pos[o + 4], pos[o + 5]], C = [pos[o + 6], pos[o + 7], pos[o + 8]];
@@ -62,14 +61,28 @@ function inFront(topo, f, each) {
     return each(w * a[0] + u * b[0] + v * c[0], w * a[1] + u * b[1] + v * c[1], w * a[2] + u * b[2] + v * c[2]);
   };
   if (at(0, 0) || at(1, 0) || at(0, 1) || at(1 / 3, 1 / 3)) return true;
-  const N = Math.min(MOST, Math.ceil(longest / PITCH));
-  for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) if (at(i / N, j / N)) return true;
+  // a lattice along the two shorter edges, so a long sliver isn't read a thousandfold
+  // across, and the points where its rows meet the third edge
+  const turn = longest === bc ? [0, 1, 2] : longest === ca ? [1, 2, 0] : [2, 0, 1];
+  const [p, q, w] = turn.map((i) => [a, b, c][i]);
+  const nu = Math.max(1, Math.ceil(len(p, q) / PITCH)), nv = Math.max(1, Math.ceil(len(p, w) / PITCH));
+  if (nu * nv / 2 > MOST) return true;
+  const on = (u, v) => each(...[0, 1, 2].map((i) => p[i] + u * (q[i] - p[i]) + v * (w[i] - p[i])));
+  for (let i = 0; i <= nu; i++) {
+    const u = i / nu;
+    for (let k = 0; k / nv < 1 - u; k++) if (on(u, k / nv)) return true;
+    if (on(u, 1 - u)) return true;
+  }
+  for (let k = 1; k < nv; k++) if (on(1 - k / nv, k / nv)) return true;
   return false;
 }
 
-/** Is the point in material, and in one of `solids`? insidePart answers for cavities. */
-const covered = (topo, solids, x, y, z) => solids.some((s) => shellHolds(topo, s, x, y, z))
-  && insidePart(topo, AS_IS, ZERO, x, y, z);
+/** Is the point in material, and in one of `solids`? */
+function covered(topo, solids, x, y, z) {
+  const { box } = cacheOf(topo).shells;
+  const inBox = (s) => { const b = box[s]; return x >= b[0] && x <= b[1] && y >= b[2] && y <= b[3] && z >= b[4] && z <= b[5]; };
+  return solids.some(inBox) && heldByShells(topo, solids, x, y, z);
+}
 
 /** Is face `f` wholly buried in the part's other solids? Worked out once a face. */
 export function isBuried(topo, f) {

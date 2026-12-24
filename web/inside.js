@@ -588,11 +588,41 @@ export function insidePart(topo, rot, offset, qx, qy, qz) {
   return !!grid.shells && inOverlap(topo.pos, grid, ox, oy, oz);
 }
 
-/** Does closed shell `shell` (shells.js) hold this point, in the mesh's own frame? Its
- *  parity alone: a cavity in it is another shell. */
-export function shellHolds(topo, shell, x, y, z) {
-  const n = castAt(topo.pos, buildGrid(topo), x, y, z, null, shell);
-  return n > 0 && (n & 1) === 1;
+/**
+ * Is a mesh-frame point in material, with one of the closed shells `solids` (shells.js)
+ * holding it? insidePart's answer, read from the closed shells alone: a stray open face
+ * beside the part can't turn a cavity into material. No readable cast: no.
+ */
+export function heldByShells(topo, solids, x, y, z) {
+  const grid = buildGrid(topo), { shells } = grid, hits = [];
+  if (!shells || castAt(topo.pos, grid, x, y, z, hits) < 0) return false;
+  const odd = new Set();
+  for (const f of hits) {
+    const s = shells.of[f];
+    if (s >= 0 && !odd.delete(s)) odd.add(s);
+  }
+  if (!solids.some((s) => odd.has(s))) return false;
+  // one solid, or solids none of which can be another's cavity: no more to ask
+  if (odd.size & 1) return true;
+  const alone = aloneOf(grid);
+  return [...odd].every((s) => alone[s]) || inOverlap(topo.pos, grid, x, y, z);
+}
+
+/** Per closed shell: a solid whose box neither holds another shell's nor lies in one. */
+function aloneOf(grid) {
+  if (grid.alone) return grid.alone;
+  const { box, outward } = grid.shells;
+  const alone = Uint8Array.from(outward, (o) => (o ? 1 : 0));
+  const holds = (A, B) => [0, 2, 4].every((k) => B[k] >= A[k] - 0.02 && B[k + 1] <= A[k + 1] + 0.02);
+  const byX = box.map((_, i) => i).sort((a, b) => box[a][0] - box[b][0]);
+  for (let i = 0; i < byX.length; i++) {
+    const a = byX[i];
+    for (let j = i + 1; j < byX.length && box[byX[j]][0] <= box[a][1] + 0.02; j++) {
+      const b = byX[j];
+      if (holds(box[a], box[b]) || holds(box[b], box[a])) alone[a] = alone[b] = 0;
+    }
+  }
+  return (grid.alone = alone);
 }
 
 /** crossingsAt, cast again a hair off while it lands on an edge. */

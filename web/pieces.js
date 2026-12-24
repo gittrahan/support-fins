@@ -106,7 +106,7 @@ export function floatingPieces(topo, result, rot = IDENTITY3) {
   for (const [r, g] of lifted) {
     const [px, py, pz] = g.lowest;
     // highest surface of ANOTHER piece straight below the lowest point
-    let below = -Infinity;
+    let below = -Infinity, under = -1;
     for (const f of cells.get(cx(px) * G + cy(py)) ?? []) {
       if (root[f] === r) continue;
       const t = f * 9;
@@ -118,18 +118,25 @@ export function floatingPieces(topo, result, rot = IDENTITY3) {
       const l3 = 1 - l1 - l2;
       if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
       const z = l1 * P[t + 2] + l2 * P[t + 5] + l3 * P[t + 8];
-      if (z <= pz + 1e-6 && z > below) below = z;
+      if (z <= pz + 1e-6 && z > below) { below = z; under = root[f]; }
     }
     const drop = below === -Infinity ? pz : pz - below;
     if (drop > RESTS_ON) loose.push({ g, drop });
+    else g.on = pieces.get(under);
   }
-  // joined to a piece that rests, itself or through others
-  const hanging = new Set(loose.map((l) => l.g));
-  let front = [...pieces.values()].filter((g) => g.vol > 0 && !hanging.has(g));
-  while (loose.length && front.length) {
-    const joined = loose.filter((l) => front.some((h) => solidsMeet(topo, l.g.face, h.face)));
-    loose = loose.filter((l) => !joined.includes(l));
-    front = joined.map((l) => l.g);
+  if (!loose.length) return [];
+  // Spread up from the plate: a piece is held when it rests on a held one, or is joined
+  // to it. Two loose pieces standing on each other hold nothing.
+  const up = new Set(lifted.map(([, g]) => g));
+  const front = [...pieces.values()].filter((g) => !up.has(g));
+  while (front.length && up.size) {
+    const h = front.pop();
+    for (const g of up) {
+      if (g.on !== h && !solidsMeet(topo, g.face, h.face)) continue;
+      up.delete(g);
+      front.push(g);
+    }
   }
+  loose = loose.filter((l) => up.has(l.g));
   return loose.map(({ g, drop }) => ({ faces: g.faces, lowest: g.lowest, drop }));
 }
