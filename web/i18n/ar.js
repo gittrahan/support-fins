@@ -694,4 +694,8 @@ export default {
   "Custom…": "مخصص…",
   "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "بهذه الوضعية تتجه التجاويف إلى الأعلى، فلا يوجد دعم يُسحب من داخل ثقب ({grams} g من الزعانف، كلها من الخارج).",
   "red cones": "المخاريط الحمراء",
+  "Turned another way, this part needs no supports ({now} g now).": "بتدويرها باتجاه آخر، لا تحتاج هذه القطعة إلى دعامات (الآن {now} g).",
+  "Turned another way, this part needs {best} g of supports instead of {now} g (−{pct}%).": "بتدويرها باتجاه آخر، تحتاج هذه القطعة إلى {best} g من الدعامات بدلًا من {now} g ‏(−{pct}%).",
+  "Turn it": "تدوير",
+  "Keep mine": "إبقاؤها كما هي",
 };

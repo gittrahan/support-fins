@@ -782,4 +782,8 @@ export default {
   "Run python3 plugins/rhino/build.py (needs Rhino 8), drag the .yak onto Rhino or install it with yak, and restart. Commands: SupportFins, SupportFinsDraw, SupportFinsSettings.": "运行 python3 plugins/rhino/build.py（需要 Rhino 8），将 .yak 拖到 Rhino 上或用 yak 安装，然后重启。命令：SupportFins、SupportFinsDraw、SupportFinsSettings。",
   "node support-fins.mjs part.stl (or deno run -RW support-fins.mjs part.stl) → part-fins.3mf, part + fins. Pass --preserve-project on a Bambu Studio or MakerWorld project .3mf to keep its plates, layout and settings while adding fins. --help lists every setting.": "node support-fins.mjs part.stl（或 deno run -RW support-fins.mjs part.stl）→ part-fins.3mf，零件 + 鳍片。对 Bambu Studio 或 MakerWorld 的项目 .3mf 加上 --preserve-project，可在添加鳍片时保留其打印板、布局和设置。--help 会列出所有设置项。",
   "red cones": "红色锥标",
+  "Turned another way, this part needs no supports ({now} g now).": "换个朝向，此零件无需支撑（当前 {now} g）。",
+  "Turned another way, this part needs {best} g of supports instead of {now} g (−{pct}%).": "换个朝向，此零件只需 {best} g 支撑，而不是 {now} g（−{pct}%）。",
+  "Turn it": "转过去",
+  "Keep mine": "保持现状",
 };

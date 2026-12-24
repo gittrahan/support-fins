@@ -677,4 +677,8 @@ export default {
   "Custom…": "Aangepast…",
   "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "In deze oriëntatie wijzen de boringen omhoog, dus er hoeft geen steun uit een gat getrokken te worden ({grams} g vinnen, allemaal aan de buitenkant).",
   "red cones": "rode kegels",
+  "Turned another way, this part needs no supports ({now} g now).": "Anders gedraaid heeft dit onderdeel geen steunen nodig (nu {now} g).",
+  "Turned another way, this part needs {best} g of supports instead of {now} g (−{pct}%).": "Anders gedraaid heeft dit onderdeel {best} g steunen nodig in plaats van {now} g (−{pct}%).",
+  "Turn it": "Draaien",
+  "Keep mine": "Zo laten",
 };

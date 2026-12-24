@@ -19,8 +19,14 @@ import { rowCount, measureRun } from './suggestrow.js';
 const _sm4 = new THREE.Matrix4();
 let suggestions = [];
 
+// The tip that another way up is better (ui/orientnudge.js) goes with whatever made the
+// ranking's top pose news: a turn, an undo, a new part.
+let cleared = () => {};
+export const onSuggestCleared = (f) => { cleared = f; };
+
 /** Turn the part to a suggested pose. `rot` is a column-major 3x3. */
 export function applySuggestion(rot) {
+  cleared();
   histPush();
   // Matrix4.set takes ROW-major args; rot is column-major (THREE.Matrix3 order).
   _sm4.set(rot[0], rot[3], rot[6], 0,
@@ -42,7 +48,7 @@ let suggestCurBore = 0;
 // While the page's differ, a click would build something else: no figure is shown.
 let figuresFor = null;
 let shownFor = '';
-const figuresHold = () => figuresFor !== null && figureKey() === figuresFor;
+export const figuresHold = () => figuresFor !== null && figureKey() === figuresFor;
 
 /**
  * The "best support is no support" verdict for a suggested pose — the product's
@@ -189,6 +195,7 @@ export function hideSuggestions() {
   // A ranking still running belongs to what is being cleared (a new part, an undo,
   // a reset): drop it, so its list doesn't pop up after the action that cleared it.
   cancelRanking?.();
+  cleared();
   el('suggest-list').hidden = true;
   el('suggest-list').replaceChildren();
   const note = el('suggest-note');
@@ -200,6 +207,7 @@ export function hideSuggestions() {
  *  highlighted row stands for, so drop the highlight. The ranking doesn't depend
  *  on the pose, so the list stays and any row can still be clicked. */
 export function clearSuggestionMark() {
+  cleared();
   for (const r of el('suggest-list').children) r.classList.remove('active');
 }
 
@@ -216,7 +224,7 @@ export function clearSuggestionMark() {
 let rankId = 0;
 let cancelRanking = null;   // drops the ranking in flight; it then resolves to null
 let measuring = null;       // the measureRun after a ranking: its rows are still "…"
-function rankPoses(topo, thr, figures, onProgress, onMeasured) {
+function rankPoses(topo, thr, figures, onProgress, onMeasured, quiet) {
   measuring?.stop();
   cancelRanking?.();   // the last ranking may still be measuring
   let cancelled = false;
@@ -240,7 +248,12 @@ function rankPoses(topo, thr, figures, onProgress, onMeasured) {
     const finish = (v) => { done(); w?.terminate(); resolve(v); };
     // inline stays cancellable until it runs: it checks `cancelled` first
     // the inline run reports no progress: drop a stale "Ranking… 40%" first
-    const fallBack = () => { w?.terminate(); w = null; onProgress?.(null); resolve(inline().finally(done)); };
+    const fallBack = () => {
+      w?.terminate(); w = null;
+      if (quiet) { finish(null); return; }     // nobody asked: not worth freezing the page for
+      onProgress?.(null);
+      resolve(inline().finally(done));
+    };
     cancelRanking = cancel;
     if (!w) { fallBack(); return; }
     w.onmessage = (e) => {
@@ -273,8 +286,18 @@ function rankPoses(topo, thr, figures, onProgress, onMeasured) {
   });
 }
 
-function runSuggest() {
+/** Rank without being asked (ui/orientnudge.js): the same list, ready behind the folded
+ *  Suggest popover. `onBest(best, figure)` once the top pose's supports are measured. */
+export function rankQuietly(onBest) {
+  if (el('suggest-list').hidden && !el('suggest-orient').disabled) runSuggest(onBest);
+}
+/** Turn to the top pose, as clicking its row does. */
+export const applyBest = () => el('suggest-list').firstElementChild?.click();
+
+let quietList = false;      // the list up was ranked without being asked
+function runSuggest(onBest = null) {
   if (!part || !topology) return;
+  quietList = !!onBest;
   const btn = el('suggest-orient');
   btn.disabled = true; btn.textContent = t('Ranking…');
   const topo = topology;
@@ -289,9 +312,10 @@ function runSuggest() {
     if (m) Object.assign(candidates[m.i], { figure: m.figure, pending: false });
     else for (const c of candidates) c.pending = false;
     redraw();
+    if (m?.i === 0) onBest?.(candidates[0], m.figure);
   };
   const figures = figureRequest(), key = figureKey();
-  rankPoses(topo, threshold, figures, progress, fillMeasured).then((ranked) => {
+  rankPoses(topo, threshold, figures, progress, fillMeasured, !!onBest).then((ranked) => {
     // cancelled (hideSuggestions), or a different part was loaded while it ranked
     if (!ranked || topo !== topology) return;
     const { confidence } = ranked;
@@ -315,14 +339,16 @@ function runSuggest() {
   });
 }
 
-el('suggest-orient').addEventListener('click', runSuggest);
+el('suggest-orient').addEventListener('click', () => runSuggest());
 
 // Its badge in the view toolbar (toolbar.js): opening it runs ranking immediately
 // if no list is showing yet; folding keeps the list intact for next time.
 addBadge('suggest-badge', {
   pop: 'suggest-pop',
   onOpen: () => {
-    if (part && topology && el('suggest-list').hidden && !el('suggest-orient').disabled) runSuggest();
+    // a list ranked before the settings changed would open with no figures: rank again
+    const stale = quietList && !figuresHold() && figureRequest();
+    if (part && topology && (el('suggest-list').hidden || stale) && !el('suggest-orient').disabled) runSuggest();
   },
 });
 
