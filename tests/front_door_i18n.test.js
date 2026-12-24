@@ -30,6 +30,7 @@ const KEYS = {
     "Could not load sample model:",
   ],
   "web/ui/islands.js": [
+    "red cones",
     "cones hidden",
     "Hide red cones",
     "Show red cones",
@@ -37,6 +38,9 @@ const KEYS = {
   ],
   "web/ui/part.js": [
     "Find better orientation",
+  ],
+  "web/ui/suggest.js": [
+    "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).",
   ],
   "web/ui/readout.js": [
     "({pct}% of part)",

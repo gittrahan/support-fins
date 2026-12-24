@@ -253,7 +253,7 @@ btn.addEventListener('click', () => setOpen(menu.hidden));
 /** Own the entire user action, including parked builds, partition and serialization.
  * Export-all stages its files before downloading, so a failure writes nothing. */
 let materialExport = false, exportWarnings = [];
-let exportedPlates = 0, handoffMaterial = false, exportedPad = false;
+let exportedPlates = 0, handoffMaterial = false, exportedPad = false, exportedHeights = [];
 
 const fmtMm = (v) => String(+Number(v).toFixed(2));
 
@@ -284,10 +284,13 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
   addItem(bold(t('Turn slicer supports OFF')), ...(hasPad ? [` ${t('Turn auto-brim off too.')}`] : []));
 
   const layerReliant = format !== 'export-fins' || !el('layerh-fld')?.hidden;
-  if (layerReliant && Number(noz) > 0 && Number(lh) > 0) {
-    const parts = [`${fmtMm(noz)} mm ${t('nozzle')}`, `${fmtMm(lh)} mm ${t('layers')}`];
-    if (Number(fl) > 0 && Math.abs(fl - 0.2) > 1e-6) {
-      parts.push(`${fmtMm(fl)} mm ${t('first layer')}`);
+  // Export all gives a list, one per plate: name every height a file was made for
+  const heights = (v) => [...new Set([].concat(v).map(Number).filter((n) => n > 0))];
+  const lhs = heights(lh), fls = heights(fl);
+  if (layerReliant && Number(noz) > 0 && lhs.length) {
+    const parts = [`${fmtMm(noz)} mm ${t('nozzle')}`, `${lhs.map(fmtMm).join(' / ')} mm ${t('layers')}`];
+    if (fls.some((v) => Math.abs(v - 0.2) > 1e-6)) {
+      parts.push(`${fls.map(fmtMm).join(' / ')} mm ${t('first layer')}`);
     }
     addItem(bold(t('Match profile:')), ` ${parts.join(' · ')}`);
   }
@@ -388,14 +391,15 @@ el('export-arrange').addEventListener('click', () => {
 el('export-all').addEventListener('click', () => runExport(async () => {
   exportedPlates = 0;
   handoffMaterial = exportedPad = false;
+  exportedHeights = [];
   await exportAll();
   if (exportedPlates > 0) {
     showHandoff({
       title: t('Exported all plates — Next in your slicer'),
       format: 'all',
       nozzle,
-      layerHeight: el('layer-height').valueAsNumber,
-      firstLayer: el('first-layer').valueAsNumber,
+      layerHeight: exportedHeights.map((g) => g.layerHeight),
+      firstLayer: exportedHeights.map((g) => g.firstLayer),
       hasPad: exportedPad,
       materialParts: handoffMaterial,
     });
@@ -409,6 +413,7 @@ export const plate3MF = async (gs) => {
   const res = await FORMATS['export-3mf'](gs);
   if (res) {
     exportedPlates++;
+    exportedHeights.push({ layerHeight: gs[0].layerHeight, firstLayer: gs[0].firstLayer });
     exportedPad ||= gs.some((g) => g.hasPad);
     if (materialExport) handoffMaterial = true;
   }

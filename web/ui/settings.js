@@ -544,12 +544,13 @@ export function enableFinsOnLoad() {
 // the user's own last word on the Fins button: an import doesn't overrule it
 let finsTurnedOff = false;
 
-/** Fins on or off: the Fins button, and Cancel on a build (off). Off drops any
+/** Fins on or off: the Fins button (`own`, which later imports respect), and Cancel
+ *  on a build (off). Off drops any
  *  build in flight -- refreshFins ends its Worker and unlocks a live one. */
-function setFinsOn(on) {
+function setFinsOn(on, own = true) {
   histPush();
   finsVisible = on;
-  finsTurnedOff = !on;
+  if (own) finsTurnedOff = !on;
   if (!finsVisible) drawAugment = false;
   if (removeMode) cancelRemove();
   syncFinsToggleUI();
@@ -567,7 +568,7 @@ el('fins-toggle').addEventListener('click', () => setFinsOn(!finsVisible));
 // the Fins button, and whose Stop still finishes a build that, on a huge part, can
 // run on for minutes
 for (const id of ['spinner-cancel', 'live-cancel']) {
-  el(id).addEventListener('click', () => { if (finsVisible) setFinsOn(false); });
+  el(id).addEventListener('click', () => { if (finsVisible) setFinsOn(false, false); });
 }
 
 el('augment-toggle').addEventListener('click', () => {

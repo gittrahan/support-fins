@@ -737,4 +737,5 @@ export default {
   "{n} left bare": {"one": "{n} ungestützt gelassen", "other": "{n} ungestützt gelassen"},
   "none: every overhang is marked Leave bare": "keine: jeder Überhang ist als ungestützt markiert",
   "{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it": {"one": "{n} als ungestützt markierter Überhang wird ohne Stütze gedruckt ({area} mm²) — mit „Ungestützt lassen“ erneut anklicken, um ihn zu stützen", "other": "{n} als ungestützt markierte Überhänge werden ohne Stütze gedruckt ({area} mm²) — einen mit „Ungestützt lassen“ erneut anklicken, um ihn zu stützen"},
+  "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "In dieser Ausrichtung zeigen die Bohrungen nach oben, es muss also keine Stütze aus einem Loch gezogen werden ({grams} g Finnen, alle außen).",
 };
