@@ -130,6 +130,8 @@ export default {
   "Leave the cut-away half out entirely.": "完全去掉剖掉的半边。",
   "Aim the cut at the current view again, through the part's centre.": "重新把剖切面对准当前视角，穿过零件的中心。",
   "Flip": "翻转",
+  "Print layers": "打印层",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "在某一打印层的顶面水平剖切，并按您的层高和首层高度逐层查看。",
   "Show the other side of the cut instead.": "改为显示剖切的另一侧。",
   "Full brace depth": "放宽撑体进深限制",
   "Use the selected Brace depth percentage beyond the usual 60 mm limit. Larger braces need more plate space and material; collisions can shorten or refuse them. Off keeps the 60 mm limit.": "按所选「撑体进深」百分比确定进深，允许超过通常的 60 mm 上限。更大的防晃撑需要更多热床空间和材料；发生碰撞时可能会被截短或无法生成。关闭时保留 60 mm 上限。",

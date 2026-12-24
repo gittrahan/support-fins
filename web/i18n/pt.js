@@ -121,6 +121,8 @@ export default {
   "Leave the cut-away half out entirely.": "Deixar a metade cortada totalmente de fora.",
   "Aim the cut at the current view again, through the part's centre.": "Apontar o corte de novo para a vista atual, pelo centro da peça.",
   "Flip": "Inverter",
+  "Print layers": "Camadas de impressão",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "Corta na horizontal no topo de uma camada e percorre uma por uma, com a sua altura de camada e primeira camada.",
   "Show the other side of the cut instead.": "Mostrar o outro lado do corte.",
   "Middle-drag orbits, Shift + middle-drag pans, wheel zooms.": "Arrastar com o botão do meio gira a vista, Shift + botão do meio move, a roda dá zoom.",
   "Middle-drag orbits, Ctrl + middle-drag pans, wheel zooms.": "Arrastar com o botão do meio gira a vista, Ctrl + botão do meio move, a roda dá zoom.",

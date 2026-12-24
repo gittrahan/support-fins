@@ -200,6 +200,8 @@ export default {
   "Leave the cut-away half out entirely.": "Die weggeschnittene Hälfte ganz weglassen.",
   "Aim the cut at the current view again, through the part's centre.": "Den Schnitt erneut auf die aktuelle Ansicht ausrichten, durch die Mitte des Bauteils.",
   "Flip": "Umkehren",
+  "Print layers": "Druckschichten",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "Waagerecht auf Höhe einer Druckschicht schneiden und Schicht für Schicht durchgehen, mit Ihrer Schichthöhe und ersten Schicht.",
   "Show the other side of the cut instead.": "Stattdessen die andere Seite des Schnitts zeigen.",
   "Full brace depth": "Volle Streben-Tiefe",
   "Use the selected Brace depth percentage beyond the usual 60 mm limit. Larger braces need more plate space and material; collisions can shorten or refuse them. Off keeps the 60 mm limit.": "Den gewählten Prozentsatz für die Streben-Tiefe auch über die übliche Grenze von 60 mm hinaus verwenden. Größere Streben benötigen mehr Platz auf dem Druckbett und mehr Material; bei Kollisionen werden sie verkürzt oder abgelehnt. Aus behält die Grenze von 60 mm.",

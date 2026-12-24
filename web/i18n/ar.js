@@ -1,6 +1,8 @@
 // Arabic translation
 export default {
   "Recommended": "موصى به",
+  "Print layers": "طبقات الطباعة",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "قصّ أفقي عند أعلى طبقة طباعة واحدة مع التنقل بين الطبقات، وفق ارتفاع الطبقة والطبقة الأولى لديك.",
   "Separate supports — cleanest snap-off in Bambu / Orca / Prusa": "دعامات منفصلة — أنظف كسر في Bambu / Orca / Prusa",
   "Part and supports merged into one solid": "القطعة والدعامات مدموجتان في جسم صلب واحد",
   "Rotate a part however it prints best, and Support Fins bakes the breakaway supports right into the 3MF or STL. It prints the same on any machine, in any slicer, with supports turned off.": "دوّر القطعة إلى الوضعية التي تُطبع بها بأفضل شكل، وسيدمج Support Fins الدعامات القابلة للكسر مباشرة داخل ملف 3MF أو STL. وتُطبع بالطريقة نفسها على أي طابعة وباستخدام أي برنامج تقطيع مع إيقاف الدعامات.",

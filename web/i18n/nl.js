@@ -121,6 +121,8 @@ export default {
   "Leave the cut-away half out entirely.": "Laat de weggesneden helft helemaal weg.",
   "Aim the cut at the current view again, through the part's centre.": "Richt de snede opnieuw op de huidige weergave, door het midden van het onderdeel.",
   "Flip": "Omkeren",
+  "Print layers": "Printlagen",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "Snijd vlak op de bovenkant van één printlaag en loop ze een voor een door, met je laaghoogte en eerste laag.",
   "Show the other side of the cut instead.": "Toon in plaats daarvan de andere kant van de snede.",
   "Full brace depth": "Volledige diepte van de schoren",
   "Use the selected Brace depth percentage beyond the usual 60 mm limit. Larger braces need more plate space and material; collisions can shorten or refuse them. Off keeps the 60 mm limit.": "Gebruik het geselecteerde percentage voor de schoordiepte, ook voorbij de gebruikelijke limiet van 60 mm. Grotere schoren hebben meer ruimte op het printbed en meer materiaal nodig; bij botsingen kunnen ze worden ingekort of niet worden geplaatst. Uit houdt de limiet van 60 mm aan.",

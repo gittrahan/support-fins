@@ -47,6 +47,7 @@ const SITE_AUTO_CHECKBOX = { separateWalls: 'ticked by the site when Vertical (r
 // fails the test below until it is added to the schema or listed here.
 const SITE_EXCLUDED = {
   'first-layer': "the site's guess at the slicer's first layer; a slicer host passes its own layers as levels (Orca does)",
+  'section-layer': 'site print-layer slider in Section view (display only)',
   'material-format': 'browser 3MF compatibility; host adapters own their export format',
   'slicer': 'site slicer preference that sets 3MF compatibility; plugins run inside their own host slicer',
   'separate-tines': 'browser-only material-part export; plugin adapters keep their existing single support mesh',

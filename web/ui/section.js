@@ -23,14 +23,20 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { el } from './dom.js';
-import { renderer, scene, camera, controls, clip, MODEL } from './scene.js';
+import { renderer, scene, camera, controls, clip, MODEL, requestRender } from './scene.js';
 import { part } from './part.js';
 import { setGizmo } from './pose.js';
 import { addBadge } from './toolbar.js';
+import { layerCount, layerIndexToZ, zToLayerIndex } from '../layerscrub.js';
 
 export const plane = new THREE.Plane();
 const ghostPlane = new THREE.Plane();     // the same cut, keeping the other side
 export let sectionOn = false;
+let layerMode = false;
+let currentLayer = 1;
+// Horizontal cut whose local +Z (the kept side) points straight down (0, 0, -1),
+// keeping everything from z = 0 up to the current print layer.
+const DOWN_QUAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
 const GHOST_KEY = 'sf.sectionGhost';
 let ghost = true;
 try { ghost = localStorage.getItem(GHOST_KEY) !== '0'; } catch { /* storage off */ }
@@ -66,7 +72,12 @@ function grip(mode) {
   helper.visible = false;
   scene.add(helper);
   g.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; });
-  g.addEventListener('objectChange', () => { syncPlane(); holdInPart(); });
+  g.addEventListener('objectChange', () => {
+    syncPlane();
+    holdInPart();
+    if (layerMode) syncLayerFromPlane();      // the arrow: the rings are away in this mode
+    requestRender();
+  });
   return g;
 }
 const push = grip('translate');            // the normal arrow only
@@ -85,7 +96,7 @@ addEventListener('keyup', (e) => { if (e.key === 'Shift') tilt.setRotationSnap(S
 // out. (Read from its own event, not a hover axis: touch never hovers.)
 push.addEventListener('mouseDown', () => { tilt.enabled = false; });
 for (const type of ['pointerup', 'pointercancel']) {
-  renderer.domElement.addEventListener(type, () => { tilt.enabled = sectionOn; }, { capture: true });
+  renderer.domElement.addEventListener(type, () => { tilt.enabled = sectionOn && !layerMode; }, { capture: true });
 }
 
 // Shift + scroll pushes the cut 1 mm a notch, scrolling away pushing it deeper.
@@ -102,6 +113,8 @@ renderer.domElement.addEventListener('wheel', (e) => {
   handle.translateZ(-Math.sign(d) * away);   // scrolling up/away: deeper
   syncPlane();
   holdInPart();
+  if (layerMode) syncLayerFromPlane();
+  requestRender();
 }, { capture: true, passive: false });
 
 const nrm = new THREE.Vector3();
@@ -128,6 +141,11 @@ function holdInPart() {
 /** The part turned or reseated (part.js shade): carry the cut along with it. */
 export function followPart() {
   if (!sectionOn || !part || grips.some((g) => g.dragging)) return;
+  if (layerMode) {
+    sizeSheet();
+    applyLayerCut(currentLayer);
+    return;
+  }
   part.updateMatrixWorld();
   m4.multiplyMatrices(part.matrixWorld, inPart);
   m4.decompose(handle.position, handle.quaternion, handle.scale);
@@ -283,6 +301,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   handle.position.copy(h0).addScaledVector(n, t);
   syncPlane();
   holdInPart();
+  if (layerMode) syncLayerFromPlane();
 }, { capture: true });
 
 function endSheetDrag(e) {
@@ -329,9 +348,10 @@ export function renderGhost() {
 
 function syncGizmo() {
   for (const g of grips) {
-    g.enabled = sectionOn;
-    if (!sectionOn) g.axis = null;
-    (g.getHelper ? g.getHelper() : g).visible = sectionOn;
+    const on = sectionOn && (g !== tilt || !layerMode);
+    g.enabled = on;
+    if (!on) g.axis = null;
+    (g.getHelper ? g.getHelper() : g).visible = on;
   }
   handle.visible = sectionOn;
   if (!sectionOn) {
@@ -346,6 +366,94 @@ function syncUI() {
   for (const [id, on] of [['section-ghost', ghost], ['section-hide', !ghost]]) {
     el(id).classList.toggle('primary', on);
     el(id).setAttribute('aria-pressed', String(on));
+  }
+  syncLayerUI();
+}
+
+// ---- print-layer Z-scrubber -------------------------------------------------
+const layerModeBtn = el('section-layer-mode');
+const layerControls = el('section-layer-controls');
+const layerReadout = el('section-layer-readout');
+const layerSlider = el('section-layer');
+const layerDownBtn = el('section-layer-down');
+const layerUpBtn = el('section-layer-up');
+
+function layerParams() {
+  const lh = el('layer-height').valueAsNumber || 0.2;
+  return { lh, fl: el('first-layer').valueAsNumber || lh };   // empty: as finbuild.js reads it
+}
+
+/** The part as it stands: its middle, and its top. Measured vertex by vertex (a turned
+ *  part's quick box is taller than the part), so kept until the part or its pose changes.
+ *  Its own mesh alone: the load arrow is its child (ui/strength.js), and stands taller. */
+let bounds = null;
+function partBounds() {
+  part.updateMatrixWorld();
+  const key = part.matrixWorld.elements.join();
+  if (bounds?.geometry !== part.geometry || bounds.key !== key) {
+    const box = new THREE.Box3(), v = new THREE.Vector3(), pos = part.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(part.matrixWorld));
+    const c = box.getCenter(new THREE.Vector3());
+    bounds = { geometry: part.geometry, key, cx: c.x, cy: c.y, maxZ: box.max.z };
+  }
+  return bounds;
+}
+
+function syncLayerUI() {
+  layerModeBtn.setAttribute('aria-pressed', String(layerMode));
+  layerControls.hidden = layerReadout.hidden = !layerMode;
+}
+
+function updateLayerControls(total, z) {
+  layerSlider.max = String(total);
+  layerSlider.value = String(currentLayer);
+  layerReadout.textContent = `L${currentLayer}/${total} · Z ${z.toFixed(2)} mm`;
+  layerDownBtn.disabled = currentLayer <= 1;
+  layerUpBtn.disabled = currentLayer >= total;
+}
+
+function applyLayerCut(idx) {
+  if (!part) return;
+  const { lh, fl } = layerParams();
+  const { cx, cy, maxZ } = partBounds();
+  const total = layerCount(maxZ, lh, fl);
+  currentLayer = Math.min(total, Math.max(1, idx));
+  const z = layerIndexToZ(currentLayer, lh, fl);
+  handle.position.set(cx, cy, z);
+  handle.quaternion.copy(DOWN_QUAT);
+  syncPlane();
+  holdInPart();
+  updateLayerControls(total, z);
+  requestRender();
+}
+
+/** The cut was pushed by hand: onto the nearest layer, so what shows is the layer named. */
+function syncLayerFromPlane() {
+  if (!layerMode || !part) return;
+  const { lh, fl } = layerParams();
+  applyLayerCut(zToLayerIndex(handle.position.z, layerCount(partBounds().maxZ, lh, fl), lh, fl));
+}
+
+function setLayerMode(on) {
+  const next = !!on && sectionOn && !!part;
+  if (next === layerMode) {
+    syncLayerUI();
+    return;
+  }
+  layerMode = next;
+  syncLayerUI();
+  syncGizmo();
+  if (layerMode) {
+    const { lh, fl } = layerParams();
+    const { maxZ } = partBounds();
+    const total = layerCount(maxZ, lh, fl);
+    const z0 = handle.position.z;
+    const startLayer = (Number.isFinite(z0) && z0 > 0 && z0 <= maxZ)
+      ? zToLayerIndex(z0, total, lh, fl)
+      : Math.max(1, Math.round(total / 2));
+    applyLayerCut(startLayer);
+  } else {
+    requestRender();
   }
 }
 
@@ -363,6 +471,7 @@ export function restoreSection(m) {
 /** Switch the cut on (aimed at the current view) or off. */
 export function setSection(on) {
   sectionOn = !!on && !!part;
+  layerMode = false;
   clip.length = 0;
   if (sectionOn) {
     sizeSheet();
@@ -389,9 +498,24 @@ for (const [id, v] of [['section-ghost', true], ['section-hide', false]]) {
 }
 
 el('section-flip').addEventListener('click', () => {
+  if (layerMode) setLayerMode(false);
   handle.rotateX(Math.PI);
   syncPlane();
   holdInPart();
+  requestRender();
 });
 
-el('section-reset').addEventListener('click', () => { if (sectionOn) aimAtView(); });
+el('section-reset').addEventListener('click', () => {
+  if (!sectionOn) return;
+  if (layerMode) setLayerMode(false);
+  aimAtView();
+  requestRender();
+});
+
+layerModeBtn.addEventListener('click', () => setLayerMode(!layerMode));
+layerSlider.addEventListener('input', () => applyLayerCut(layerSlider.valueAsNumber));
+layerDownBtn.addEventListener('click', () => applyLayerCut(currentLayer - 1));
+layerUpBtn.addEventListener('click', () => applyLayerCut(currentLayer + 1));
+for (const id of ['layer-height', 'first-layer']) {
+  el(id).addEventListener('input', () => { if (layerMode) applyLayerCut(currentLayer); });
+}

@@ -879,6 +879,18 @@
             title="Show the other side of the cut instead.">Flip</button>
     <button type="button" class="btn sm" id="section-reset" data-i18n-title data-i18n="Re-aim"
             title="Aim the cut at the current view again, through the part's centre.">Re-aim</button>
+    <div class="section-layers" id="section-layer-wrap">
+      <div class="vb-row">
+        <button type="button" class="btn sm" id="section-layer-mode" aria-pressed="false" data-i18n-title data-i18n="Print layers"
+                title="Cut level at the top of one print layer and step through them, at your Layer height and First layer.">Print layers</button>
+        <span class="layer-readout" id="section-layer-readout" hidden></span>
+      </div>
+      <div class="vb-row layer-scrub-row" id="section-layer-controls" hidden>
+        <button type="button" class="btn sm" id="section-layer-down" aria-label="Previous layer">−</button>
+        <input type="range" id="section-layer" min="1" max="1" step="1" value="1" aria-label="Print layer">
+        <button type="button" class="btn sm" id="section-layer-up" aria-label="Next layer">+</button>
+      </div>
+    </div>
   </div>
   <!-- View cube (#350, ui/viewcube.js): turns with the camera; click a face, edge or
        corner to look from there, drag to orbit. The View popover's buttons are the
