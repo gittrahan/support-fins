@@ -7,9 +7,11 @@ import { FIN, PAD } from '../fins.js';
 import { bareArea, fillReach } from '../fins/fill.js';
 import { keepCleared } from './keepout.js';
 import { printabilityStats } from '../fins/printability.js';
+import { CUT } from '../cutout.js';
 import { PROP } from '../prop.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
+import { openBadge } from './toolbar.js';
 
 // Vertical tines are resin pins (#309, prop/pins.js): count them as what they are.
 const pinsOn = () => PROP.tineDir === 'vertical';
@@ -138,7 +140,37 @@ function meshVolumeMM3(tris) {
   return Math.abs(v) / 6;
 }
 
+const partVolumeCache = new WeakMap();
+/** Signed solid volume of the part mesh (topology.pos, flat Float32Array), mm^3. */
+function partVolumeMM3(topo) {
+  if (!topo?.pos?.length) return 0;
+  let cached = partVolumeCache.get(topo);
+  if (cached !== undefined) return cached;
+  const p = topo.pos;
+  let v = 0;
+  for (let i = 0; i + 8 < p.length; i += 9) {
+    const ax = p[i],     ay = p[i + 1], az = p[i + 2];
+    const bx = p[i + 3], by = p[i + 4], bz = p[i + 5];
+    const cx = p[i + 6], cy = p[i + 7], cz = p[i + 8];
+    v += ax * (by * cz - bz * cy)
+       - ay * (bx * cz - bz * cx)
+       + az * (bx * cy - by * cx);
+  }
+  cached = Math.abs(v) / 6;
+  partVolumeCache.set(topo, cached);
+  return cached;
+}
+
 export const fmtGrams = (g) => (g < 9.95 ? g.toFixed(1) : String(Math.round(g)));
+
+let lastReceipt = { part: null, grams: null };
+
+el('r-cutout-btn')?.addEventListener('click', () => {
+  const sel = el('cutout');
+  if (!sel) return;
+  sel.value = 'honeycomb';
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+});
 
 /**
  * The "what did this actually get me" receipt. The headline -- the mass of
@@ -153,11 +185,126 @@ export const fmtGrams = (g) => (g < 9.95 ? g.toFixed(1) : String(Math.round(g)))
  */
 function updateReceipt() {
   const box = el('receipt');
+  const pctEl = el('r-part-pct');
+  const deltaEl = el('r-delta');
+  const cutBtn = el('r-cutout-btn');
+  if (!part || !finsVisible) {
+    lastReceipt = { part: null, grams: null };
+    box.hidden = true;
+    if (pctEl) pctEl.hidden = true;
+    if (deltaEl) deltaEl.hidden = true;
+    if (cutBtn) cutBtn.hidden = true;
+    return;
+  }
   const added = activeAdded();
-  if (!finsVisible || !added.length) { box.hidden = true; return; }
-  const grams = meshVolumeMM3(added) * materialDensity / 1000;
+  if (!added.length) {
+    lastReceipt = { part, grams: 0 };
+    box.hidden = true;
+    if (pctEl) pctEl.hidden = true;
+    if (deltaEl) deltaEl.hidden = true;
+    if (cutBtn) cutBtn.hidden = true;
+    return;
+  }
+  const addedVol = meshVolumeMM3(added);
+  const grams = addedVol * materialDensity / 1000;
   el('r-grams').textContent = `${fmtGrams(grams)} g`;
+
+  if (pctEl) {
+    const partVol = partVolumeMM3(topology);
+    if (partVol > 0) {
+      const pct = Math.round(100 * addedVol / partVol);
+      pctEl.textContent = pct >= 1 ? t('({pct}% of part)', { pct }) : t('(<1% of part)');
+      pctEl.hidden = false;
+    } else {
+      pctEl.hidden = true;
+    }
+  }
+
+  if (deltaEl) {
+    if (lastReceipt.part === part && lastReceipt.grams !== null) {
+      const delta = grams - lastReceipt.grams;
+      if (Math.abs(delta) >= 0.2) {
+        if (delta < 0) {
+          const savePct = lastReceipt.grams > 0 ? Math.round(100 * -delta / lastReceipt.grams) : 0;
+          deltaEl.textContent = savePct >= 1
+            ? `−${fmtGrams(-delta)} g (−${savePct}%)`
+            : `−${fmtGrams(-delta)} g`;
+          deltaEl.className = 'r-delta save';
+        } else {
+          deltaEl.textContent = `+${fmtGrams(delta)} g`;
+          deltaEl.className = 'r-delta add';
+        }
+        deltaEl.hidden = false;
+        lastReceipt = { part, grams };
+      } else if (Math.abs(delta) > 1e-4) {
+        deltaEl.hidden = true;
+        lastReceipt = { part, grams };
+      }
+    } else {
+      deltaEl.hidden = true;
+      lastReceipt = { part, grams };
+    }
+  } else {
+    lastReceipt = { part, grams };
+  }
+
+  if (cutBtn) {
+    const showCut = CUT.pattern === 'none' && finsVisible && autoLike()
+      && grams >= 2.0 && (lastResult?.size?.z ?? 0) >= 20;
+    cutBtn.hidden = !showCut;
+    if (showCut) cutBtn.textContent = t('Save ~30% with Honeycomb cutouts');
+  }
+
   box.hidden = false;
+}
+
+/** Contextual 1-click action chips directly below #s-fin-note. */
+function renderFinActions(built) {
+  const box = el('fin-actions');
+  if (!box) return;
+  box.replaceChildren();
+  if (!built) {
+    box.hidden = true;
+    return;
+  }
+  const chips = [];
+  const add = (label, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn sm action-chip';
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    chips.push(b);
+  };
+  if (built.seating?.kind === 'point' && !built.pad) {
+    add(t('Turn on Bed pad'), () => {
+      const sel = el('bed-pad');
+      if (!sel) return;
+      sel.value = 'auto';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  if ((built.skipped?.onPart ?? 0) > 0 && el('plate-only')?.checked) {
+    add(t('Allow supports on part'), () => {
+      const chk = el('plate-only');
+      if (!chk) return;
+      chk.checked = false;
+      chk.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  if (!built.fill && finMode === 'auto' && ((built.bare && built.bare.area >= 15) || built.unserved > 0)) {
+    add(t('Try Full coverage'), () => {
+      const sel = el('fin-mode');
+      if (!sel) return;
+      sel.value = 'full';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  if (built.unserved > 0 || (built.fill && built.fill.unservedArea >= 5)) {
+    add(t('Find better orientation'), () => openBadge('suggest-badge'));
+  }
+  box.append(...chips);
+  box.hidden = !chips.length;
 }
 
 /** Route the readout to the active mode. */
@@ -304,6 +451,7 @@ function updateDrawReadout(built, ms) {
   const iface = ifaceNote();
   if (iface) lead.push(iface);
   setFinNote(lead, help);
+  renderFinActions(built);
   if (ms != null) el('s-time').textContent = `${analysisTiming} · ${t('pad')} ${ms.toFixed(0)} ms`;
 }
 
@@ -354,6 +502,7 @@ function updateFinReadout(built, ms) {
     box.classList.remove('warn');
     el('s-pad').textContent = '—';
     setFinNote([], []);
+    renderFinActions(null);
     return;
   }
   el('s-pad').textContent = padStatus(built);
@@ -621,6 +770,7 @@ function updateFinReadout(built, ms) {
   const iface = ifaceNote();
   if (iface) lead.push(iface);
   setFinNote(lead, help);
+  renderFinActions(built);
   // ms is absent when a hand-drawn wall (Suggest + Draw mix) re-runs the readout
   // without rebuilding the auto fins -- don't touch the timing line then, and
   // never throw, or the updateReceipt() call after this one never happens.

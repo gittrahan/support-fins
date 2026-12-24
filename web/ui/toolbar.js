@@ -26,13 +26,13 @@
  */
 import { el } from './dom.js';
 
-const badges = new Map();        // id -> { btn, pop, isOn, setOn, onFold }
+const badges = new Map();        // id -> { btn, pop, isOn, setOn, onFold, onOpen }
 let openId = null;               // the badge whose popover is showing
-let shownId = null;              // ...as of the last render, to catch a fold
+let shownId = null;              // ...as of the last render, to catch a fold or open
 
 function render() {
-  if (shownId && shownId !== openId) badges.get(shownId).onFold?.();
-  shownId = openId;
+  const prev = shownId;
+  if (prev && prev !== openId) badges.get(prev)?.onFold?.();
   for (const [id, b] of badges) {
     const on = b.isOn?.() ?? false;
     if (b.setOn && !on && openId === id) openId = null;
@@ -41,7 +41,9 @@ function render() {
     b.btn.setAttribute('aria-expanded', String(openId === id));
     if (b.pop) b.pop.hidden = openId !== id;
   }
+  shownId = openId;
   place();
+  if (openId && openId !== prev) badges.get(openId)?.onOpen?.();
 }
 
 const GAP = 12, EDGE = 14;
@@ -80,11 +82,12 @@ watch.observe(row);              // a language change resizes the badges
  * Register a badge. `id` is its button in #viewbar; `pop` (optional) the id of its
  * popover there. A tool badge passes `isOn()` (reads the tool's state) and
  * `setOn(v)` (changes it); a panel badge passes neither, or only `isOn` to light
- * up. `onFold()` (optional) runs whenever its popover folds. Returns a sync() for
- * the module to call when that state changes.
+ * up. `onFold()` (optional) runs whenever its popover folds; `onOpen()` (optional)
+ * runs when its popover opens. Returns a sync() for the module to call when that
+ * state changes.
  */
-export function addBadge(id, { pop, isOn, setOn, onFold } = {}) {
-  const b = { btn: el(id), pop: pop ? el(pop) : null, isOn, setOn, onFold };
+export function addBadge(id, { pop, isOn, setOn, onFold, onOpen } = {}) {
+  const b = { btn: el(id), pop: pop ? el(pop) : null, isOn, setOn, onFold, onOpen };
   badges.set(id, b);
   if (pop) b.btn.setAttribute('aria-controls', pop);
   b.btn.addEventListener('click', () => {
@@ -99,6 +102,21 @@ export function addBadge(id, { pop, isOn, setOn, onFold } = {}) {
   });
   if (b.pop) watch.observe(b.pop);   // a list landing in it can widen it past the edge
   return render;
+}
+
+/** Open badge `id`'s popover (same behavior as clicking it when closed). */
+export function openBadge(id) {
+  const b = badges.get(id);
+  if (!b) return;
+  if (b.setOn && !b.pop) {
+    if (!b.isOn?.()) b.setOn(true);
+    render();
+    return;
+  }
+  if (!b.setOn) openId = id;
+  else if (!b.isOn?.()) { b.setOn(true); openId = b.isOn?.() ? id : null; }
+  else openId = id;
+  render();
 }
 
 // Esc folds the open popover away; a tool stays on. Focus inside it goes back to

@@ -116,7 +116,7 @@
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
-  <label class="btn primary">
+  <label class="btn primary" id="import-btn">
     <span data-i18n="Import">Import</span><input type="file" id="file" multiple accept=".stl,.3mf,.step,.stp,.obj,model/stl,application/sla,application/vnd.ms-pki.stl,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,model/step,application/step,model/obj,application/octet-stream" hidden>
   </label>
   <label class="field more">
@@ -145,9 +145,15 @@
       <p class="menu-note warn" id="export-error" role="alert" hidden></p>
       <p class="menu-note warn" id="export-clash" hidden data-i18n="Models overlap: the 3MF prints them into each other.">Models overlap: the 3MF prints them into each other.</p>
       <button role="menuitem" id="export-arrange" hidden data-i18n="Arrange first">Arrange first</button>
+      <button role="menuitem" id="export-3mf" data-i18n-title title="Part and supports as two separate objects, so the slicer keeps them apart and the tines only touch the part: they snap off cleaner. Opens in place in Bambu Studio, OrcaSlicer and PrusaSlicer; don't Arrange or move one without the other. 'No config, geometry only' is expected.">
+        <span class="menu-row"><strong>3MF</strong> <span class="menu-badge" data-i18n="Recommended">Recommended</span></span>
+        <span class="menu-sub" data-i18n="Separate supports — cleanest snap-off in Bambu / Orca / Prusa">Separate supports — cleanest snap-off in Bambu / Orca / Prusa</span>
+      </button>
       <button role="menuitem" id="export-stl"
-              data-i18n-title title="Part and fins merged into one solid.">STL</button>
-      <button role="menuitem" id="export-3mf" data-i18n-title title="Part and supports as two separate objects, so the slicer keeps them apart and the tines only touch the part: they snap off cleaner. Opens in place in Bambu Studio, OrcaSlicer and PrusaSlicer; don't Arrange or move one without the other. 'No config, geometry only' is expected.">3MF</button>
+              data-i18n-title title="Part and fins merged into one solid.">
+        <span class="menu-row"><strong>STL</strong></span>
+        <span class="menu-sub" data-i18n="Part and supports merged into one solid">Part and supports merged into one solid</span>
+      </button>
       <button role="menuitem" id="export-fins"
               data-i18n-title title="Just the fins and pad, in the part's print position, so they line up if imported beside it." data-i18n="Fins only (STL)">Fins only (STL)</button>
       <button role="menuitem" id="export-all" hidden
@@ -706,19 +712,25 @@
   <p class="note" id="s-flat-note"></p>
   <p class="note" id="s-sway-note"></p>
   <p class="note" id="s-fin-note"></p>
+  <div class="fin-actions" id="fin-actions" hidden></div>
   <div class="support-findings" id="support-findings" hidden>
     <button type="button" class="btn sm" id="support-finding-toggle" aria-expanded="false" aria-controls="support-finding-location" data-i18n="Show findings">Show findings</button>
     <p class="note" id="support-finding-location" role="status" hidden></p>
     <button type="button" class="btn sm" id="support-finding-prev" data-i18n="Previous finding" hidden>Previous finding</button>
     <button type="button" class="btn sm" id="support-finding-next" data-i18n="Next finding" hidden>Next finding</button>
   </div>
-  <p class="over-warn" id="over-warn"></p>
-  <p class="over-warn island-warn" id="island-warn"></p>
+  <div class="over-warn" id="over-warn"></div>
+  <div class="over-warn island-warn" id="island-warn"></div>
   <div id="receipt" hidden>
-    <span id="r-grams">—</span>
-    <span class="r-unit" data-i18n="of support material added">of support material added</span>
-    <button type="button" class="r-info" id="r-info" aria-label="About this number"
-       data-i18n-title title="Grams assume PLA and count only the fins + pad the tool adds, printed near-solid, cross-checked against the builder's fin volume. In test prints, breakaway fins used 20–45% less plastic and printed ~30% faster than slicer supports.">i</button>
+    <div class="r-main">
+      <span id="r-grams">—</span>
+      <span class="r-unit" data-i18n="of support material added">of support material added</span>
+      <span id="r-part-pct" class="r-sub" hidden></span>
+      <span id="r-delta" class="r-delta" hidden></span>
+      <button type="button" class="r-info" id="r-info" aria-label="About this number"
+         data-i18n-title title="Grams assume PLA and count only the fins + pad the tool adds, printed near-solid, cross-checked against the builder's fin volume. In test prints, breakaway fins used 20–45% less plastic and printed ~30% faster than slicer supports.">i</button>
+    </div>
+    <button type="button" class="btn sm action-chip" id="r-cutout-btn" hidden></button>
   </div>
   <!-- (ui/report.js, local issue 064) a bare overhang reported with the build that
        left it bare: a GitHub issue filled in from it, and the same settings as JSON -->
@@ -865,15 +877,48 @@
 <div id="drop">
   <div class="inner">
     <p class="big" data-i18n="Print it support-free, in any slicer">Print it support-free, in any slicer</p>
-    <p class="lede" data-i18n="Rotate a part however it prints best, and Support Fins bakes the breakaway supports right into the STL. It prints the same on any machine, in any slicer, with supports turned off.">Rotate a part however it prints best, and Support Fins bakes the breakaway supports right into the STL. It prints the same on any machine, in any slicer, with supports turned off.</p>
-    <ol class="steps">
-      <li><strong data-i18n="Import an STL, 3MF, STEP or OBJ.">Import an STL, 3MF, STEP or OBJ.</strong> <span data-i18n="Drop it anywhere on this page.">Drop it anywhere on this page.</span></li>
-      <li><strong data-i18n="Rotate it.">Rotate it.</strong> <span data-i18n="Red marks every surface that needs support.">Red marks every surface that needs support.</span></li>
-      <li><strong data-i18n="Export.">Export.</strong> <span data-i18n="Fins come baked in — no slicer supports needed.">Fins come baked in — no slicer supports needed.</span></li>
-    </ol>
+    <p class="lede" data-i18n="Rotate a part however it prints best, and Support Fins bakes the breakaway supports right into the 3MF or STL. It prints the same on any machine, in any slicer, with supports turned off.">Rotate a part however it prints best, and Support Fins bakes the breakaway supports right into the 3MF or STL. It prints the same on any machine, in any slicer, with supports turned off.</p>
+    <div class="drop-actions">
+      <button type="button" class="btn primary" id="drop-import" data-i18n="Import a model">Import a model</button>
+      <button type="button" class="btn" id="drop-sample" data-i18n="Try a sample model">Try a sample model</button>
+    </div>
+    <div class="drop-guide">
+      <svg class="drop-diagram" viewBox="0 0 220 84" width="220" height="84" aria-hidden="true">
+        <rect x="8" y="71.5" width="204" height="3.5" rx="1.5" fill="#2d3544"/>
+        <polygon points="26,71 46,71 136,31 125,13 16,54" fill="#9db4d4" stroke="#5c9ce6" stroke-width="1.2" stroke-linejoin="round"/>
+        <line x1="27" y1="71" x2="45" y2="71" stroke="#5c9ce6" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="47" y1="70" x2="135" y2="31" stroke="#ff5a4d" stroke-width="3" stroke-linecap="round"/>
+        <g fill="#59d98e">
+          <rect x="71" y="61.5" width="2.5" height="9.5" rx="0.8"/>
+          <rect x="68.5" y="69.5" width="7.5" height="1.8" rx="0.8"/>
+          <rect x="99" y="49" width="2.5" height="22" rx="0.8"/>
+          <rect x="96.5" y="69.5" width="7.5" height="1.8" rx="0.8"/>
+          <rect x="127" y="36.5" width="2.5" height="34.5" rx="0.8"/>
+          <rect x="124.5" y="69.5" width="7.5" height="1.8" rx="0.8"/>
+        </g>
+        <g stroke="#59d98e" stroke-width="1.4" stroke-linecap="round">
+          <line x1="99" y1="50.5" x2="93.5" y2="50.5"/>
+          <line x1="99" y1="54.5" x2="94.5" y2="54.5"/>
+          <line x1="127" y1="38" x2="121.5" y2="38"/>
+          <line x1="127" y1="42" x2="122.5" y2="42"/>
+          <line x1="127" y1="46" x2="123.5" y2="46"/>
+        </g>
+        <path d="M145 21 L136 21 L132 29" fill="none" stroke="#ff5a4d" stroke-width="1" opacity="0.85"/>
+        <text x="148" y="24" fill="#ff8a80" font-size="9.5" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif">Overhang</text>
+        <path d="M145 54 L132 54" fill="none" stroke="#59d98e" stroke-width="1" opacity="0.85"/>
+        <text x="148" y="57" fill="#59d98e" font-size="9.5" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif">Breakaway fin</text>
+      </svg>
+      <ol class="steps">
+        <li><strong data-i18n="Import an STL, 3MF, STEP or OBJ.">Import an STL, 3MF, STEP or OBJ.</strong> <span data-i18n="Drop it anywhere on this page.">Drop it anywhere on this page.</span></li>
+        <li><strong data-i18n="Rotate it.">Rotate it.</strong> <span data-i18n="Red marks every surface that needs support.">Red marks every surface that needs support.</span></li>
+        <li><strong data-i18n="Export.">Export.</strong> <span data-i18n="Fins come baked in — no slicer supports needed.">Fins come baked in — no slicer supports needed.</span></li>
+      </ol>
+    </div>
     <p class="small" data-i18n="Nothing is uploaded. The file is read inside this tab and never leaves your machine.">Nothing is uploaded. The file is read inside this tab and never leaves your machine.</p>
     <!-- What's new: written from changelog.json by web/changelog.js (static, so it paints
          with the card); released entries only, the list scrolls past a few lines. -->
+    <details class="whatsnew-fold">
+      <summary><span data-i18n="What's new">What's new</span></summary>
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <section id="whatsnew" class="whatsnew">
       <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.25</span></h2>
@@ -1046,12 +1091,16 @@
       <a href="https://github.com/gittrahan/support-fins/releases" target="_blank" rel="noopener" data-i18n="See all releases">See all releases</a>
     </section>
     <!-- END whatsnew -->
+    </details>
     <p class="kofi-line"><span data-i18n="Free and open source. If it ever saves you a print,">Free and open source. If it ever saves you a print,</span> <a class="kofi" href="https://ko-fi.com/matthewtrahan" target="_blank" rel="noopener"><span data-i18n="buy me a coffee ☕">buy me a coffee ☕</span></a>.</p>
   </div>
   <!-- Once a part has been loaded, an empty plate (Remove model) and a drag show
        just this over the bare plate: the intro is for a first visit (#drop.compact). -->
   <div class="empty">
-    <button type="button" class="btn primary" id="empty-import" data-i18n="Import a model">Import a model</button>
+    <div class="drop-actions">
+      <button type="button" class="btn primary" id="empty-import" data-i18n="Import a model">Import a model</button>
+      <button type="button" class="btn" id="empty-sample" data-i18n="Try a sample model">Try a sample model</button>
+    </div>
     <p class="small" data-i18n="or drop it anywhere on the page">or drop it anywhere on the page</p>
   </div>
 </div>
@@ -1080,6 +1129,13 @@
      window -- the import graph fails as a whole and says nothing else -->
 <!-- Draw: the sway brace a click on the side under the cursor would stand (ui/walls.js
      updateBracePreview) -- its height, or why it can't. Follows the pointer, never takes a click. -->
+<div id="export-handoff" class="handoff" role="status" aria-live="polite" hidden>
+  <div class="handoff-head">
+    <strong id="handoff-title"></strong>
+    <button type="button" class="handoff-close" id="handoff-close" aria-label="Close">×</button>
+  </div>
+  <ul id="handoff-list"></ul>
+</div>
 <div id="brace-tip" role="status"></div>
 <!-- Draw: why the wall just tried was not placed, by the click (ui/refusetip.js). -->
 <div id="refuse-tip" role="status"></div>

@@ -15,7 +15,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { finMode, finsVisible } from './settings.js';
 import { part, topology, lastResult, rotM3, partName } from './part.js';
-import { activeAdded, buildPending } from './finbuild.js';
+import { activeAdded, buildPending, lastBuilt, padTris } from './finbuild.js';
 import { sessionOf } from './session.js';
 import { sessionForm, settingsKeyOf, VIEWER_IDS } from './history.js';
 import { parkedSettled } from './parkedbuild.js';
@@ -88,11 +88,12 @@ function modelGeometry({ mesh, topology, rot, offset, name: partName, added, lay
       ...stepCutters(mesh).map((e) => ({ kind: 'negative', name: 'counterbore steps', tris: toPrint(e.positions),
         ...((model ? model.form['material-format'] : el('material-format').value) === 'prusa2' ? { settings: { prusa2: [] } } : {}) }))],
   } : null;
-  // the two settings the slicer must match, carried in the file name (#279)
+  // the settings the slicer must match, carried in the file name (#279)
   const savedNozzle = model ? Number(model.form.nozzle ?? nozzle) : nozzle;
-  const name = (stem, ext) => exportName(`${base}-${stem}`, ext, { nozzle: savedNozzle, layerHeight });
+  const savedFirstLayer = model ? Number(model.form['first-layer'] ?? 0.2) : el('first-layer').valueAsNumber;
+  const name = (stem, ext) => exportName(`${base}-${stem}`, ext, { nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer });
   const capturedSession = sessionOf(partTris, model);
-  return { partTris, finTris, base, name, nozzle: savedNozzle, layerHeight, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
+  return { partTris, finTris, base, name, nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
            materialFormat: model ? model.form['material-format'] ?? 'components' : el('material-format').value,
            session: () => capturedSession };
 }
@@ -250,9 +251,80 @@ btn.addEventListener('click', () => setOpen(menu.hidden));
 /** Own the entire user action, including parked builds, partition and serialization.
  * Export-all stages its files before downloading, so a failure writes nothing. */
 let materialExport = false, exportWarnings = [];
+let exportedPlates = 0, handoffMaterial = false;
+
+const fmtMm = (v) => String(+Number(v).toFixed(2));
+
+function hideHandoff() {
+  const box = el('export-handoff');
+  if (box) box.hidden = true;
+}
+
+function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: fl, hasPad, materialParts }) {
+  const box = el('export-handoff');
+  const titleEl = el('handoff-title');
+  const listEl = el('handoff-list');
+  if (!box || !titleEl || !listEl) return;
+
+  titleEl.textContent = title;
+  listEl.replaceChildren();
+
+  const addItem = (...nodes) => {
+    const li = document.createElement('li');
+    li.append(...nodes);
+    listEl.append(li);
+  };
+  const bold = (txt) => {
+    const s = document.createElement('strong');
+    s.textContent = txt;
+    return s;
+  };
+  const emph = (txt) => {
+    const e = document.createElement('em');
+    e.textContent = txt;
+    return e;
+  };
+
+  if (hasPad) {
+    addItem(bold(t('Turn slicer supports OFF')), ` ${t('and Auto-brim OFF')}`);
+  } else {
+    addItem(bold(t('Turn slicer supports OFF')));
+  }
+
+  const layerReliant = format !== 'export-fins' || !el('layerh-fld')?.hidden;
+  if (layerReliant && Number(noz) > 0 && Number(lh) > 0) {
+    const parts = [`${fmtMm(noz)} mm ${t('nozzle')}`, `${fmtMm(lh)} mm ${t('layers')}`];
+    if (Number(fl) > 0 && Math.abs(fl - 0.2) > 1e-6 && Math.abs(fl - lh) > 1e-6) {
+      parts.push(`${fmtMm(fl)} mm ${t('first layer')}`);
+    }
+    addItem(bold(t('Match profile:')), ` ${parts.join(' · ')}`);
+  }
+
+  if (format === 'export-3mf' || format === 'all') {
+    addItem(
+      bold(t('Keep objects together')),
+      ` — ${t("don't click Auto-Arrange.")} `,
+      emph(t('“No config / geometry only”')),
+      ` ${t('and Bambu')} `,
+      emph(t('“G-code path conflict”')),
+      ` ${t('dialogs are expected and safe.')}`
+    );
+  }
+
+  if (materialParts) {
+    addItem(
+      bold(t('Assign filaments')),
+      ` ${t('to the named support parts (support bodies, tines, top interfaces) in your slicer’s object list.')}`
+    );
+  }
+
+  box.hidden = false;
+}
+
 async function runExport(fn) {
   if (exporting) return;
   exporting = true;
+  hideHandoff();
   el('export-error').hidden = true;
   el('export-warning').hidden = true;
   exportWarnings = [];
@@ -281,18 +353,32 @@ async function runExport(fn) {
 }
 for (const [id, write] of Object.entries(FORMATS)) {
   el(id).addEventListener('click', () => runExport(async () => {
+    let gs;
     if (id !== 'export-3mf' || currentPlate().models.length === 1) {
       const g = buildExportGeometry();
-      if (g) download(...await write([id === 'export-3mf' ? placed(g, liveXY()) : g]));
-      return;
+      gs = g ? [id === 'export-3mf' ? placed(g, liveXY()) : g] : null;
+    } else {
+      const plate = currentPlate();
+      gs = await whileWaiting(async () => {
+        const settled = await parkedSettled();
+        if (currentPlate() !== plate) return plateReady(plate) ? plateGeometry(plate) : null;
+        return settled ? plateGeometry() : locked(plateGeometryLive);
+      });
     }
-    const plate = currentPlate();
-    const gs = await whileWaiting(async () => {
-      const settled = await parkedSettled();
-      if (currentPlate() !== plate) return plateReady(plate) ? plateGeometry(plate) : null;
-      return settled ? plateGeometry() : locked(plateGeometryLive);
+    if (!gs?.length) return;
+    const [blob, filename] = await write(gs);
+    download(blob, filename);
+    const first = gs[0];
+    const hasSupports = gs.some((g) => g.finTris.length > 0);
+    showHandoff({
+      title: t('Exported {name} — Next in your slicer', { name: filename }),
+      format: id,
+      nozzle: first.nozzle,
+      layerHeight: first.layerHeight,
+      firstLayer: first.firstLayer,
+      hasPad: hasSupports && finsVisible && el('bed-pad')?.value !== 'off' && (padTris.length > 0 || !!lastBuilt?.pad),
+      materialParts: materialExport,
     });
-    if (gs?.length) download(...await write(gs));
   }));
 }
 
@@ -315,20 +401,49 @@ el('export-arrange').addEventListener('click', () => {
   arrange();
 });
 // Every plate, one 3MF each (ui/plates.js); shown only with more than one plate.
-el('export-all').addEventListener('click', () => runExport(exportAll));
+el('export-all').addEventListener('click', () => runExport(async () => {
+  exportedPlates = 0;
+  handoffMaterial = false;
+  await exportAll();
+  if (exportedPlates > 0) {
+    showHandoff({
+      title: t('Exported all plates — Next in your slicer'),
+      format: 'all',
+      nozzle,
+      layerHeight: el('layer-height').valueAsNumber,
+      firstLayer: el('first-layer').valueAsNumber,
+      hasPad: finsVisible && el('bed-pad')?.value !== 'off' && (padTris.length > 0 || !!lastBuilt?.pad),
+      materialParts: handoffMaterial,
+    });
+  }
+}));
 
 /** `gs` (plateGeometry) as a 3MF, [blob, name], for Export all plates; null when
  *  there is nothing to write. A promise: the file is deflated. */
-export const plate3MF = async (gs) => (gs.length ? FORMATS['export-3mf'](gs) : null);
+export const plate3MF = async (gs) => {
+  if (!gs.length) return null;
+  const res = await FORMATS['export-3mf'](gs);
+  if (res) {
+    exportedPlates++;
+    if (materialExport) handoffMaterial = true;
+  }
+  return res;
+};
 
 /** The plate being edited the old way (plateGeometryLive), for Export all plates
  *  when one's parked builds are not current (it holds the plates still). */
 export const plate3MFLive = async () => plate3MF(await plateGeometryLive());
+
+el('handoff-close')?.addEventListener('click', hideHandoff);
+document.addEventListener('partchange', hideHandoff);
 
 // click-away / Esc close it, the usual menu contract
 document.addEventListener('pointerdown', (e) => {
   if (!menu.hidden && !e.target.closest('.menu-wrap')) setOpen(false);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
+  if (e.key !== 'Escape') return;
+  if (!menu.hidden) { setOpen(false); btn.focus(); return; }
+  const box = el('export-handoff');
+  if (box && !box.hidden) hideHandoff();
 });

@@ -140,3 +140,30 @@ Deno.test('report: a part stretched per axis (#440) files its matrix and replays
     assert(replayReport(raw, { ...filed, scale: 1.5 }).why?.includes('the part is'), 'a uniform 150 % is not this part');
   } finally { applyTunables(DEFAULTS); }
 });
+
+Deno.test('report: coverage includes support volume/grams and summary lists Support added', () => {
+  try {
+    const page = pageBuild('auto');
+    assert(Number.isFinite(page.built.volume) && page.built.volume > 0, 'expected positive support volume');
+    const cov = reportCoverage(page.built, page.res);
+    assert(cov.supportVolumeMm3 === Math.round(page.built.volume),
+      `supportVolumeMm3 ${cov.supportVolumeMm3} !== ${Math.round(page.built.volume)}`);
+    const expectedGrams = Math.round(page.built.volume * 1.24 / 100) / 10;
+    assert(cov.supportGrams === expectedGrams, `supportGrams ${cov.supportGrams} !== ${expectedGrams}`);
+
+    const url = new URL(reportUrl(page.rep, cov, { where: 'printfins.com', when: '2026-10-27' }));
+    const lines = url.searchParams.get('summary').split('\n');
+    const placedIdx = lines.findIndex((l) => l.startsWith('Supports placed: '));
+    assert(placedIdx >= 0, `missing Supports placed line:\n${lines.join('\n')}`);
+    assert(lines[placedIdx + 1] === `Support added: ${expectedGrams} g`,
+      `expected Support added right after Supports placed, got "${lines[placedIdx + 1]}"`);
+
+    // zero/missing volume omits the fields and the summary line
+    const emptyCov = reportCoverage({ ...page.built, volume: 0 }, page.res);
+    assert(emptyCov.supportVolumeMm3 === undefined && emptyCov.supportGrams === undefined,
+      'zero volume should omit supportVolumeMm3 and supportGrams');
+    const emptySum = new URL(reportUrl(page.rep, emptyCov, { where: 'printfins.com', when: '2026-10-27' }))
+      .searchParams.get('summary');
+    assert(!emptySum.includes('Support added:'), 'zero volume should omit Support added line');
+  } finally { applyTunables(DEFAULTS); }
+});

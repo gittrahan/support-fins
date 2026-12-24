@@ -82,6 +82,8 @@ function renderSuggestions() {
     // (a pose with no overhang at all still reads "no fins": regions comes from analysis)
     const walls = c.walls ?? (c.regions === 0 ? 0 : null);
     const overs = walls === null ? '' : ` · ${walls === 0 ? t('no fins') : tn('{n} fin', '{n} fins', walls)}`;
+    const gramsTxt = c.volume != null && c.walls > 0
+      ? ` · ${fmtGrams(c.volume * materialDensity / 1000)} g` : '';
     // Rough holes = the small hole/slot/bore-top overhangs this pose leaves
     // unsupported (dropped slivers). Showing it is what makes a hole-friendly
     // pose legible: "Best · 12 rough" over "#3 · 561".
@@ -95,12 +97,12 @@ function renderSuggestions() {
     // isn't obvious from the line, so that one earns a badge -- flowed inline so it
     // wraps with the text instead of floating to a lonely top-right corner.
     const badge = verdict?.tier === 'holeclean' ? ` <span class="sr-badge">${verdict.badge}</span>` : '';
-    // One tight line per pose: rank · height · fins · rough holes. Bed area was
+    // One tight line per pose: rank · height · fins · grams · rough holes. Bed area was
     // dropped to fit -- height already stands in for how it sits.
     const tail = point ? ` · ${t('can’t print (on a point)')}` : roughTxt;
     row.innerHTML =
       `<span class="sr-rank">${i === 0 ? t('Best') : `#${i + 1}`}</span>` +
-      `<span class="sr-line">${c.height.toFixed(0)} mm${overs}${tail}${badge}</span>`;
+      `<span class="sr-line">${c.height.toFixed(0)} mm${overs}${gramsTxt}${tail}${badge}</span>`;
     if (point) row.classList.add('bad');
     if (verdict?.tier === 'free') row.classList.add('free');
     row.addEventListener('click', () => {
@@ -210,7 +212,7 @@ function rankPoses(topo, thr, onProgress) {
   });
 }
 
-el('suggest-orient').addEventListener('click', () => {
+function runSuggest() {
   if (!part || !topology) return;
   const btn = el('suggest-orient');
   btn.disabled = true; btn.textContent = t('Ranking…');
@@ -249,10 +251,17 @@ el('suggest-orient').addEventListener('click', () => {
   }).finally(() => {
     btn.disabled = false; btn.textContent = t('Suggest orientation');
   });
-});
+}
 
-// Its badge in the view toolbar (toolbar.js): folding the popover keeps the list
-// (and the ranking) intact, so reopening it shows the same poses.
-addBadge('suggest-badge', { pop: 'suggest-pop' });
+el('suggest-orient').addEventListener('click', runSuggest);
+
+// Its badge in the view toolbar (toolbar.js): opening it runs ranking immediately
+// if no list is showing yet; folding keeps the list intact for next time.
+addBadge('suggest-badge', {
+  pop: 'suggest-pop',
+  onOpen: () => {
+    if (part && topology && el('suggest-list').hidden && !el('suggest-orient').disabled) runSuggest();
+  },
+});
 
 window.addEventListener('languagechange', () => { const btn = el('suggest-orient'); if (btn) btn.textContent = btn.classList.contains('open') ? t('Suggest orientation ▾') : t('Suggest orientation'); });

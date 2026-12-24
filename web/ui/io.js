@@ -17,6 +17,7 @@ import { freePlate, currentPlate, returnTo, dropEmptyPlate, isBusy } from './pla
 import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
 import { setHistory } from './history.js';
 import { uiLocked } from './lock.js';
+import { enableFinsOnLoad } from './settings.js';
 
 export let importNote = '';
 export let lastImportMeta = null;
@@ -379,14 +380,18 @@ function afterLoad(geometry, name, beside = false) {
   const rejoin = () => (others ? setHistory(others) : beside && joinPlate());
   setPart(geometry, name);
   rejoin();
-  if (!s || !lastImportMeta) return;
-  let r = { why: 'unreadable' };
-  try { r = restoreSession(s, beside); } catch (err) { console.error(err); }
-  rejoin();
-  lastImportMeta.restored = r.n ?? null;
-  lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
-  importNote = renderImportNote();
-  el('s-import-note').textContent = importNote;    // the load's report already ran
+  let restoredSession = false;
+  if (s && lastImportMeta) {
+    let r = { why: 'unreadable' };
+    try { r = restoreSession(s, beside); } catch (err) { console.error(err); }
+    rejoin();
+    restoredSession = !r.why;
+    lastImportMeta.restored = r.n ?? null;
+    lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
+    importNote = renderImportNote();
+    el('s-import-note').textContent = importNote;    // the load's report already ran
+  }
+  if (!restoredSession && !beside) enableFinsOnLoad();
 }
 
 /** Load `file` onto the plate being edited: in place of its model, or with `add`
@@ -470,8 +475,26 @@ el('add-part').addEventListener('click', () => el('file-add').click());
 // Reaching for a file is the cue to start loading the STEP kernel: it downloads
 // while the user is still in the file dialog (or mid-drag), not after they drop.
 el('file').addEventListener('click', warmStep);
-// the empty plate's own Import button (index.html #drop .empty)
+// the landing card's and empty plate's Import + Sample buttons (index.html #drop)
+el('drop-import')?.addEventListener('click', () => el('file').click());
 el('empty-import').addEventListener('click', () => el('file').click());
+for (const id of ['drop-sample', 'empty-sample']) {
+  const btn = el(id);
+  btn?.addEventListener('click', async () => {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = t('Loading…');
+    try {
+      await loadURL('calibration/angle-coupon.stl');
+    } catch (err) {
+      console.error(err);
+      alert(`Could not load sample model:\n${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+}
 
 /** Load a model that is already on the web (the sample model, a demo link). */
 export async function loadURL(url) {

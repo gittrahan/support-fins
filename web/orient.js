@@ -129,8 +129,8 @@ const DOWN = [0, 0, -1];
  * Above this many faces Suggest ranks on pass 1 alone, with no fin build per
  * finalist. Each build is ~40 s on a 2.3M-face mask in Deno and several minutes in
  * a browser Worker short on memory, so the five finalists left "Ranking…" up for
- * 15+ minutes. Those candidates carry walls/coverage/volume/bore = null and seating
- * 'unknown' (no build measured them); the list then shows no fin count.
+ * 15+ minutes. Those candidates carry walls/coverage/bareArea/volume/bore = null
+ * and seating 'unknown' (no build measured them); the list then shows no fin count.
  */
 export const RANK_CHEAP_FACES = 1_000_000;
 
@@ -171,15 +171,18 @@ export function suggestOrientations(topo, { top = 3, threshold = 45, onProgress,
 
   if (cheapOnly) return rankCheap(scored, top);
 
-  // pass 2: full fin build on the finalists, to measure real finnable coverage
+  // pass 2: full Auto fin build on the finalists, to measure real support plastic and bare overhang
   const finalists = scored.slice(0, nFinal);
   const built = finalists.map((s) => {
-    const b = buildFins(topo, s.a, s.rot, { mode: 'prop', bedPad: true });
+    // analyze() reuses scratch buffers on `topo` (over/kept/onBed), so refresh
+    // them for this finalist right before buildFins() reads them.
+    const a = analyze(topo, threshold, s.rot);
+    const b = buildFins(topo, a, s.rot, { mode: 'auto', bedPad: true });
     tick(20);
     // buildFins reports `unserved` = overhang regions that took NO wall; coverage
     // is DISPLAY only (how many fins the user will get), never a score driver --
     // rewarding coverage rewards ADDING supports, and printability wants fewer.
-    const nReg = s.a.regions.length;
+    const nReg = a.regions.length;
     const coverage = nReg ? (nReg - (b.unserved ?? nReg)) / nReg : 1;
     const point = b.seating?.kind === 'point';
     // Holes/slots/bore tops in overhang (the dropped slivers) print rough.
@@ -187,29 +190,33 @@ export function suggestOrientations(topo, { top = 3, threshold = 45, onProgress,
     // still have to be pulled out of the hole, so a pose that points the holes UP
     // stays mildly preferred. Both weighted below the plastic/height terms so they
     // tip near-ties, not so hard they chase a few holes into a worse-supported pose.
-    const holes = s.a.rawRegionCount - s.a.regions.length;
+    const holes = a.rawRegionCount - a.regions.length;
     const bore = (b.props ?? []).filter((q) => q.inBore).length;
+    const bareArea = b.bare?.area ?? 0;
     // Printability cost, lower is better: the overhang that needs supporting at
-    // all dominates; then the plastic the fins themselves cost, a height penalty
-    // (layers = time, and tall = tippy), a bed-adhesion bonus, and the rough-hole
-    // penalty. A part balanced on a point is unprintable in this pose -- push it
-    // to the bottom, not out, so it still shows with an honest "nothing can hold this".
-    const score = s.a.overArea
-      + (b.volume ?? 0) / 1000 * 2
-      + s.a.size.z * 3
-      + Math.max(0, 300 - s.a.bedArea) * 0.5
+    // all dominates; then the plastic the fins themselves cost, bare overhang
+    // left unsupported (local-issues/031), a height penalty (layers = time, and
+    // tall = tippy), a bed-adhesion bonus, and the rough-hole penalty. A part
+    // balanced on a point is unprintable in this pose -- push it to the bottom,
+    // not out, so it still shows with an honest "nothing can hold this".
+    const score = a.overArea
+      + (b.volume ?? 0) / 1000 * 6
+      + bareArea * 0.5
+      + a.size.z * 3
+      + Math.max(0, 300 - a.bedArea) * 0.5
       + holes * 2
       + bore * 5
       + (point ? 1e6 : 0);
     return {
       rot: s.rot,
-      overArea: s.a.overArea,
-      bedArea: s.a.bedArea,
-      height: s.a.size.z,
-      size: s.a.size,       // full {x,y,z} so callers can run layerVerdict on the pose
-      regions: s.a.regions.length,
-      walls: b.props?.length ?? 0,
+      overArea: a.overArea,
+      bedArea: a.bedArea,
+      height: a.size.z,
+      size: a.size,       // full {x,y,z} so callers can run layerVerdict on the pose
+      regions: a.regions.length,
+      walls: b.fins?.length ?? b.props?.length ?? 0,
       coverage,
+      bareArea,
       volume: b.volume ?? 0,
       seating: b.seating?.kind ?? 'unknown',
       holes, bore,
@@ -246,7 +253,7 @@ function rankCheap(scored, top) {
     height: s.a.size.z,
     size: s.a.size,
     regions: s.a.regions.length,
-    walls: null, coverage: null, volume: null, seating: 'unknown',
+    walls: null, coverage: null, bareArea: null, volume: null, seating: 'unknown',
     holes: s.a.rawRegionCount - s.a.regions.length, bore: null,
     score: s.cheap,
   }));
