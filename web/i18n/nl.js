@@ -677,4 +677,11 @@ export default {
   "Custom…": "Aangepast…",
   "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "In deze oriëntatie wijzen de boringen omhoog, dus er hoeft geen steun uit een gat getrokken te worden ({grams} g vinnen, allemaal aan de buitenkant).",
   "red cones": "rode kegels",
+  "Apply test print results": "Resultaten van testprints toepassen",
+  "No change": "Ongewijzigd",
+  "30° or lower": "30° of lager",
+  "Apply": "Toepassen",
+  "Applied ✓": "Toegepast ✓",
+  "Pad gap": "Afstand van het hechtvlak",
+  "Pick what each print told you; anything left at No change stays as it is. A pad gap also sets Pad thickness 0.2, Pad grip 0 and Pad spread 4, as printed.": "Kies wat elke print heeft uitgewezen; wat op Ongewijzigd staat, blijft zoals het is. Een afstand van het hechtvlak zet ook de dikte op 0,2, de hechting op 0 en de breedte op 4, zoals geprint.",
 };

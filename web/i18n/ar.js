@@ -694,4 +694,11 @@ export default {
   "Custom…": "مخصص…",
   "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "بهذه الوضعية تتجه التجاويف إلى الأعلى، فلا يوجد دعم يُسحب من داخل ثقب ({grams} g من الزعانف، كلها من الخارج).",
   "red cones": "المخاريط الحمراء",
+  "Apply test print results": "تطبيق نتائج طباعة الاختبار",
+  "No change": "بلا تغيير",
+  "30° or lower": "30° أو أقل",
+  "Apply": "تطبيق",
+  "Applied ✓": "تم التطبيق ✓",
+  "Pad gap": "فجوة قاعدة التثبيت",
+  "Pick what each print told you; anything left at No change stays as it is. A pad gap also sets Pad thickness 0.2, Pad grip 0 and Pad spread 4, as printed.": "اختر ما أظهرته كل طباعة؛ وما يبقى على «بلا تغيير» لا يتغيّر. اختيار فجوة قاعدة التثبيت يضبط أيضًا سماكتها على 0.2 وتداخلها على 0 وامتدادها على 4، كما في الطباعة.",
 };

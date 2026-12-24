@@ -428,6 +428,14 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
 .plugin-ver { font-variant-numeric: tabular-nums; }
 .plugin-how { margin-top: 4px; font-size: 12px; line-height: 1.4; }
 .plugin-note { margin-top: 4px; font-size: 12px; line-height: 1.4; color: #ffb492; }
+/* Apply test print results (web/ui/calresults.js), the Calibrate menu's last row. */
+.cal-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 7px; font-size: 12px; }
+.cal-row select {
+  min-width: 130px; padding: 3px 7px; font: inherit; font-size: 12px;
+  border: 1px solid var(--btn-line); border-radius: 6px; background: var(--panel); color: var(--text);
+}
+.cal-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.cal-status { color: var(--dim); font-size: 12px; }
 .plugins-foot { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; }
 .plugins-foot a { color: var(--accent); }
 .btn.primary {

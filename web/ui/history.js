@@ -160,6 +160,14 @@ function restoreForm(form) {
   }
 }
 
+/** Set some settings at once ({ id: value }), as one undo step. */
+export function editSettings(form) {
+  const now = readForm();
+  if (Object.entries(form).every(([id, v]) => now[id] === v)) return;
+  histPush();
+  restoreForm(form);
+}
+
 /** A plate's settings on a page with no model (an empty plate shown): the fields,
  *  the mode and fins on or off, for the next model loaded there. */
 export function applySettings({ form, finMode: mode, finsVisible: on }) {
