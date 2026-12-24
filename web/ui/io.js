@@ -488,7 +488,7 @@ for (const id of ['drop-sample', 'empty-sample']) {
       await loadURL('calibration/angle-coupon.stl');
     } catch (err) {
       console.error(err);
-      alert(`Could not load sample model:\n${err.message}`);
+      alert(`${t('Could not load sample model:')}\n${err.message}`);
     } finally {
       btn.disabled = false;
       btn.textContent = label;

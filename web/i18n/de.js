@@ -15,6 +15,7 @@ export default {
   "Give each named support part (bodies, tines, interfaces) its filament in the slicer's object list.": "Weisen Sie jedem benannten Stützenteil (Körper, Haltezacken, Kontaktschichten) in der Objektliste des Slicers sein Filament zu.",
   "Exported {name} — Next in your slicer": "{name} exportiert — Nächste Schritte im Slicer",
   "Exported all plates — Next in your slicer": "Alle Platten exportiert — Nächste Schritte im Slicer",
+  "Could not load sample model:": "Beispielmodell konnte nicht geladen werden:",
   "Loading…": "Wird geladen…",
   "cones hidden": "Kegel ausgeblendet",
   "Hide red cones": "Rote Kegel ausblenden",

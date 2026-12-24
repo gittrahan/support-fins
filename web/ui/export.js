@@ -15,7 +15,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { finMode, finsVisible } from './settings.js';
 import { part, topology, lastResult, rotM3, partName } from './part.js';
-import { activeAdded, buildPending, lastBuilt, padTris } from './finbuild.js';
+import { activeAdded, buildPending, padTris } from './finbuild.js';
 import { sessionOf } from './session.js';
 import { sessionForm, settingsKeyOf, VIEWER_IDS } from './history.js';
 import { parkedSettled } from './parkedbuild.js';
@@ -43,7 +43,8 @@ export function buildExportGeometry() {
     mesh: part, topology, rot: rotM3.elements, offset: lastResult.offset, name: partName,
     // whichever walls the live mode contributes -- hand-drawn in Draw, suggested
     // in Suggest -- plus the pad, all already in print space
-    added: activeAdded(), layerHeight: el('layer-height').valueAsNumber, model: undefined,
+    added: activeAdded(), hasPad: finsVisible && padTris.length > 0,
+    layerHeight: el('layer-height').valueAsNumber, model: undefined,
   });
 }
 
@@ -52,7 +53,7 @@ export function buildExportGeometry() {
  * `rot`, seated at `offset`, with the supports it `added`; `model`, what its saved
  * session reads (session.js sessionOf; undefined: the one on screen).
  */
-function modelGeometry({ mesh, topology, rot, offset, name: partName, added, layerHeight, model }) {
+function modelGeometry({ mesh, topology, rot, offset, name: partName, added, hasPad, layerHeight, model }) {
   const dz = offset.z;
   const dx = offset.x, dy = offset.y;
   const { pos } = topology;
@@ -93,7 +94,7 @@ function modelGeometry({ mesh, topology, rot, offset, name: partName, added, lay
   const savedFirstLayer = model ? Number(model.form['first-layer'] ?? 0.2) : el('first-layer').valueAsNumber;
   const name = (stem, ext) => exportName(`${base}-${stem}`, ext, { nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer });
   const capturedSession = sessionOf(partTris, model);
-  return { partTris, finTris, base, name, nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
+  return { partTris, finTris, hasPad, base, name, nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
            materialFormat: model ? model.form['material-format'] ?? 'components' : el('material-format').value,
            session: () => capturedSession };
 }
@@ -111,6 +112,7 @@ function parkedGeometry(m, plate, shown) {
   const form = Object.fromEntries(Object.entries(st.form).filter(([id]) => !VIEWER_IDS.has(id)));
   return modelGeometry({
     mesh, topology: s.part.topology, rot, offset: mesh.position, name: s.part.name, added: s.added,
+    hasPad: s.hasPad,
     layerHeight: shown ? el('layer-height').valueAsNumber : Number(st.form['layer-height']),
     model: { rot, offset: mesh.position, finMode: st.finMode, finsVisible: st.finsVisible, form,
              walls: s.state.walls, removed: s.state.removedSigs, bare: s.state.bareMarks,
@@ -251,7 +253,7 @@ btn.addEventListener('click', () => setOpen(menu.hidden));
 /** Own the entire user action, including parked builds, partition and serialization.
  * Export-all stages its files before downloading, so a failure writes nothing. */
 let materialExport = false, exportWarnings = [];
-let exportedPlates = 0, handoffMaterial = false;
+let exportedPlates = 0, handoffMaterial = false, exportedPad = false;
 
 const fmtMm = (v) => String(+Number(v).toFixed(2));
 
@@ -284,7 +286,7 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
   const layerReliant = format !== 'export-fins' || !el('layerh-fld')?.hidden;
   if (layerReliant && Number(noz) > 0 && Number(lh) > 0) {
     const parts = [`${fmtMm(noz)} mm ${t('nozzle')}`, `${fmtMm(lh)} mm ${t('layers')}`];
-    if (Number(fl) > 0 && Math.abs(fl - 0.2) > 1e-6 && Math.abs(fl - lh) > 1e-6) {
+    if (Number(fl) > 0 && Math.abs(fl - 0.2) > 1e-6) {
       parts.push(`${fmtMm(fl)} mm ${t('first layer')}`);
     }
     addItem(bold(t('Match profile:')), ` ${parts.join(' · ')}`);
@@ -352,14 +354,13 @@ for (const [id, write] of Object.entries(FORMATS)) {
     const [blob, filename] = await write(gs);
     download(blob, filename);
     const first = gs[0];
-    const hasSupports = gs.some((g) => g.finTris.length > 0);
     showHandoff({
       title: t('Exported {name} — Next in your slicer', { name: filename }),
       format: id,
       nozzle: first.nozzle,
       layerHeight: first.layerHeight,
       firstLayer: first.firstLayer,
-      hasPad: hasSupports && finsVisible && el('bed-pad')?.value !== 'off' && (padTris.length > 0 || !!lastBuilt?.pad),
+      hasPad: gs.some((g) => g.hasPad),
       materialParts: materialExport,
     });
   }));
@@ -386,7 +387,7 @@ el('export-arrange').addEventListener('click', () => {
 // Every plate, one 3MF each (ui/plates.js); shown only with more than one plate.
 el('export-all').addEventListener('click', () => runExport(async () => {
   exportedPlates = 0;
-  handoffMaterial = false;
+  handoffMaterial = exportedPad = false;
   await exportAll();
   if (exportedPlates > 0) {
     showHandoff({
@@ -395,7 +396,7 @@ el('export-all').addEventListener('click', () => runExport(async () => {
       nozzle,
       layerHeight: el('layer-height').valueAsNumber,
       firstLayer: el('first-layer').valueAsNumber,
-      hasPad: finsVisible && el('bed-pad')?.value !== 'off' && (padTris.length > 0 || !!lastBuilt?.pad),
+      hasPad: exportedPad,
       materialParts: handoffMaterial,
     });
   }
@@ -408,6 +409,7 @@ export const plate3MF = async (gs) => {
   const res = await FORMATS['export-3mf'](gs);
   if (res) {
     exportedPlates++;
+    exportedPad ||= gs.some((g) => g.hasPad);
     if (materialExport) handoffMaterial = true;
   }
   return res;

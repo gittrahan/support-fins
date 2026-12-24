@@ -527,7 +527,7 @@ el('fin-opts').addEventListener('change', syncSectionSums);
 /** Turn fins on automatically after importing a model, without pushing an undo
  *  entry so Undo doesn't undo the initial load. */
 export function enableFinsOnLoad() {
-  if (finsVisible) {
+  if (finsVisible || finsTurnedOff) {
     syncPrimaryCTA();
     return;
   }
@@ -541,11 +541,15 @@ export function enableFinsOnLoad() {
   refreshFins();
 }
 
+// the user's own last word on the Fins button: an import doesn't overrule it
+let finsTurnedOff = false;
+
 /** Fins on or off: the Fins button, and Cancel on a build (off). Off drops any
  *  build in flight -- refreshFins ends its Worker and unlocks a live one. */
 function setFinsOn(on) {
   histPush();
   finsVisible = on;
+  finsTurnedOff = !on;
   if (!finsVisible) drawAugment = false;
   if (removeMode) cancelRemove();
   syncFinsToggleUI();

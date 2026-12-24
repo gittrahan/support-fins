@@ -16,9 +16,7 @@ export function exportName(stem, ext, { nozzle, layerHeight, firstLayer } = {}) 
   if (Number(nozzle) > 0) tags.push(`${mm(nozzle)}nozzle`);
   if (Number(layerHeight) > 0) tags.push(`${mm(layerHeight)}layer`);
   const fl = typeof firstLayer === 'string' && firstLayer.trim() !== '' ? Number(firstLayer) : firstLayer;
-  const lh = typeof layerHeight === 'string' && layerHeight.trim() !== '' ? Number(layerHeight) : layerHeight;
-  if (Number.isFinite(fl) && fl > 0 && Math.abs(fl - 0.2) > 1e-6
-      && (!Number.isFinite(lh) || Math.abs(fl - lh) > 1e-6)) {
+  if (Number.isFinite(fl) && fl > 0 && Math.abs(fl - 0.2) > 1e-6) {
     tags.push(`${mm(fl)}first`);
   }
   return [stem, ...tags].join('-') + ext;
