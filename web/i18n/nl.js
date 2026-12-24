@@ -112,6 +112,8 @@ export default {
   "Cut the view with a plane to see and draw inside the part. Drag the arrow or the sheet (or Shift + scroll) to push the cut, the rings to tilt it. Click again to turn it off. View only: the export is whole.": "Snijd de weergave met een vlak om in het onderdeel te kijken en erin te tekenen. Sleep de pijl of het vlak (of gebruik Shift + scrollen) om de snede te verplaatsen; gebruik de ringen om deze te kantelen. Klik opnieuw om de snede uit te schakelen. Alleen de weergave wordt aangepast: het geëxporteerde bestand bevat het volledige onderdeel.",
   "Ghost": "Transparant",
   "Hide": "Verbergen",
+  "Print layers": "Printlagen",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "Snijd vlak op de bovenkant van één printlaag en loop ze een voor een door, met je laaghoogte en eerste laag.",
   "Re-aim": "Opnieuw richten",
   "Show the cut-away half as faint glass. Clicks go through it.": "Toon de weggesneden helft als licht transparant. Klikken gaan erdoorheen.",
   "Leave the cut-away half out entirely.": "Laat de weggesneden helft helemaal weg.",

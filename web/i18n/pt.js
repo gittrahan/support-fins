@@ -112,6 +112,8 @@ export default {
   "Cut the view with a plane to see and draw inside the part. Drag the arrow or the sheet (or Shift + scroll) to push the cut, the rings to tilt it. Click again to turn it off. View only: the export is whole.": "Corte a vista com um plano para ver e desenhar dentro da peça. Arraste a seta ou o plano (ou Shift + rolagem) para empurrar o corte e os anéis para incliná-lo. Clique de novo para desligá-lo. Só a vista: a exportação sai inteira.",
   "Ghost": "Vidro",
   "Hide": "Ocultar",
+  "Print layers": "Camadas de impressão",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "Corta na horizontal no topo de uma camada e percorre uma por uma, com a sua altura de camada e primeira camada.",
   "Re-aim": "Reapontar",
   "Show the cut-away half as faint glass. Clicks go through it.": "Mostrar a metade cortada como vidro claro. Os cliques passam por ela.",
   "Leave the cut-away half out entirely.": "Deixar a metade cortada totalmente de fora.",

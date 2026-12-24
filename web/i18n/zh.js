@@ -121,6 +121,8 @@ export default {
   "Cut the view with a plane to see and draw inside the part. Drag the arrow or the sheet (or Shift + scroll) to push the cut, the rings to tilt it. Click again to turn it off. View only: the export is whole.": "用一个平面剖开视图，以便查看和绘制零件内部。拖动箭头或剖面（或 Shift + 滚轮）推进剖切，拖动圆环调整倾角。再次点击即关闭。仅影响视图：导出的仍是完整模型。",
   "Ghost": "半透明",
   "Hide": "隐藏",
+  "Print layers": "打印层",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "在某一打印层的顶面水平剖切，并按您的层高和首层高度逐层查看。",
   "Re-aim": "重新对准",
   "Show the cut-away half as faint glass. Clicks go through it.": "将剖切移除的部分显示为半透明，鼠标点击可穿透该部分。",
   "Leave the cut-away half out entirely.": "完全去掉剖掉的半边。",

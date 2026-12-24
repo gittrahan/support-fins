@@ -694,4 +694,6 @@ export default {
   "Custom…": "مخصص…",
   "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "بهذه الوضعية تتجه التجاويف إلى الأعلى، فلا يوجد دعم يُسحب من داخل ثقب ({grams} g من الزعانف، كلها من الخارج).",
   "red cones": "المخاريط الحمراء",
+  "Print layers": "طبقات الطباعة",
+  "Cut level at the top of one print layer and step through them, at your Layer height and First layer.": "قصّ أفقي عند أعلى طبقة طباعة واحدة مع التنقل بين الطبقات، وفق ارتفاع الطبقة والطبقة الأولى لديك.",
 };
