@@ -846,4 +846,11 @@ export default {
   "Cut the view with a plane to see and draw inside the part. Drag the arrow or the sheet (or Shift + scroll) to push the cut, the rings to tilt it. Click again to turn it off. View only: the export is whole.": "اقطع المشهد بمستوٍ لترى داخل القطعة وترسم فيه. اسحب السهم أو المستوى (أو Shift + التمرير) لتحريك القطع، والحلقات لإمالته. انقر مجددًا لإيقافه. للعرض فقط: يُصدَّر النموذج كاملًا.",
   "Section": "مقطع",
   "no upright side is tall and flat enough to brace in this pose": "لا يوجد في هذه الوضعية جانب رأسي عالٍ ومستوٍ بما يكفي لدعامة منع التمايل",
+  "Reset rotation to keep the original project, or export standard 3MF to keep your new orientation.": "أعد ضبط التدوير للحفاظ على المشروع الأصلي، أو صدّر ملف 3MF قياسيًا للاحتفاظ بالاتجاه الجديد.",
+  "Write supports directly back into your Bambu Studio / OrcaSlicer / MakerWorld project 3MF, keeping plates, AMS colors and printer profile with native supports turned off.": "يكتب الدعامات مباشرة داخل ملف مشروع Bambu Studio أو OrcaSlicer أو MakerWorld بصيغة 3MF، مع الحفاظ على الصفائح وألوان AMS وإعدادات الطابعة وإيقاف الدعامات الأصلية.",
+  "3MF (Keep project)": "3MF (الاحتفاظ بالمشروع)",
+  "Preserves plates, colors & printer profile with slicer supports off": "يحافظ على الصفائح والألوان وإعدادات الطابعة مع إيقاف دعامات المقطّع",
+  "Stand triangular side gussets off upright faces under tall overhangs instead of tall walls from the plate. Saves 60–85% plastic on brackets and flanges (experimental).": "يقيم دعامات ركنية مثلثة من الأوجه الرأسية تحت البروزات العالية بدلًا من جدران طويلة من سطح الطباعة. يوفّر 60–85% من البلاستيك في الحوامل والحواف (تجريبي).",
+  "Auto gussets": "دعامات ركنية تلقائية",
+  "off upright sides, experimental": "من الجوانب الرأسية، تجريبي",
 };

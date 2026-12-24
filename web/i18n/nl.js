@@ -831,4 +831,11 @@ export default {
 	"This file has several objects": "Dit bestand bevat meerdere objecten",
 	"Pick the one to add fins to. Check more than one to merge them into a single part.": "Kies het object waaraan je vinnen wilt toevoegen. Vink er meer dan één aan om ze tot één onderdeel samen te voegen.",
 	"no upright side is tall and flat enough to brace in this pose": "geen rechtopstaande zijde is in deze positie hoog en vlak genoeg voor een verstevigingsrib",
+	"Reset rotation to keep the original project, or export standard 3MF to keep your new orientation.": "Reset de rotatie om het oorspronkelijke project te behouden, of exporteer een standaard-3MF om je nieuwe oriëntatie te houden.",
+	"Write supports directly back into your Bambu Studio / OrcaSlicer / MakerWorld project 3MF, keeping plates, AMS colors and printer profile with native supports turned off.": "Schrijf steunen rechtstreeks terug in je Bambu Studio / OrcaSlicer / MakerWorld-project-3MF met behoud van platen, AMS-kleuren en printerprofiel, en met slicersteunen uit.",
+	"3MF (Keep project)": "3MF (Project behouden)",
+	"Preserves plates, colors & printer profile with slicer supports off": "Behoudt platen, kleuren & printerprofiel met slicersteunen uit",
+	"Stand triangular side gussets off upright faces under tall overhangs instead of tall walls from the plate. Saves 60–85% plastic on brackets and flanges (experimental).": "Plaats driehoekige zijsteunen vanaf rechtopstaande vlakken onder hoge overhangs in plaats van hoge wanden vanaf het bed. Bespaart 60–85% plastic op beugels en flenzen (experimenteel).",
+	"Auto gussets": "Auto-zijsteunen",
+	"off upright sides, experimental": "vanaf rechtopstaande zijden, experimenteel",
 };

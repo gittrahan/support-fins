@@ -7,6 +7,7 @@ import { stepCutters } from './counterbores.js';
 import * as THREE from 'three';
 import { writeBinarySTL, download } from '../stl.js';
 import { writePlate3MF } from '../threemf.js';
+import { exportPreservedProject } from '../threemf/project.js';
 import { splitInterface } from '../prop.js';
 import { hasSupportRoles } from '../support-materials.js';
 import { partitionSupportExport } from '../material-worker-client.js';
@@ -237,6 +238,12 @@ function setOpen(open) {
     // parked models' fins count too
     const noFins = activeAdded().length === 0 && !parkedFins();
     el('export-fins').disabled = !ready || activeAdded().length === 0;
+    const projBtn = el('export-project');
+    if (projBtn) {
+      const proj = currentPlate().models.length === 1 ? part?.geometry?.userData?.bambuProject : null;
+      projBtn.hidden = !proj;
+      projBtn.disabled = !ready || activeAdded().length === 0;
+    }
     // the landing promises fins baked in: say so when the file would have none --
     // with fins off, the button to click; with them on (Draw with nothing drawn yet,
     // or a part with no overhang), just that the file is the part alone
@@ -391,6 +398,29 @@ el('export-arrange').addEventListener('click', () => {
   setOpen(false);
   arrange();
 });
+function isIdentityRot(e) {
+  return Math.abs(e[0] - 1) < 1e-3 && Math.abs(e[1]) < 1e-3 && Math.abs(e[2]) < 1e-3
+    && Math.abs(e[3]) < 1e-3 && Math.abs(e[4] - 1) < 1e-3 && Math.abs(e[5]) < 1e-3
+    && Math.abs(e[6]) < 1e-3 && Math.abs(e[7]) < 1e-3 && Math.abs(e[8] - 1) < 1e-3;
+}
+
+el('export-project')?.addEventListener('click', () => runExport(async () => {
+  const proj = currentPlate().models.length === 1 ? part?.geometry?.userData?.bambuProject : null;
+  if (!proj || !part || !topology || !lastResult) return;
+  if (!isIdentityRot(rotM3.elements)) {
+    throw new Error(t('Reset rotation to keep the original project, or export standard 3MF to keep your new orientation.'));
+  }
+  const base = partName.replace(/\.(stl|3mf|step|stp|obj)$/i, '') || 'part';
+  const layerHeight = el('layer-height').valueAsNumber;
+  const blob = await exportPreservedProject(proj.bytes, {
+    finTris: activeAdded(),
+    partName: base,
+    offset: lastResult.offset,
+    centre: part.geometry.userData.centre ?? [0, 0, 0],
+  });
+  download(blob, exportName(`${base}-fins-project`, '.3mf', { nozzle, layerHeight }));
+}));
+
 // Every plate, one 3MF each (ui/plates.js); shown only with more than one plate.
 el('export-all').addEventListener('click', () => runExport(async () => {
   exportedPlates = 0;

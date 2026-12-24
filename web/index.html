@@ -153,6 +153,11 @@
         <span class="menu-row"><strong>3MF</strong> <span class="menu-badge" data-i18n="Recommended">Recommended</span></span>
         <span class="menu-sub" data-i18n="Separate supports — cleanest snap-off in Bambu / Orca / Prusa">Separate supports — cleanest snap-off in Bambu / Orca / Prusa</span>
       </button>
+      <button role="menuitem" id="export-project" hidden
+              data-i18n-title title="Write supports directly back into your Bambu Studio / OrcaSlicer / MakerWorld project 3MF, keeping plates, AMS colors and printer profile with native supports turned off.">
+        <span class="menu-row"><strong data-i18n="3MF (Keep project)">3MF (Keep project)</strong></span>
+        <span class="menu-sub" data-i18n="Preserves plates, colors &amp; printer profile with slicer supports off">Preserves plates, colors &amp; printer profile with slicer supports off</span>
+      </button>
       <button role="menuitem" id="export-stl"
               data-i18n-title title="Part and fins merged into one solid.">
         <span class="menu-row"><strong>STL</strong></span>
@@ -729,6 +734,9 @@
            many; Draw refuses a line over the part with the reason. -->
       <label data-tip-pic="plate-only" data-i18n-title class="check" title="Stand every support on the build plate, never on the part itself. An overhang with part under it is left unsupported, and the readout says how many.">
         <input type="checkbox" id="plate-only"><span data-i18n="Plate only">Plate only</span>
+      </label>
+      <label class="check" id="auto-gussets-fld" data-i18n-title title="Stand triangular side gussets off upright faces under tall overhangs instead of tall walls from the plate. Saves 60–85% plastic on brackets and flanges (experimental).">
+        <input type="checkbox" id="auto-gussets"><span data-i18n="Auto gussets">Auto gussets</span> <span class="mut" data-i18n="off upright sides, experimental">off upright sides, experimental</span>
       </label>
       <!-- Separate walls (Full coverage, and Auto's Curved walls fill; #309, fins/fill.js
            `separateWalls`): no
