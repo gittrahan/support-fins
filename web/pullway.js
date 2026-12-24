@@ -9,6 +9,7 @@
  */
 export const PULL = {
   reach: 12,      // mm of clear path that counts as a way off (about an arrow's length)
+  under: 0.4,    // mm below the wall's top edge that its paths stay: the part is just above
   start: 0.9,     // mm off the wall's middle, or past its end, where the arrow is drawn from
 };
 
@@ -23,23 +24,30 @@ function along(line, d) {
 }
 
 /**
- * @param line     the support in plan, [[x, y, ...], ...]
+ * @param line     the support's top edge, or its foot, [[x, y, z], ...]
  * @param zLo,zHi  the heights it spans
  * @param centre   the part's middle in plan, [x, y]
  * @param blocked  (from [x,y,z], dir [x,y], mm) => does the part's surface cross that path.
- *                 Asked from inside the wall itself, which is never inside the part: a path
- *                 begun past the part's face would cross nothing and look clear.
+ *                 Asked from inside the wall itself: a path begun inside the part would cross
+ *                 its far face and look blocked, or none of it and look clear.
  * @returns { from: [x, y, z], dir: [x, y], side } or null; side false = out past an end
  */
 export function pullWay(line, zLo, zHi, centre, blocked) {
   let len = 0;
   for (let i = 1; i < line.length; i++) len += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
   if (!(len > 1e-3) || !(zHi > zLo)) return null;
-  const mid = along(line, len / 2), zs = [0.25, 0.5, 0.75].map((f) => zLo + (zHi - zLo) * f);
+  const mid = along(line, len / 2);
+  // Up the wall where it stands at `p`: under a slope one end is far lower than the other,
+  // and a height taken from the whole wall is inside the part there. (A foot says nothing
+  // of the top.)
+  const heights = (p) => {
+    const top = p[2] - PULL.under > zLo ? Math.min(p[2] - PULL.under, zHi) : zHi;
+    return [0.25, 0.5, 0.75].map((f) => zLo + (top - zLo) * f);
+  };
   const at = (p, d) => [p[0] + d[0] * PULL.start, p[1] + d[1] * PULL.start];
   const way = (points, dir, side) => {
-    return points.some((p) => zs.some((z) => blocked([p[0], p[1], z], dir, PULL.start + PULL.reach))) ? null
-      : { from: [...at(side ? mid : points[0], dir), zs[1]], dir, side };
+    return points.some((p) => heights(p).some((z) => blocked([p[0], p[1], z], dir, PULL.start + PULL.reach))) ? null
+      : { from: [...at(side ? mid : points[0], dir), heights(side ? mid : points[0])[1]], dir, side };
   };
   // the wall's own direction at its middle (a curved wall's ends don't give it)
   const p = along(line, len * 0.4), q = along(line, len * 0.6), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;

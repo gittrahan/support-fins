@@ -27,6 +27,14 @@ Deno.test('pull way: the other side when the part stands outside the wall', () =
 Deno.test('pull way: a thick part close against the wall is in the way', () => {
   is(pull(box(10.65, 60, -20, 20)), -1, 0);      // nearer than the arrow starts, deeper than it reaches
 });
+Deno.test('pull way: under a slope, each spot on the wall is asked below its own top', () => {
+  // the wall rises 4 -> 40 along y, the part a slab right above it: a path inside it is blocked
+  const slope = [[10, -20, 4], [10, 20, 40]];
+  const inPart = ([, y, z]) => z > 4 + (y + 20) * 0.9;
+  is(pullWay(slope, 0, 40, [0, 0], (p) => inPart(p)), 1, 0);
+  const w = pullWay(slope, 0, 40, [0, 0], () => false);
+  assert(!inPart(w.from), `the arrow starts in the part: ${w.from}`);
+});
 Deno.test('pull way: a wall in a slot slides out of its open end', () => {
   const slot = any(box(5, 9, -20, 20), box(11.5, 15, -20, 20));
   const w = pull(slot);
