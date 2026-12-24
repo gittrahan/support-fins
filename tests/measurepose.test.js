@@ -57,7 +57,7 @@ Deno.test('measurePose: Draw mode adds only the pad', () => {
   const { rot } = candidates[0];
   const got = measurePose(topo, rot, { figures: { opts: { mode: 'draw', bedPad: true } } });
   const b = buildFins(topo, analyze(topo, 45, landedRot(rot)), landedRot(rot), { mode: 'draw', bedPad: true });
-  assert(got.walls === 0, `${got.walls} walls`);
+  assert(got.walls === null, `${got.walls} walls`);   // unknown: a row shows no count
   assertClose(got.volume, meshVolumeMM3(b.padTriangles), 1e-6, 'volume');
 });
 

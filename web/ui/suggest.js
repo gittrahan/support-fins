@@ -14,6 +14,7 @@ import { materialDensity } from './settings.js';
 import { lastBuilt, supportTunables, workerTopology } from './finbuild.js';
 import { fmtGrams } from './readout.js';
 import { figureRequest, figureKey } from './suggestfigures.js';
+import { rowCount, measureRun } from './suggestrow.js';
 
 const _sm4 = new THREE.Matrix4();
 let suggestions = [];
@@ -74,7 +75,8 @@ function noSupportVerdict(c, fig) {
   // bore is null when Suggest ranked without fin builds (a huge part): unknown, no claim
   if (c.regions > 0 && c.bore === 0 && suggestCurBore > 0) {
     return { tier: 'holeclean', badge: t('Bores clean'),
-      note: fig ? t("This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).",
+      // no fins counted: the grams are the pad's, or Draw's unknown walls
+      note: fig?.walls > 0 ? t("This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).",
         { grams: fmtGrams(fig.volume * materialDensity / 1000) }) : null };
   }
   return null;
@@ -91,9 +93,7 @@ function renderSuggestions() {
     const row = document.createElement('button');
     row.className = 'btn suggest-row';
     const point = c.seating === 'point';
-    // walls is null when Suggest ranked a huge part without fin builds: no count to show
-    // (a pose with no overhang at all still reads "no fins": regions comes from analysis)
-    const walls = fig?.walls ?? c.walls ?? (c.regions === 0 ? 0 : null);
+    const walls = rowCount(fig);
     // `pending`: the build a click here would run is still being measured. The grams
     // wait for it, so they are what turning the part this way really adds.
     const overs = pending ? ' · …'
@@ -122,9 +122,9 @@ function renderSuggestions() {
     if (point) row.classList.add('bad');
     if (verdict?.tier === 'free') row.classList.add('free');
     row.addEventListener('click', () => {
+      measuring?.stop();      // the click's own build is next: don't run one alongside it
       applySuggestion(c.rot);
-      for (const r of list.children) r.classList.remove('active');
-      row.classList.add('active');
+      [...list.children].forEach((r, j) => r.classList.toggle('active', j === i));
     });
     list.append(row);
   });
@@ -152,9 +152,12 @@ function redraw() {
   renderNote();
 }
 // a build, a removed fin or a setting can change what a click would add
-document.addEventListener('supportschange', () => {
+function redrawIfStale() {
   if (!el('suggest-list').hidden && shownFor !== `${figuresHold()} ${materialDensity}`) redraw();
-});
+}
+document.addEventListener('supportschange', redrawIfStale);
+// and at once on a field or box, not when its build lands (these run after its own listener)
+for (const type of ['input', 'change']) document.addEventListener(type, redrawIfStale);
 
 /** The ranking on show, kept with a plate that is not being edited (ui/plates.js);
  *  null when there is none. A ranking still running is not kept: it stops. */
@@ -162,7 +165,7 @@ export function suggestState() {
   const list = el('suggest-list');
   if (list.hidden || !suggestions.length) return null;
   const note = el('suggest-note');
-  // (leaving the plate stops the measuring: those rows keep the ranking's own count)
+  // (leaving the plate stops the measuring: those rows show no figures)
   return { suggestions: suggestions.map((c) => ({ ...c, pending: false })), bore: suggestCurBore, figuresFor, picked: [...list.children].findIndex((r) => r.classList.contains('active')),
            note: note.textContent, cls: note.className };
 }
@@ -212,7 +215,9 @@ export function clearSuggestionMark() {
  */
 let rankId = 0;
 let cancelRanking = null;   // drops the ranking in flight; it then resolves to null
+let measuring = null;       // the measureRun after a ranking: its rows are still "…"
 function rankPoses(topo, thr, figures, onProgress, onMeasured) {
+  measuring?.stop();
   cancelRanking?.();   // the last ranking may still be measuring
   let cancelled = false;
   const inline = () => new Promise((resolve, reject) => {
@@ -230,7 +235,8 @@ function rankPoses(topo, thr, figures, onProgress, onMeasured) {
   return new Promise((resolve) => {
     let ranked = false;    // answered: from here on the Worker only measures
     const cancel = () => { cancelled = true; finish(null); };
-    const done = () => { if (cancelRanking === cancel) cancelRanking = null; };
+    let run = null;
+    const done = () => { run?.done(); if (cancelRanking === cancel) cancelRanking = null; };
     const finish = (v) => { done(); w?.terminate(); resolve(v); };
     // inline stays cancellable until it runs: it checks `cancelled` first
     // the inline run reports no progress: drop a stale "Ranking… 40%" first
@@ -244,6 +250,7 @@ function rankPoses(topo, thr, figures, onProgress, onMeasured) {
       if (e.data.progress !== undefined) { onProgress?.(e.data.progress); return; }
       if (e.data.error) { console.warn('suggest worker failed; ranking inline', e.data.error); fallBack(); return; }
       ranked = true;
+      if (figures) run = measuring = measureRun(() => { finish(null); onMeasured(null); });
       resolve(e.data.ranked);
     };
     w.onerror = (e) => {
