@@ -6,6 +6,9 @@ import { t, tn } from './i18n.js';
  */
 import * as THREE from 'three';
 import { buildTopology, analyze, DEFAULT_THRESHOLD, MIN_REGION_AREA } from '../overhangs.js';
+import { coverageShade } from '../coverageshade.js';
+import { showCoverage } from './coverageoverlay.js';
+import { fillReach } from '../fins/fill.js';
 import { isTallThin } from '../slender.js';
 import { el } from './dom.js';
 import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
@@ -20,10 +23,10 @@ import { currentVolume } from './volume.js';
 import { resetLoad, updateLayerView, hideLayerView, updateLoadReadout, syncLoadUI } from './strength.js';
 import { hideSuggestions } from './suggest.js';
 import {
-  setDrawnWalls, setDrawMsg, markPrintTrisDirty, clearPreview, syncDrawControls,
+  drawnWalls, drawShown, setDrawnWalls, setDrawMsg, markPrintTrisDirty, clearPreview, syncDrawControls,
 } from './walls.js';
 import { activeAdded, refreshFins, markFinsStale } from './finbuild.js';
-import { finsVisible, highlightSmall, setDrawAugment, syncAugmentUI } from './settings.js';
+import { finsVisible, finMode, highlightSmall, setDrawAugment, syncAugmentUI } from './settings.js';
 import { gizmo, hoverFace, setGizmo, setLayPlacing } from './pose.js';
 import { resetScale } from './scale.js';
 import { updateIslands, renderIslandText, hadIslands } from './islands.js';
@@ -61,16 +64,52 @@ const SHADE = {
   bed: new THREE.Color().setHex(0x3f7fd0, THREE.SRGBColorSpace),
   // overhang the user marked Leave bare (ui/leavebare.js): no support, by choice
   bare: new THREE.Color().setHex(0x8f86c9, THREE.SRGBColorSpace),
+  // overhang face reached by an active support wall: muted warm terracotta so still-bare
+  // red overhangs stand out immediately after generation
+  covered: new THREE.Color().setHex(0xb36c67, THREE.SRGBColorSpace),
 };
 // paintOverhangs' record of what each face shows, as an index into SHADES
-const SHADES = [null, SHADE.plain, SHADE.over, SHADE.small, SHADE.bed, SHADE.bare];
+const SHADES = [null, SHADE.plain, SHADE.over, SHADE.small, SHADE.bed, SHADE.bare, SHADE.covered];
 let painted = null, paintedAttr = null;
 let smallHoleHighlight = null;
+let coverageHighlight = null;
 
 /** Install only a completed build's classification for the analysis it used. */
 export function setSmallHoleHighlight(built, result = lastResult) {
   smallHoleHighlight = built?.smallHoleMask && result === lastResult
     ? { result, mask: built.smallHoleMask, count: built.smallHoleRegions } : null;
+  paintOverhangs();
+}
+
+/** Mark overhang faces reached by active supports so covered vs. still-bare red reads at a glance. */
+export function setCoverageHighlight(built, result = lastResult, removed = null) {
+  if (!built || !result || result !== lastResult || !topology || !finsVisible) {
+    coverageHighlight = null;
+    paintOverhangs();
+    return;
+  }
+  const tops = [];
+  if (finMode !== 'draw') {
+    for (const w of built.fins ?? []) {
+      if (w.kind === 'sway' || removed?.has(w.id)) continue;
+      for (const p of w.line ?? []) tops.push(p);
+    }
+  }
+  if (drawShown()) {
+    for (const w of drawnWalls) {
+      if (!w.ok || w.kind === 'sway') continue;
+      for (const p of w.info?.top ?? w.info?.line ?? []) tops.push(p);
+    }
+  }
+  if (!tops.length) {
+    coverageHighlight = null;
+    paintOverhangs();
+    return;
+  }
+  const { mask, tris } = coverageShade(topology, result, rotM3.elements, tops,
+    fillReach(Math.max(0, Math.min(1, built.bare?.coverage ?? 0.5))),
+    (f) => built.smallHoleMask?.[f] || built.leftBare?.mask?.[f]);
+  coverageHighlight = { result, mask, tris };
   paintOverhangs();
 }
 
@@ -194,6 +233,10 @@ export function stashPart() {
   part.remove(hoverFace);
   hoverFace.visible = false;
   scene.remove(part);
+  // it keeps these colours while parked: no covered shade from supports it left behind
+  coverageHighlight = null;
+  paintOverhangs();
+  part.geometry.getAttribute('color').clearUpdateRanges();   // upload it all
   part = null;
   topology = null;
   lastResult = lastShadeRes = null;
@@ -277,6 +320,7 @@ function computeFlatBaseline() {
 export function paintOverhangs(res = lastResult) {
   if (!part || !topology || !res) return;
   const holes = smallHoleHighlight?.result === res ? smallHoleHighlight : null;
+  const covMask = coverageHighlight?.result === res && finsVisible ? coverageHighlight.mask : null;
   const bare = pageBareMask(res);
   const colors = part.geometry.getAttribute('color');
   const arr = colors.array;
@@ -292,7 +336,7 @@ export function paintOverhangs(res = lastResult) {
   let lo = n, hi = -1;
   for (let f = 0; f < n; f++) {
     const k = bare?.[f] ? 5 : holes?.mask[f] ? (highlightSmall ? 3 : 1)
-      : res.kept[f] ? 2 : res.over[f] && highlightSmall ? 3 : res.onBed[f] ? 4 : 1;
+      : res.kept[f] ? (covMask?.[f] ? 6 : 2) : res.over[f] && highlightSmall ? 3 : res.onBed[f] ? 4 : 1;
     if (painted[f] === k) continue;
     painted[f] = k;
     if (f < lo) lo = f;
@@ -303,6 +347,7 @@ export function paintOverhangs(res = lastResult) {
       arr[o] = c.r; arr[o + 1] = c.g; arr[o + 2] = c.b;
     }
   }
+  showCoverage(part, covMask ? coverageHighlight.tris : null, partMaterial, SHADE.covered);
   if (hi >= lo) {
     colors.clearUpdateRanges();
     colors.addUpdateRange(lo * 9, (hi - lo + 1) * 9);
@@ -378,6 +423,7 @@ export function setLiveTopology(topo) {
 export function shade() {
   if (!part || !topology) return new THREE.Vector3();
   smallHoleHighlight = null;  // a new pose/threshold needs its own completed build
+  coverageHighlight = null;
   rotM3.setFromMatrix4(rotM4.makeRotationFromQuaternion(part.quaternion));
   // counterbore steps are cut for one pose and layer grid: any other shows the part
   // as modelled, and the next build cuts it again (ui/counterbores.js)

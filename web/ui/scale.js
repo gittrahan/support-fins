@@ -125,6 +125,13 @@ function setScale(m) {
   render();
 }
 
+/** Multiply the current scale uniformly by `factor` (e.g. 25.4 for inches -> mm,
+ *  1000 for metres -> mm), keeping pose, colours and slicer parts intact. */
+export function applyUniformFactor(factor) {
+  if (!part || !Number.isFinite(factor) || factor <= 0) return;
+  setScale(L.map((x) => x * factor));
+}
+
 /** One field typed: its axis's size (mm) or percent, on that axis or all three. */
 function edit(k, kind, input) {
   const v = fieldValue(input.value);

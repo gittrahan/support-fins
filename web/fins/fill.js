@@ -197,9 +197,11 @@ function leftoverPoints(topo, result, rot, near, cls, regions = null, sourceFace
 
 /**
  * Each MUST red sample point of `faces` (indices, or null for every face) as
- * fn(x, y, z, area, face): leftoverPoints' sub-triangle points, before any merging.
+ * fn(x, y, z, area, face, u, v, n): leftoverPoints' sub-triangle points, before any
+ * merging. (u, v) is the point on the face's n x n grid: u toward its second
+ * corner, v toward its third (web/coverageshade.js draws the sub-triangles).
  */
-function eachRedSample(topo, result, rot, cls, faces, fn) {
+export function eachRedSample(topo, result, rot, cls, faces, fn) {
   const { pos } = topo, off = result.offset, s = FILL.sample;
   const seat = (o) => [rot[0] * pos[o] + rot[3] * pos[o + 1] + rot[6] * pos[o + 2] + off.x,
     rot[1] * pos[o] + rot[4] * pos[o + 1] + rot[7] * pos[o + 2] + off.y,
@@ -215,7 +217,7 @@ function eachRedSample(topo, result, rot, cls, faces, fn) {
         const bu = u / n, bv = v / n, bw = 1 - bu - bv;
         const z = bw * A[2] + bu * B[2] + bv * C[2];
         if (z < PLATE_Z) continue;
-        fn(bw * A[0] + bu * B[0] + bv * C[0], bw * A[1] + bu * B[1] + bv * C[1], z, a, f);
+        fn(bw * A[0] + bu * B[0] + bv * C[0], bw * A[1] + bu * B[1] + bv * C[1], z, a, f, u, v, n);
       }
     }
   };

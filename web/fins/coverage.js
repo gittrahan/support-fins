@@ -95,7 +95,7 @@ const HOLE_D = 6.0;
 // The NEAR-PLATE strip: under the squat-wall floor (0.6 wall + 0.2 gap), where no
 // wall fits (prop/config.js minHeightSquat). Below 0.6 the plate already holds it
 // (heldFaces), so what LOW leaves unheld is 0.6-0.82.
-const LOW_Z = 0.82;
+export const LOW_Z = 0.82;
 
 /**
  * Per overhang face (`res.over`), its class: MUST, HOLE or LOW (Uint8Array,

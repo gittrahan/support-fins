@@ -11,7 +11,10 @@ import { cutNegatives } from '../cut.js';
 import { isStep, readStep, warmStep } from '../step.js';
 import { isObj, readOBJ } from '../obj.js';
 import { el } from './dom.js';
-import { part, setPart } from './part.js';
+import { importBanner } from './importerror.js';
+import { loadFailure } from './i18n.js';
+import { part, topology, setPart } from './part.js';
+import { applyUniformFactor } from './scale.js';
 import { partObjectOf, restoreSession } from './session.js';
 import { freePlate, currentPlate, returnTo, dropEmptyPlate, isBusy } from './plates.js';
 import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
@@ -21,15 +24,80 @@ import { enableFinsOnLoad } from './settings.js';
 
 export let importNote = '';
 export let lastImportMeta = null;
+export let lastImportFormat = null;
+let baseImportNote = '';
 // A session saved in the 3MF just read (ui/session.js), restored once setPart has
 // the part: taken by afterLoad, so it never reaches a later file.
 let pendingSession = null;
 
-export function renderImportNote() {
-  if (!lastImportMeta) return '';
-  const m = lastImportMeta;
-  const notes = [];
-  if (m.type === '3MF') {
+function meshHealthNote(health) {
+  if (!health || health.watertight) return '';
+  return tn('The mesh has {n} open edge (a gap or hole) — check the slicer preview.',
+    'The mesh has {n} open edges (a gap or hole) — check the slicer preview.', health.openEdges);
+}
+
+const banner = importBanner(el('import-error'));
+export const showImportError = banner.show;
+export const clearImportError = banner.clear;
+// a translation that failed to load says so there too (ui/i18n.js)
+if (loadFailure) banner.show(loadFailure);
+window.addEventListener('languagefail', (e) => banner.show(e.detail.message));
+
+function clearUnitNudge() {
+  const nudge = el('unit-nudge');
+  if (nudge) nudge.replaceChildren();
+}
+
+// answered (converted, or kept as mm): not asked again for this model
+let nudgeDone = false;
+
+/** Ask about a tiny STL/OBJ's unit, for the part on screen: after a load, and when a
+ *  plate brings its model back. */
+function syncUnitNudge() {
+
+  const nudge = el('unit-nudge');
+  if (!nudge) return;
+  const bb = part?.geometry.boundingBox;
+  const maxDim = bb ? Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) : 0;
+  if (nudgeDone || (lastImportFormat !== 'STL' && lastImportFormat !== 'OBJ') || !(maxDim > 0 && maxDim < 10)) {
+    nudge.replaceChildren();
+    return;
+  }
+  const mm = maxDim >= 1 ? String(+maxDim.toFixed(2)) : String(+maxDim.toPrecision(3));
+  const msg = document.createElement('p');
+  msg.className = 'warn-msg';
+  msg.textContent = t('Part is very small ({mm} mm across) — exported in inches or metres?', { mm });
+
+  const actions = document.createElement('div');
+  actions.className = 'fin-actions';
+
+  const makeBtn = (label, onClick) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn sm action-chip';
+    btn.textContent = label;
+    btn.addEventListener('click', onClick);
+    return btn;
+  };
+
+  const answer = (factor) => () => {
+    nudgeDone = true;
+    clearUnitNudge();
+    if (factor) applyUniformFactor(factor);
+  };
+  actions.append(
+    makeBtn(t('Inches → mm (×25.4)'), answer(25.4)),
+    makeBtn(t('Metres → mm (×1000)'), answer(1000)),
+    makeBtn(t('Keep as mm'), answer(0)),
+  );
+  nudge.replaceChildren(msg, actions);
+}
+
+export function renderImportNote(health = topology?.meshHealth) {
+  let base = '';
+  if (lastImportMeta?.type === '3MF') {
+    const m = lastImportMeta;
+    const notes = [];
     if (m.objectsLength > 1) {
       notes.push(m.chosenLength === 1
         ? t('imported “{name}” of {total} objects', { name: m.chosenName, total: m.objectsLength })
@@ -67,24 +135,37 @@ export function renderImportNote() {
     } else if (m.session === 'unreadable') {
       notes.push(t('saved supports not loaded: the saved session is damaged'));
     }
-    return notes.length ? `3MF: ${notes.join('; ')}.` : '';
+    base = notes.length ? `3MF: ${notes.join('; ')}.` : '';
+  } else {
+    base = baseImportNote;
   }
-  return importNote;
-}   // what the 3MF/STEP reader had to decide (merge, unit, skips)
+  const warn = meshHealthNote(health);
+  if (base && warn) return `${base} ${warn}`;
+  return base || warn;
+}   // what the 3MF/STEP reader had to decide (merge, unit, skips) + mesh health
 
 /** The part was taken off the plate (part.js clearPart): its import note goes too. */
 export function forgetImport() {
   importNote = '';
+  baseImportNote = '';
   lastImportMeta = null;
+  lastImportFormat = null;
   pendingSession = null;
-  el('s-import-note').textContent = '';
+  nudgeDone = false;
+  const noteEl = el('s-import-note');
+  if (noteEl) noteEl.textContent = '';
+  // (a failed file's error stays: it isn't about the model being taken off)
+  clearUnitNudge();
 }
 
 /** The import note, kept with a plate that is not showing (ui/plates.js). */
-export const importState = () => ({ importNote, lastImportMeta });
+export const importState = () => ({ importNote, baseImportNote, lastImportMeta, lastImportFormat, nudgeDone });
 export function setImportState(st) {
   importNote = st.importNote;
+  baseImportNote = st.baseImportNote ?? '';
   lastImportMeta = st.lastImportMeta;
+  lastImportFormat = st.lastImportFormat ?? null;
+  nudgeDone = st.nudgeDone ?? false;
 }
 
 /** The part was rescaled (ui/scale.js): the supports a saved session brought back
@@ -94,7 +175,8 @@ export function forgetSessionNote() {
   lastImportMeta.session = null;
   lastImportMeta.restored = null;
   importNote = renderImportNote();
-  el('s-import-note').textContent = importNote;
+  const noteEl = el('s-import-note');
+  if (noteEl) noteEl.textContent = importNote;
 }
 
 const loader = new STLLoader();
@@ -222,14 +304,29 @@ function parseStl(buffer) {
  * weld, the whole engine) is unchanged.
  */
 async function parseModel(buffer) {
-  importNote = '';
   if (!isZip(buffer)) {
-    const geometry = isStep(buffer) ? await parseStep(buffer)
-      : isObj(buffer) ? await parseObj(buffer)
-      : parseStl(buffer);
+    let geometry, format, note = '';
+    if (isStep(buffer)) {
+      format = 'STEP';
+      const stepRes = await parseStep(buffer);
+      if (!stepRes) return null;
+      ({ geometry, note } = stepRes);
+    } else if (isObj(buffer)) {
+      format = 'OBJ';
+      const objRes = await parseObj(buffer);
+      if (!objRes) return null;
+      ({ geometry, note } = objRes);
+    } else {
+      format = 'STL';
+      geometry = parseStl(buffer);
+    }
     // A 3MF read before this one no longer speaks for the part (a language switch
     // re-renders its note); a cancelled picker keeps the part, and its note.
-    if (geometry) lastImportMeta = null;
+    lastImportMeta = null;
+    lastImportFormat = format;
+    nudgeDone = false;
+    baseImportNote = note;
+    importNote = renderImportNote(null);
     return geometry;
   }
 
@@ -286,8 +383,10 @@ async function parseModel(buffer) {
     unit,
     session: own ? 'pending' : null,
   };
+  lastImportFormat = '3MF';
+  baseImportNote = '';
   pendingSession = own ? session : null;
-  importNote = renderImportNote();
+  importNote = renderImportNote(null);
 
   return geometry;
 }
@@ -347,8 +446,8 @@ async function parseStep(buffer) {
       ? t('imported “{name}” of {total} objects', { name: chosen[0].name, total: objects.length })
       : t('merged {n} of {total} objects into one part', { n: chosen.length, total: objects.length }));
   }
-  importNote = `STEP: ${notes.join('; ')}.`;
-  return geometryFromPositions(mergeObjectPositions(chosen));
+  const note = `STEP: ${notes.join('; ')}.`;
+  return { geometry: geometryFromPositions(mergeObjectPositions(chosen)), note };
 }
 
 /** OBJ: text, no unit (read as mm), and a file of several `o` objects goes
@@ -360,12 +459,13 @@ async function parseObj(buffer) {
     chosen = await pickObjects(objects);
     if (!chosen) return null;
   }
+  let note = '';
   if (objects.length > 1) {
-    importNote = chosen.length === 1
+    note = chosen.length === 1
       ? `OBJ: ${t('imported “{name}” of {total} objects', { name: chosen[0].name, total: objects.length })}.`
       : `OBJ: ${t('merged {n} of {total} objects into one part', { n: chosen.length, total: objects.length })}.`;
   }
-  return geometryFromPositions(mergeObjectPositions(chosen));
+  return { geometry: geometryFromPositions(mergeObjectPositions(chosen)), note };
 }
 
 /** setPart, then the saved session if the file carried one (the import note says
@@ -388,10 +488,12 @@ function afterLoad(geometry, name, beside = false) {
     restoredSession = !r.why;
     lastImportMeta.restored = r.n ?? null;
     lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
-    importNote = renderImportNote();
-    el('s-import-note').textContent = importNote;    // the load's report already ran
   }
+  importNote = renderImportNote();
+  const noteEl = el('s-import-note');
+  if (noteEl) noteEl.textContent = importNote;    // the load's report already ran
   if (!restoredSession && !beside) enableFinsOnLoad();
+  syncUnitNudge();
 }
 
 /** Load `file` onto the plate being edited: in place of its model, or with `add`
@@ -410,7 +512,7 @@ async function loadFile(file, add = false) {
   } catch (err) {
     console.error(err);
     if (prev >= 0) dropAdded(prev);
-    alert(`Could not read ${file.name}:\n${err.message}`);
+    showImportError(t('Could not read {name}: {msg}', { name: file.name, msg: err.message }));
   }
 }
 
@@ -428,7 +530,10 @@ async function landing(plate, before, geometry) {
   while (isBusy()) await new Promise((r) => setTimeout(r, 100));
   if (!geometry || !returnTo(plate)) return null;
   // untouched since the read: the model on screen's state is the one from before it
-  const own = importNote === mine.importNote && lastImportMeta === mine.lastImportMeta ? before : importState();
+  const own = importNote === mine.importNote
+    && baseImportNote === mine.baseImportNote
+    && lastImportMeta === mine.lastImportMeta
+    && lastImportFormat === mine.lastImportFormat ? before : importState();
   setImportState(mine);
   pendingSession = mine.pendingSession;
   return { geometry, mine, own };
@@ -449,6 +554,7 @@ function park({ geometry, mine, own }) {
  *  a plate (ui/plates.js), starting on this one if it is empty. In turn: a 3MF's
  *  object picker waits for its answer before the next file is read. */
 async function loadFiles(files) {
+  if (files.length) clearImportError();   // once: each file's error stays up
   if (files.length === 1) return loadFile(files[0]);
   for (const file of files) {
     freePlate();
@@ -468,13 +574,10 @@ el('file').addEventListener('change', (e) => {
 el('file-add').addEventListener('change', async (e) => {
   const files = [...e.target.files];
   e.target.value = '';
+  if (files.length) clearImportError();
   for (const file of files) await loadFile(file, true);
 });
-el('file-add').addEventListener('click', warmStep);
 el('add-part').addEventListener('click', () => el('file-add').click());
-// Reaching for a file is the cue to start loading the STEP kernel: it downloads
-// while the user is still in the file dialog (or mid-drag), not after they drop.
-el('file').addEventListener('click', warmStep);
 // the landing card's and empty plate's Import + Sample buttons (index.html #drop)
 el('drop-import')?.addEventListener('click', () => el('file').click());
 el('empty-import').addEventListener('click', () => el('file').click());
@@ -498,6 +601,7 @@ for (const id of ['drop-sample', 'empty-sample']) {
 
 /** Load a model that is already on the web (the sample model, a demo link). */
 export async function loadURL(url) {
+  clearImportError();
   const plate = currentPlate();
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
@@ -511,11 +615,52 @@ export async function loadURL(url) {
   history.replaceState(null, '', location.pathname);
 }
 
+const isStepName = (name) => /\.(step|stp)$/i.test(name || '');
+const isStepType = (type) => /^(model|application)\/(x-)?step\b/i.test(type || '');
+
+function hasStepTransfer(dt) {
+  if (!dt) return false;
+  if (dt.files) {
+    for (const f of dt.files) {
+      if (isStepName(f.name) || isStepType(f.type)) return true;
+    }
+  }
+  if (dt.items) {
+    for (const item of dt.items) {
+      if (isStepType(item.type)) return true;
+      if (item.kind === 'file' && typeof item.getAsFile === 'function') {
+        try {
+          const f = item.getAsFile();
+          if (f && (isStepName(f.name) || isStepType(f.type))) return true;
+        } catch { /* browsers may deny getAsFile during dragenter */ }
+      }
+    }
+  }
+  return false;
+}
+
+document.addEventListener('partchange', syncUnitNudge);
+window.addEventListener('languagechange', syncUnitNudge);
+
+document.addEventListener('partsizechange', () => {
+  if (part?.geometry?.boundingBox) {
+    const bb = part.geometry.boundingBox;
+    const maxDim = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
+    if (maxDim >= 10) clearUnitNudge();
+  }
+  const next = renderImportNote();
+  if (next !== importNote) {
+    importNote = next;
+    const noteEl = el('s-import-note');
+    if (noteEl) noteEl.textContent = importNote;
+  }
+});
+
 const drop = el('drop');
 let dragDepth = 0;
 addEventListener('dragenter', (e) => {
   e.preventDefault();
-  warmStep();
+  if (hasStepTransfer(e.dataTransfer)) warmStep();
   if (dragDepth++ === 0) drop.classList.remove('hidden'), drop.classList.add('armed');
 });
 addEventListener('dragover', (e) => e.preventDefault());

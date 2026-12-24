@@ -88,6 +88,9 @@
   }
 }
 </script>
+<link rel="modulepreload" href="./app.js">
+<link rel="modulepreload" href="./vendor/three/three.module.js">
+<link rel="modulepreload" href="./ui/scene.js">
 </head>
 <body>
 
@@ -100,6 +103,7 @@
      turns fins off (ui/settings.js) -- a build on a huge part can run for minutes. -->
 <p id="export-progress" class="note" role="status" aria-live="polite" hidden data-i18n="Preparing support parts…">Preparing support parts…</p>
 <p id="export-warning" class="note warn" role="alert" hidden></p>
+<p id="import-error" class="note warn import-error" role="alert" hidden></p>
 <div id="spinner" aria-live="polite"><span class="ring"></span><span id="spinner-label" data-i18n="generating supports…">generating supports…</span>
   <button type="button" class="btn sm" id="spinner-cancel" data-i18n-title title="Stop building and turn fins off." data-i18n="Cancel">Cancel</button></div>
 <!-- A live Full coverage build (ui/livebuild.js): how far along, Stop -- which keeps
@@ -708,6 +712,7 @@
      Fins stat instead of stacking up here. -->
 <aside id="status" hidden>
   <p class="note" id="s-import-note"></p>
+  <div class="over-warn unit-nudge" id="unit-nudge"></div>
   <p class="note warn" id="s-big-note"></p>
   <p class="note" id="s-flat-note"></p>
   <p class="note" id="s-sway-note"></p>
@@ -918,7 +923,7 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <details class="whatsnew-fold">
-      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.24</span></summary>
+      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.25</span></summary>
     <section id="whatsnew" class="whatsnew">
       <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.25</span></h2>
       <div class="list" tabindex="0">

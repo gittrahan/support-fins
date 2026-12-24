@@ -71,4 +71,9 @@ for (const inp of customInputs) {
   });
 }
 
-window.addEventListener('languagechange', () => { if (typeof updateFit === 'function') updateFit(); });
+window.addEventListener('languagechange', () => {
+  // added here before a language's file had loaded (ui/i18n.js): name it now
+  const custom = volumeSelect.querySelector('option[value="custom"]');
+  if (custom) custom.textContent = t('Custom…');
+  if (typeof updateFit === 'function') updateFit();
+});

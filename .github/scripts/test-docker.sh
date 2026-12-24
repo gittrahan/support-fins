@@ -128,9 +128,9 @@ check_running() {
   fi
   docker inspect "$container" > "$evidence/$mode-inspect.json"
   [ "$(docker inspect --format '{{.State.Health.Status}}' "$container")" = healthy ]
-  fetch_asset "$mode-html" '' text/html 'no-store, must-revalidate'
-  fetch_asset "$mode-js" app.js 'application/javascript|text/javascript' 'no-store, must-revalidate'
-  fetch_asset "$mode-css" style.css text/css 'no-store, must-revalidate'
+  fetch_asset "$mode-html" '' text/html 'no-cache'
+  fetch_asset "$mode-js" app.js 'application/javascript|text/javascript' 'no-cache'
+  fetch_asset "$mode-css" style.css text/css 'no-cache'
   fetch_asset "$mode-wasm" vendor/manifold-3d-3.5.4/manifold.wasm application/wasm 'public, max-age=31536000, immutable'
   fetch_asset "$mode-vendor" vendor/three/three.module.js 'application/javascript|text/javascript' 'public, max-age=31536000, immutable'
   for path in index index.html 'index.html?from=smoke'; do
