@@ -438,6 +438,8 @@ export default {
   "Lay a face flat": "Fläche flach auflegen",
   "Click a face to lay it flat — Esc cancels": "Fläche anklicken zum Auflegen – Esc bricht ab",
   "Show layers": "Schichten anzeigen",
+  "Show removal arrows": "Abziehrichtung zeigen",
+  "An arrow beside each support showing which way it comes off the part.": "Ein Pfeil neben jeder Stütze zeigt, in welche Richtung sie sich vom Bauteil löst.",
   "Suggest orientation": "Ausrichtung vorschlagen",
   "Suggest orientation ▾": "Ausrichtung vorschlagen ▾",
   "Ranking…": "Berechne…",

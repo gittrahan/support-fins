@@ -359,6 +359,8 @@ export default {
 	"Lay a face flat": "Een vlak plat neerleggen",
 	"Click a face to lay it flat — Esc cancels": "Klik op een vlak om het plat neer te leggen — Esc annuleert",
 	"Show layers": "Lagen weergeven",
+  "Show removal arrows": "Verwijderpijlen tonen",
+  "An arrow beside each support showing which way it comes off the part.": "Een pijl naast elke steun laat zien in welke richting die van het onderdeel loskomt.",
 	"Suggest orientation": "Oriëntatie voorstellen",
 	"Suggest orientation ▾": "Oriëntatie voorstellen ▾",
 	"Ranking…": "Bezig met rangschikken…",

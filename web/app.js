@@ -54,6 +54,7 @@ import './ui/tips.js';
 import './ui/orientnudge.js';
 import { part, topology, rotM3, lastResult, threshold } from './ui/part.js';
 import { gizmo, hoverFace, layActive, cancelLay, layHover, layClick, ringPressTurned, clearRingPress } from './ui/pose.js';
+import './ui/removal.js';
 import { planeBusy, renderGhost } from './ui/section.js';
 import { moveActive } from './ui/move.js';
 import './ui/paint.js';
