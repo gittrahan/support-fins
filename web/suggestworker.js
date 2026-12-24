@@ -12,7 +12,7 @@
 // they are applied before ranking. Without that a changed Support gap would rank
 // with the default gap.
 import { applyTunables } from './fins.js';
-import { suggestOrientations } from './orient.js';
+import { suggestOrientations, measurePoses } from './orient.js';
 
 self.onmessage = (e) => {
   const { id, topology, threshold, tunables } = e.data;
@@ -20,7 +20,12 @@ self.onmessage = (e) => {
     applyTunables(tunables);
     // progress after every pose, shown on the Suggest button
     const onProgress = (f) => self.postMessage({ id, progress: f });
-    self.postMessage({ id, ranked: suggestOrientations(topology, { top: 3, threshold, onProgress }) });
+    const ranked = suggestOrientations(topology, { top: 3, threshold, onProgress });
+    self.postMessage({ id, ranked });
+    // then what Auto builds for each listed pose, filled in as each one lands
+    measurePoses(topology, ranked.candidates, { threshold,
+      onMeasured: (i, m) => self.postMessage({ id, measured: { i, ...m } }) });
+    self.postMessage({ id, done: true });
   } catch (err) {
     self.postMessage({ id, error: String((err && err.stack) || err) });
   }

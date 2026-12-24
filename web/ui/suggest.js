@@ -4,7 +4,7 @@ import { t, tn } from './i18n.js';
  * and the "no support" / "bores clean" verdicts, and turn the part on a click.
  */
 import * as THREE from 'three';
-import { suggestOrientations, layerVerdict } from '../orient.js';
+import { suggestOrientations, measurable, layerVerdict } from '../orient.js';
 import { el } from './dom.js';
 import { addBadge } from './toolbar.js';
 import { histPush } from './history.js';
@@ -81,8 +81,11 @@ function renderSuggestions() {
     // walls is null when Suggest ranked a huge part without fin builds: no count to show
     // (a pose with no overhang at all still reads "no fins": regions comes from analysis)
     const walls = c.walls ?? (c.regions === 0 ? 0 : null);
-    const overs = walls === null ? '' : ` · ${walls === 0 ? t('no fins') : tn('{n} fin', '{n} fins', walls)}`;
-    const gramsTxt = c.volume != null && c.walls > 0
+    // `pending`: Auto's own build of this pose is still running (fillMeasured). The
+    // grams wait for it, so they are what turning the part this way really adds.
+    const overs = c.pending ? ' · …'
+      : walls === null ? '' : ` · ${walls === 0 ? t('no fins') : tn('{n} fin', '{n} fins', walls)}`;
+    const gramsTxt = c.measured && c.volume > 0
       ? ` · ${fmtGrams(c.volume * materialDensity / 1000)} g` : '';
     // Rough holes = the small hole/slot/bore-top overhangs this pose leaves
     // unsupported (dropped slivers). Showing it is what makes a hole-friendly
@@ -115,13 +118,23 @@ function renderSuggestions() {
   list.hidden = false;
 }
 
+/** Lead with the win when the best pose needs no support (or clears every bore);
+ *  otherwise fall back to the honest confidence line. */
+function renderNote() {
+  const note = el('suggest-note'), best = suggestions[0];
+  const verdict = best.seating === 'point' || best.pending ? null : noSupportVerdict(best);
+  note.textContent = verdict ? verdict.note : t('Click a pose to turn the part.');
+  note.className = verdict ? 'hint good' : 'hint';
+}
+
 /** The ranking on show, kept with a plate that is not being edited (ui/plates.js);
  *  null when there is none. A ranking still running is not kept: it stops. */
 export function suggestState() {
   const list = el('suggest-list');
   if (list.hidden || !suggestions.length) return null;
   const note = el('suggest-note');
-  return { suggestions, bore: suggestCurBore, picked: [...list.children].findIndex((r) => r.classList.contains('active')),
+  // (leaving the plate stops the measuring: those rows keep the ranking's own count)
+  return { suggestions: suggestions.map((c) => ({ ...c, pending: false })), bore: suggestCurBore, picked: [...list.children].findIndex((r) => r.classList.contains('active')),
            note: note.textContent, cls: note.className };
 }
 /** Put a kept ranking back once its part is live again. */
@@ -163,17 +176,20 @@ export function clearSuggestionMark() {
  * Auto build sends, so it scores with the page's gap, pad and nozzle. If no Worker
  * can run (file://, a clone or worker failure) it ranks here, as it always did.
  * The Worker reports progress after every pose (`onProgress(fraction)`), shown on
- * the button so a long ranking reads as working, not stuck.
+ * the button so a long ranking reads as working, not stuck. After the ranking the
+ * Worker goes on to measure Auto's fins for the poses it listed: `onMeasured(m)` per
+ * pose, `onMeasured(null)` when it stops. Ranking inline measures nothing.
  */
 let rankId = 0;
 let cancelRanking = null;   // drops the ranking in flight; it then resolves to null
-function rankPoses(topo, thr, onProgress) {
+function rankPoses(topo, thr, onProgress, onMeasured) {
+  cancelRanking?.();   // the last ranking may still be measuring
   let cancelled = false;
   const inline = () => new Promise((resolve, reject) => {
     // let the button repaint before the solve blocks the thread
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (cancelled) { resolve(null); return; }
-      try { resolve(suggestOrientations(topo, { top: 3, threshold: thr })); } catch (err) { reject(err); }
+      try { resolve({ ...suggestOrientations(topo, { top: 3, threshold: thr }), inline: true }); } catch (err) { reject(err); }
     }));
   });
   let w = null;
@@ -182,6 +198,7 @@ function rankPoses(topo, thr, onProgress) {
   } catch { /* no Worker here: rank inline */ }
   const id = ++rankId;
   return new Promise((resolve) => {
+    let ranked = false;    // answered: from here on the Worker only measures
     const cancel = () => { cancelled = true; finish(null); };
     const done = () => { if (cancelRanking === cancel) cancelRanking = null; };
     const finish = (v) => { done(); w?.terminate(); resolve(v); };
@@ -192,11 +209,17 @@ function rankPoses(topo, thr, onProgress) {
     if (!w) { fallBack(); return; }
     w.onmessage = (e) => {
       if (e.data.id !== id) return;
+      if (e.data.measured) { onMeasured(e.data.measured); return; }
+      if (ranked) { finish(null); onMeasured(null); return; }      // done, or a build threw
       if (e.data.progress !== undefined) { onProgress?.(e.data.progress); return; }
       if (e.data.error) { console.warn('suggest worker failed; ranking inline', e.data.error); fallBack(); return; }
-      finish(e.data.ranked);
+      ranked = true;
+      resolve(e.data.ranked);
     };
-    w.onerror = (e) => { e.preventDefault(); fallBack(); };   // handled: no error badge
+    w.onerror = (e) => {
+      e.preventDefault();
+      if (ranked) { finish(null); onMeasured(null); } else fallBack();
+    };   // handled: no error badge
     w.onmessageerror = () => fallBack();
     // the inside grid holds a closure structured clone can't copy (finbuild.js)
     const topoMsg = { ...topo };
@@ -221,11 +244,24 @@ function runSuggest() {
   // bores up" verdict measures its win against.
   const curBore = (lastBuilt?.props ?? []).filter((q) => q.inBore).length;
   const progress = (f) => { if (btn.disabled) btn.textContent = f === null ? t('Ranking…') : `${t('Ranking…')} ${Math.round(f * 100)}%`; };
-  rankPoses(topo, threshold, progress).then((ranked) => {
+  let candidates = [];
+  // Auto's real numbers for a listed pose; null: no more are coming
+  const fillMeasured = (m) => {
+    if (suggestions !== candidates) return;     // another list is up
+    if (m) Object.assign(candidates[m.i], { walls: m.walls, volume: m.volume, measured: true, pending: false });
+    else for (const c of candidates) c.pending = false;
+    if (el('suggest-list').hidden) return;
+    const picked = [...el('suggest-list').children].findIndex((r) => r.classList.contains('active'));
+    renderSuggestions();
+    el('suggest-list').children[picked]?.classList.add('active');
+    renderNote();
+  };
+  rankPoses(topo, threshold, progress, fillMeasured).then((ranked) => {
     // cancelled (hideSuggestions), or a different part was loaded while it ranked
     if (!ranked || topo !== topology) return;
-    const { candidates, confidence } = ranked;
-    suggestions = candidates;
+    const { confidence } = ranked;
+    candidates = suggestions = ranked.candidates;
+    if (!ranked.inline) for (const c of candidates) c.pending = measurable(c);
     suggestCurBore = curBore;
     if (!candidates.length || confidence === 'none') {
       el('suggest-list').hidden = true;
@@ -234,17 +270,7 @@ function runSuggest() {
         : t('Nothing to suggest for this part.');
     } else {
       renderSuggestions();
-      // Lead with the win when the best pose needs no support (or clears every
-      // bore); otherwise fall back to the honest confidence line.
-      const note = el('suggest-note');
-      const verdict = candidates[0].seating === 'point' ? null : noSupportVerdict(candidates[0]);
-      if (verdict) {
-        note.textContent = verdict.note;
-        note.className = 'hint good';
-      } else {
-        note.textContent = t('Click a pose to turn the part.');
-        note.className = 'hint';
-      }
+      renderNote();
     }
   }).catch((err) => {
     console.error('Suggest orientation failed', err);
