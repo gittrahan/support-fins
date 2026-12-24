@@ -10,6 +10,7 @@ import { printabilityStats } from '../fins/printability.js';
 import { PROP } from '../prop.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
+import { meshVolumeMM3 } from '../measurepose.js';
 import { openBadge } from './toolbar.js';
 
 // Vertical tines are resin pins (#309, prop/pins.js): count them as what they are.
@@ -126,18 +127,6 @@ function onlySmallHoles(b) {
 
 // Grams use the selected material's density (materialDensity, set by applyMaterial),
 // so the number is honest rather than pretending to be machine truth.
-
-/** Signed volume of a closed triangle-soup, mm^3. Fins and pad are closed solids. */
-function meshVolumeMM3(tris) {
-  let v = 0;
-  for (let i = 0; i < tris.length; i += 3) {
-    const a = tris[i], b = tris[i + 1], c = tris[i + 2];
-    v += a[0] * (b[1] * c[2] - b[2] * c[1])
-       - a[1] * (b[0] * c[2] - b[2] * c[0])
-       + a[2] * (b[0] * c[1] - b[1] * c[0]);
-  }
-  return Math.abs(v) / 6;
-}
 
 const partVolumeCache = new WeakMap();
 /** Signed solid volume of the part mesh (topology.pos, flat Float32Array), mm^3. */
@@ -294,6 +283,9 @@ let lastBuilt = null;
 let lastMs = null;
 
 export function updateReadout(built, ms) {
+  // the Suggest rows' figures hold only for these supports' settings (suggest.js);
+  // queued, so it runs after whatever is updating has finished
+  queueMicrotask(() => document.dispatchEvent(new Event('supportschange')));
   lastBuilt = built;
   if (ms != null) lastMs = ms;
   syncSupportFindings(finsVisible && autoLike() && builtRequest()?.built === built

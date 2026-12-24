@@ -5,7 +5,7 @@
 
 import { WEB, assert, assertClose, blockTopo, tiltedBlockTopo, rotX } from './_util.js';
 
-const { suggestOrientations, measurePoses, suggestStrengthPose, layerVerdict, loadAlignment } =
+const { suggestOrientations, suggestStrengthPose, layerVerdict, loadAlignment } =
   await import(`${WEB}orient.js`);
 const { analyze } = await import(`${WEB}overhangs.js`);
 const { buildFins } = await import(`${WEB}fins.js`);
@@ -149,21 +149,5 @@ Deno.test('suggestOrientations: each finalist is built on its own analysis, not 
     const b = buildFins(topo, analyze(topo, 45, c.rot), c.rot, { mode: 'prop', bedPad: true });
     assert(c.walls === b.props.length, `walls ${c.walls}, built alone ${b.props.length}`);
     assertClose(c.volume, b.volume, 1e-6, 'volume');
-  }
-});
-
-Deno.test('measurePoses: gives what Auto builds for each pose, and skips a pose with nothing to build', async () => {
-  const { loadModel } = await import('./_util.js');
-  const topo = loadModel('torus');
-  const { candidates } = suggestOrientations(topo, { top: 3 });
-  const got = [];
-  measurePoses(topo, [...candidates, { ...candidates[0], regions: 0 }, { ...candidates[0], walls: null }],
-    { onMeasured: (i, m) => got.push([i, m]) });
-  assert(got.map(([i]) => i).join() === candidates.map((_, i) => i).join(), `measured ${got.map(([i]) => i)}`);
-  for (const [i, m] of got) {
-    const { rot } = candidates[i];
-    const b = buildFins(topo, analyze(topo, 45, rot), rot, { mode: 'auto', bedPad: true });
-    assert(m.walls === b.fins.length && m.walls > 0, `walls ${m.walls}, Auto ${b.fins.length}`);
-    assertClose(m.volume, b.volume, 1e-6, 'volume');
   }
 });

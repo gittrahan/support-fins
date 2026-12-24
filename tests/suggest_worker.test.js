@@ -74,11 +74,28 @@ Deno.test('suggest worker ranks first, then measures each listed pose, then says
       if (data.progress !== undefined) return;
       if (data.error) { w.terminate(); reject(new Error(data.error)); return; }
       kinds.push(data.ranked ? 'ranked' : data.measured ? `pose ${data.measured.i}` : 'done');
-      if (data.measured) assert(data.measured.walls > 0 && data.measured.volume > 0, JSON.stringify(data));
+      if (data.measured) assert(data.measured.figure.walls > 0 && data.measured.figure.volume > 0, JSON.stringify(data));
       if (data.done) { w.terminate(); resolve(); }
     };
     w.onerror = (e) => { w.terminate(); reject(e); };
-    w.postMessage({ id: 3, topology: { ...topo }, threshold: 45 });
+    w.postMessage({ id: 3, topology: { ...topo }, threshold: 45,
+      figures: { opts: { mode: 'auto', bedPad: true }, removed: [], stepBores: false } });
   });
   assert(kinds.join() === 'ranked,pose 0,pose 1,pose 2,done', kinds.join());
+});
+
+Deno.test('suggest worker measures nothing when the page sends no figure request', async () => {
+  const topo = loadModel('torus');
+  const w = new Worker(new URL('../web/suggestworker.js', import.meta.url), { type: 'module' });
+  const kinds = [];
+  await new Promise((resolve, reject) => {
+    w.onmessage = ({ data }) => {
+      if (data.progress !== undefined) return;
+      kinds.push(data.ranked ? 'ranked' : data.measured ? 'measured' : data.done ? 'done' : data.error);
+      if (data.done || data.error) { w.terminate(); resolve(); }
+    };
+    w.onerror = (e) => { w.terminate(); reject(e); };
+    w.postMessage({ id: 4, topology: { ...topo }, threshold: 45, figures: null });
+  });
+  assert(kinds.join() === 'ranked,done', kinds.join());
 });

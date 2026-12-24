@@ -236,23 +236,6 @@ export function suggestOrientations(topo, { top = 3, threshold = 45, onProgress,
   return { candidates: built.slice(0, top), confidence };
 }
 
-/**
- * What Auto would really build for each pose in `candidates`: `onMeasured(i, { walls,
- * volume })`, one at a time, best first. Apart from the ranking because an Auto build
- * takes several times as long as the plain one that ranks (a lamp shade: 40 s against
- * 9 s for the five finalists), so the page lists the poses first and fills these in.
- * A pose with nothing to build, or ranked without builds (RANK_CHEAP_FACES), is skipped.
- */
-export function measurePoses(topo, candidates, { threshold = 45, onMeasured }) {
-  candidates.forEach((c, i) => {
-    if (!measurable(c)) return;
-    const b = buildFins(topo, analyze(topo, threshold, c.rot), c.rot, { mode: 'auto', bedPad: true });
-    onMeasured(i, { walls: b.fins.length, volume: b.volume ?? 0 });
-  });
-}
-/** Whether measurePoses builds this pose. */
-export const measurable = (c) => c.regions > 0 && c.walls !== null && c.seating !== 'point';
-
 /** suggestOrientations' answer from pass 1 alone (a part over RANK_CHEAP_FACES):
  *  the same candidate fields, the fin-build ones null, and confidence from the
  *  pass-1 scores, capped at 'medium' since no build checked them. No build means
