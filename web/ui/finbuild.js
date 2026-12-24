@@ -48,7 +48,9 @@ export function setFinTris(tris) {
 /** Shade the overhang the supports on screen reach (ui/part.js). Called whenever that
  *  set changes: a build, a fin removed or restored, a drawn wall added or removed. */
 export function updateCoverage() {
-  if (lastBuilt && buildSource) setCoverageHighlight(lastBuilt, buildSource.result, removedIds);
+  // mid-rebuild the last build is another pose's or settings': shade nothing from it
+  // (refreshFins cleared it) until the new one lands
+  if (!finBusy && lastBuilt && currentBuild()) setCoverageHighlight(lastBuilt, buildSource.result, removedIds);
 }
 
 export const finMaterial = new THREE.MeshStandardMaterial({

@@ -6,7 +6,8 @@ import { t, tn } from './i18n.js';
  */
 import * as THREE from 'three';
 import { buildTopology, analyze, DEFAULT_THRESHOLD, MIN_REGION_AREA } from '../overhangs.js';
-import { reachOf } from '../fins/coverage.js';
+import { coverageShade } from '../coverageshade.js';
+import { showCoverage } from './coverageoverlay.js';
 import { fillReach } from '../fins/fill.js';
 import { isTallThin } from '../slender.js';
 import { el } from './dom.js';
@@ -105,23 +106,10 @@ export function setCoverageHighlight(built, result = lastResult, removed = null)
     paintOverhangs();
     return;
   }
-  const near = reachOf(tops, fillReach(Math.max(0, Math.min(1, built.bare?.coverage ?? 0.5))));
-  const { pos, nFaces } = topology;
-  const r = rotM3.elements;
-  const off = result.offset;
-  const mask = new Uint8Array(nFaces);
-  for (let f = 0; f < nFaces; f++) {
-    if (!result.kept[f]) continue;
-    const o = f * 9;
-    const lx = (pos[o] + pos[o + 3] + pos[o + 6]) / 3;
-    const ly = (pos[o + 1] + pos[o + 4] + pos[o + 7]) / 3;
-    const lz = (pos[o + 2] + pos[o + 5] + pos[o + 8]) / 3;
-    const cx = r[0] * lx + r[3] * ly + r[6] * lz + off.x;
-    const cy = r[1] * lx + r[4] * ly + r[7] * lz + off.y;
-    const cz = r[2] * lx + r[5] * ly + r[8] * lz + off.z;
-    mask[f] = near(cx, cy, cz) ? 1 : 0;
-  }
-  coverageHighlight = { result, mask };
+  const { mask, tris } = coverageShade(topology, result, rotM3.elements, tops,
+    fillReach(Math.max(0, Math.min(1, built.bare?.coverage ?? 0.5))),
+    (f) => built.smallHoleMask?.[f] || built.leftBare?.mask?.[f]);
+  coverageHighlight = { result, mask, tris };
   paintOverhangs();
 }
 
@@ -250,6 +238,7 @@ export function stashPart() {
   lastResult = lastShadeRes = null;
   smallHoleHighlight = null;
   coverageHighlight = null;
+  showCoverage(null);
   flatRegions = null;
   painted = paintedAttr = null;
   lastSize = null;
@@ -356,6 +345,7 @@ export function paintOverhangs(res = lastResult) {
       arr[o] = c.r; arr[o + 1] = c.g; arr[o + 2] = c.b;
     }
   }
+  showCoverage(part, covMask ? coverageHighlight.tris : null, partMaterial, SHADE.covered);
   if (hi >= lo) {
     colors.clearUpdateRanges();
     colors.addUpdateRange(lo * 9, (hi - lo + 1) * 9);
