@@ -75,8 +75,7 @@ function grip(mode) {
   g.addEventListener('objectChange', () => {
     syncPlane();
     holdInPart();
-    if (mode === 'rotate' && layerMode) setLayerMode(false);
-    else if (mode === 'translate' && layerMode) syncLayerFromPlane();
+    if (layerMode) syncLayerFromPlane();      // the arrow: the rings are away in this mode
     requestRender();
   });
   return g;
@@ -385,13 +384,15 @@ function layerParams() {
 }
 
 /** The part as it stands: its middle, and its top. Measured vertex by vertex (a turned
- *  part's quick box is taller than the part), so kept until the part or its pose changes. */
+ *  part's quick box is taller than the part), so kept until the part or its pose changes.
+ *  Its own mesh alone: the load arrow is its child (ui/strength.js), and stands taller. */
 let bounds = null;
 function partBounds() {
   part.updateMatrixWorld();
   const key = part.matrixWorld.elements.join();
   if (bounds?.geometry !== part.geometry || bounds.key !== key) {
-    const box = new THREE.Box3().setFromObject(part, true);
+    const box = new THREE.Box3(), v = new THREE.Vector3(), pos = part.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(part.matrixWorld));
     const c = box.getCenter(new THREE.Vector3());
     bounds = { geometry: part.geometry, key, cx: c.x, cy: c.y, maxZ: box.max.z };
   }
