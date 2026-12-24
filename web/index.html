@@ -179,6 +179,62 @@
     <div class="menu plugins-panel" id="calibrate-menu" role="dialog" aria-label="Calibration prints" hidden>
       <p class="calibrate-intro" data-i18n="Print each with your usual profile and slicer supports off; the supports are in the file. Each sets one setting.">Print each with your usual profile and slicer supports off; the supports are in the file. Each sets one setting.</p>
       <div id="calibrate-list"></div>
+      <!-- Results of the prints above, into the settings they set (ui/calresults.js).
+           The choices are what is written on each print, so they stay in English. -->
+      <details class="plugin" id="cal-results">
+        <summary class="plugin-head"><span class="plugin-name"><b data-i18n="Apply test print results">Apply test print results</b></span></summary>
+        <div class="plugin-body">
+          <div class="plugin-needs" data-i18n="Pick what each print told you; anything left at No change stays as it is. A pad gap also sets Pad thickness 0.2, Pad grip 0 and Pad spread 4, as printed.">Pick what each print told you; anything left at No change stays as it is. A pad gap also sets Pad thickness 0.2, Pad grip 0 and Pad spread 4, as printed.</div>
+          <label class="cal-row"><span data-i18n="Overhang">Overhang</span>
+            <select id="cal-angle">
+              <option value="" data-i18n="No change">No change</option>
+              <option value="40">40°</option>
+              <option value="35">35°</option>
+              <option value="30" data-i18n="30° or lower">30° or lower</option>
+            </select>
+          </label>
+          <label class="cal-row"><span data-i18n="Support gap">Support gap</span>
+            <select id="cal-gap">
+              <option value="" data-i18n="No change">No change</option>
+              <option value="1">0.2</option>
+              <option value="2">0.4</option>
+              <option value="3">0.6</option>
+            </select>
+          </label>
+          <label class="cal-row"><span data-i18n="Tine grip">Tine grip</span>
+            <select id="cal-grip">
+              <option value="" data-i18n="No change">No change</option>
+              <option value="off">OFF</option>
+              <option value="0">LIGHT</option>
+              <option value="50">MID</option>
+              <option value="100">FIRM</option>
+            </select>
+          </label>
+          <label class="cal-row"><span data-i18n="Pad gap">Pad gap</span>
+            <select id="cal-pad">
+              <option value="" data-i18n="No change">No change</option>
+              <option value="0">0</option>
+              <option value="0.08">0.08</option>
+              <option value="0.12">0.12</option>
+              <option value="0.16">0.16</option>
+              <option value="0.2">0.2</option>
+              <option value="0.3">0.3</option>
+            </select>
+          </label>
+          <label class="cal-row"><span data-i18n="Cutouts">Cutouts</span>
+            <select id="cal-cutout">
+              <option value="" data-i18n="No change">No change</option>
+              <option value="none">NONE</option>
+              <option value="diamond">DIAMOND</option>
+              <option value="triangle">TRIANGLE</option>
+              <option value="arch">ARCH</option>
+              <option value="lattice">LATTICE</option>
+            </select>
+          </label>
+          <div class="cal-actions"><button type="button" class="btn sm" id="cal-apply-btn" data-i18n="Apply">Apply</button>
+            <span class="cal-status" id="cal-status" role="status"></span></div>
+        </div>
+      </details>
       <p class="plugins-foot"><span id="calibrate-profile"></span>
         <a id="calibrate-guide" target="_blank" rel="noopener" data-i18n="Full guide">Full guide</a></p>
     </div>

@@ -32,6 +32,7 @@ import { buildExportGeometry } from './ui/export.js';
 import './ui/plugins.js';
 import './ui/whatsnew.js';
 import './ui/calibrate.js';
+import './ui/calresults.js';
 import './ui/topbar.js';
 import './ui/phone.js';
 import './ui/navigation.js';
