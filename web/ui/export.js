@@ -279,17 +279,7 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
     s.textContent = txt;
     return s;
   };
-  const emph = (txt) => {
-    const e = document.createElement('em');
-    e.textContent = txt;
-    return e;
-  };
-
-  if (hasPad) {
-    addItem(bold(t('Turn slicer supports OFF')), ` ${t('and Auto-brim OFF')}`);
-  } else {
-    addItem(bold(t('Turn slicer supports OFF')));
-  }
+  addItem(bold(t('Turn slicer supports OFF')), ...(hasPad ? [` ${t('Turn auto-brim off too.')}`] : []));
 
   const layerReliant = format !== 'export-fins' || !el('layerh-fld')?.hidden;
   if (layerReliant && Number(noz) > 0 && Number(lh) > 0) {
@@ -300,22 +290,15 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
     addItem(bold(t('Match profile:')), ` ${parts.join(' · ')}`);
   }
 
+  // whole sentences, so a translation can order them its own way
   if (format === 'export-3mf' || format === 'all') {
-    addItem(
-      bold(t('Keep objects together')),
-      ` — ${t("don't click Auto-Arrange.")} `,
-      emph(t('“No config / geometry only”')),
-      ` ${t('and Bambu')} `,
-      emph(t('“G-code path conflict”')),
-      ` ${t('dialogs are expected and safe.')}`
-    );
+    addItem(bold(t('Keep objects together')),
+      ` — ${t('Don’t use Auto-Arrange. “No config, geometry only” and, in Bambu Studio, “G-code path conflict” messages are expected.')}`);
   }
 
   if (materialParts) {
-    addItem(
-      bold(t('Assign filaments')),
-      ` ${t('to the named support parts (support bodies, tines, top interfaces) in your slicer’s object list.')}`
-    );
+    addItem(bold(t('Assign filaments')),
+      ` — ${t('Give each named support part (bodies, tines, interfaces) its filament in the slicer’s object list.')}`);
   }
 
   box.hidden = false;

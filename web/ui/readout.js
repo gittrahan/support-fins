@@ -7,7 +7,6 @@ import { FIN, PAD } from '../fins.js';
 import { bareArea, fillReach } from '../fins/fill.js';
 import { keepCleared } from './keepout.js';
 import { printabilityStats } from '../fins/printability.js';
-import { CUT } from '../cutout.js';
 import { PROP } from '../prop.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
@@ -165,13 +164,6 @@ export const fmtGrams = (g) => (g < 9.95 ? g.toFixed(1) : String(Math.round(g)))
 
 let lastReceipt = { part: null, grams: null };
 
-el('r-cutout-btn')?.addEventListener('click', () => {
-  const sel = el('cutout');
-  if (!sel) return;
-  sel.value = 'honeycomb';
-  sel.dispatchEvent(new Event('change', { bubbles: true }));
-});
-
 /**
  * The "what did this actually get me" receipt. The headline -- the mass of
  * breakaway support the tool adds -- is EXACT (we generate that geometry, and
@@ -187,13 +179,11 @@ function updateReceipt() {
   const box = el('receipt');
   const pctEl = el('r-part-pct');
   const deltaEl = el('r-delta');
-  const cutBtn = el('r-cutout-btn');
   if (!part || !finsVisible) {
     lastReceipt = { part: null, grams: null };
     box.hidden = true;
     if (pctEl) pctEl.hidden = true;
     if (deltaEl) deltaEl.hidden = true;
-    if (cutBtn) cutBtn.hidden = true;
     return;
   }
   const added = activeAdded();
@@ -202,7 +192,6 @@ function updateReceipt() {
     box.hidden = true;
     if (pctEl) pctEl.hidden = true;
     if (deltaEl) deltaEl.hidden = true;
-    if (cutBtn) cutBtn.hidden = true;
     return;
   }
   const addedVol = meshVolumeMM3(added);
@@ -246,13 +235,6 @@ function updateReceipt() {
     }
   } else {
     lastReceipt = { part, grams };
-  }
-
-  if (cutBtn) {
-    const showCut = CUT.pattern === 'none' && finsVisible && autoLike()
-      && grams >= 2.0 && (lastResult?.size?.z ?? 0) >= 20;
-    cutBtn.hidden = !showCut;
-    if (showCut) cutBtn.textContent = t('Save ~30% with Honeycomb cutouts');
   }
 
   box.hidden = false;
