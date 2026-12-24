@@ -1,9 +1,10 @@
 /**
- * X, Y and Z rotation in degrees, on the stats card: type an angle, step it with the
+ * X, Y and Z rotation in degrees, in the Rotate popover: type an angle, step it with the
  * - and + buttons (hold to keep turning) or the arrow keys, or turn a quarter with
- * +90. A step is 1 or 5 degrees, by the switch above them. The angles are the
+ * +90. A step is 1, 5 or 45 degrees (45: leaning a part
+ * back is the usual turn), by the switch above them. The angles are the
  * pose itself, not a turn to add, so 90 means exactly 90; they follow the rings, the
- * 45 degree buttons, Lay a face flat, Suggest and undo. The math is web/poseangles.js.
+ * Reset, Lay a face flat, Suggest and undo. The math is web/poseangles.js.
  */
 import { el } from './dom.js';
 import { part, poseAngles, setPoseAngles, setTurning, shade } from './part.js';
@@ -13,11 +14,11 @@ import { onLockChange } from './lock.js';
 import { tidyAngle } from '../poseangles.js';
 
 const AXES = ['x', 'y', 'z'];
-const STEPS = [1, 5];        // degrees a click, by the switch
+const STEPS = [1, 5, 45];        // degrees a click, by the switch
 const STEP_KEY = 'sf.turnStep';
 const QUARTER = 90;
 const HOLD_MS = 400;         // held this long, the button repeats
-const REPEAT_MS = { 1: 60, 5: 120 };   // by step: 5 degrees at the faster rate overshoots
+const REPEAT_MS = { 1: 60, 5: 120, 45: 400 };   // by step: a big one at the fast rate overshoots
 const TYPE_MS = 500;         // a pause in typing turns the part, without Enter
 
 let step = 5;

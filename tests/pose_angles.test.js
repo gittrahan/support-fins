@@ -1,4 +1,4 @@
-// The X / Y / Z rotation fields on the stats card (web/poseangles.js, ui/rotatefields.js).
+// The X / Y / Z rotation fields in the Rotate popover (web/poseangles.js, ui/rotatefields.js).
 import { assert, assertEquals } from 'jsr:@std/assert';
 import * as THREE from '../web/vendor/three/three.module.js';
 import { anglesFromQuat, quatFromAngles, samePose, tidyAngle } from '../web/poseangles.js';
@@ -44,7 +44,7 @@ Deno.test('pose angles: wrapped into (-180, 180], to the hundredth', () => {
 Deno.test('rotation fields: on the page, and named in every locale', async () => {
   const html = await Deno.readTextFile(new URL('../web/index.html', import.meta.url));
   for (const a of ['x', 'y', 'z']) assert(html.includes(`id="pose-${a}"`));
-  const keys = ['Rotation', 'Step', "The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning."];
+  const keys = ['Step', "The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning."];
   for (const key of keys) assert(html.includes(key), key);
   for (const lang of ['de', 'nl', 'pt', 'zh', 'ar']) {
     const { default: dict } = await import(`../web/i18n/${lang}.js`);

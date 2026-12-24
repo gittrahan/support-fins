@@ -91,7 +91,6 @@ export default {
   "Auto, plus walls under every overhang it leaves bare. More plastic.": "在自动放置之余，为它遗漏的每个悬垂下方补上支撑墙。更耗材料。",
   "You place each wall: click two points across an overhang.": "每堵墙由你手动放置：在悬垂上点击两个点。",
   "Rotate": "旋转",
-  "Rotation": "旋转角度",
   "The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning.": "零件绕打印板 X、Y、Z 轴的角度。输入数值，或点击 − 和 +；按住可连续转动。",
   "Step": "步长",
   "Scale": "缩放",
@@ -102,7 +101,7 @@ export default {
   "Suggest": "推荐",
   "Strength": "强度",
   "View": "视图",
-  "Turn the part: 45° steps, Reset, Lay a face flat and the rotate rings.": "转动零件：45° 步进、重置、放平一个面以及旋转环。",
+  "Turn the part: X, Y and Z in degrees, Reset, Lay a face flat and the rotate rings.": "转动零件：以度为单位的 X、Y、Z 角度、重置、放平一个面以及旋转环。",
   "Rank the ways this part could sit on the bed.": "对这个零件在热床上各种可能的摆放姿势进行排序。",
   "Strength arrow: which way is the part loaded in use?": "受力箭头：零件在使用中承受哪个方向的力？",
   "Camera views, the mouse preset and the print layers around the part.": "相机视图、鼠标预设，以及零件周围的打印层。",
@@ -140,7 +139,7 @@ export default {
   "Default": "默认",
   "Mouse": "鼠标",
   "Show rotate rings": "显示旋转环",
-  "The rotate rings around the part. Off hides them; Rotate 45°, Reset and Lay a face flat still turn the part.": "零件周围的旋转环。关闭即隐藏；「旋转 45°」「重置」和「放平面」仍然可以转动零件。",
+  "The rotate rings around the part. Off hides them; the X, Y and Z angles, Reset and Lay a face flat still turn the part.": "零件周围的旋转环。关闭即隐藏；X、Y、Z 角度、「重置」和「放平面」仍可转动零件。",
   "times and filament from {profile}; yours will differ": "打印时间与耗材用量按 {profile} 估算，你的实际数值会有所不同。",
   "Download": "下载",
   "No build for {name}": "没有适用于 {name} 的构建版本",
@@ -356,7 +355,6 @@ export default {
   "{n} rough hole": { other: "{n} 个粗糙孔" },
 
   // Left Rail: Orient & Suggest
-  "Rotate 45°": "旋转 45°",
   "Reset": "重置",
   "Undo": "撤销",
   "Redo": "重做",

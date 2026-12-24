@@ -82,7 +82,6 @@ export default {
   "Auto, plus walls under every overhang it leaves bare. More plastic.": "Automatisch, plus wanden onder elke overhang die anders onondersteund blijft. Meer materiaal.",
   "You place each wall: click two points across an overhang.": "Plaats elke wand zelf: klik twee punten dwars over een overhang.",
   "Rotate": "Draaien",
-  "Rotation": "Rotatie",
   "The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning.": "De hoek van het onderdeel om de X, Y en Z van de plaat. Typ een waarde of klik op − en +; houd ingedrukt om door te draaien.",
   "Step": "Stap",
   "Scale": "Schalen",
@@ -93,7 +92,7 @@ export default {
   "Suggest": "Suggesties",
   "Strength": "Sterkte",
   "View": "Weergave",
-  "Turn the part: 45° steps, Reset, Lay a face flat and the rotate rings.": "Draai het onderdeel: stappen van 45°, Resetten, een vlak plat leggen en de draairingen.",
+  "Turn the part: X, Y and Z in degrees, Reset, Lay a face flat and the rotate rings.": "Draai het onderdeel: X, Y en Z in graden, Resetten, een vlak plat leggen en de draairingen.",
   "Rank the ways this part could sit on the bed.": "Rangschik de mogelijke posities van dit onderdeel op het printbed.",
   "Strength arrow: which way is the part loaded in use?": "Sterktepijl: in welke richting wordt het onderdeel tijdens gebruik belast?",
   "Camera views, the mouse preset and the print layers around the part.": "Camerastandpunten, de muisinstellingen en de printlagen rond het onderdeel.",
@@ -131,7 +130,7 @@ export default {
   "Default": "Standaard",
   "Mouse": "Muis",
   "Show rotate rings": "Draairingen tonen",
-  "The rotate rings around the part. Off hides them; Rotate 45°, Reset and Lay a face flat still turn the part.": "De draairingen rond het onderdeel. Uit verbergt ze; Draaien 45°, Resetten en Een vlak plat leggen draaien het onderdeel nog steeds.",
+  "The rotate rings around the part. Off hides them; the X, Y and Z angles, Reset and Lay a face flat still turn the part.": "De draairingen rond het onderdeel. Uit verbergt ze; de hoeken X, Y en Z, Resetten en Een vlak plat leggen draaien het onderdeel nog steeds.",
   "times and filament from {profile}; yours will differ": "printtijd en filament geschat op basis van {profile}; jouw waarden kunnen afwijken",
   "Download": "Downloaden",
 
@@ -342,7 +341,6 @@ export default {
 	"{n} rough hole": { one: "{n} restoverhang", other: "{n} restoverhangen" },
 
 	// Left Rail: Orient & Suggest
-	"Rotate 45°": "45° draaien",
 	"Reset": "Resetten",
 	"Undo": "Ongedaan maken",
 	"Redo": "Opnieuw uitvoeren",
