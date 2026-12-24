@@ -29,16 +29,8 @@ let pendingSession = null;
 
 function meshHealthNote(health) {
   if (!health || health.watertight) return '';
-  const issues = [];
-  if (health.openEdges > 0) {
-    issues.push(tn('{n} open edge', '{n} open edges', health.openEdges));
-  }
-  if (health.nonManifoldEdges > 0) {
-    issues.push(tn('{n} non-manifold edge', '{n} non-manifold edges', health.nonManifoldEdges));
-  }
-  return t('Mesh is not watertight ({issues}) — check the slicer preview for gaps.', {
-    issues: issues.join(', '),
-  });
+  return tn('The mesh has {n} open edge (a gap or hole) — check the slicer preview.',
+    'The mesh has {n} open edges (a gap or hole) — check the slicer preview.', health.openEdges);
 }
 
 export function showImportError(msg) {

@@ -122,7 +122,7 @@ export function buildTopology(geometry) {
   const eSlot = new Int32Array(eCap).fill(-1);
   const ek = new Int32Array(nFaces * 6);
   const eFace = new Int32Array(nFaces * 3);
-  const eCount = new Uint8Array(nFaces * 3);
+  const eOdd = new Uint8Array(nFaces * 3);   // 1: an odd number of faces has met this edge
   let nEdges = 0;
   const adjA = [], adjB = [];
   for (let f = 0; f < nFaces; f++) {
@@ -133,11 +133,11 @@ export function buildTopology(geometry) {
       for (;;) {
         const e = eSlot[h];
         if (e < 0) {
-          eSlot[h] = nEdges; ek[nEdges * 2] = a; ek[nEdges * 2 + 1] = b; eCount[nEdges] = 1; eFace[nEdges++] = f;
+          eSlot[h] = nEdges; ek[nEdges * 2] = a; ek[nEdges * 2 + 1] = b; eOdd[nEdges] = 1; eFace[nEdges++] = f;
           break;
         }
         if (ek[e * 2] === a && ek[e * 2 + 1] === b) {
-          if (eCount[e] < 255) eCount[e]++;
+          eOdd[e] ^= 1;
           adjA.push(eFace[e]); adjB.push(f);
           break;
         }
@@ -146,11 +146,12 @@ export function buildTopology(geometry) {
     }
   }
 
-  let openEdges = 0, nonManifoldEdges = 0;
-  for (let e = 0; e < nEdges; e++) {
-    if (eCount[e] === 1) openEdges++;
-    else if (eCount[e] > 2) nonManifoldEdges++;
-  }
+  // An edge an odd number of faces meet at borders a gap. An even count above 2 does
+  // not (two solids touching along an edge), and parity also survives the weld above
+  // folding a tiny face flat, which counting "not exactly 2" took for damage. The
+  // folded face's own zero-length edge is no edge.
+  let openEdges = 0;
+  for (let e = 0; e < nEdges; e++) if (eOdd[e] && ek[e * 2] !== ek[e * 2 + 1]) openEdges++;
 
   return {
     pos, nFaces, nrm, area,
@@ -159,11 +160,7 @@ export function buildTopology(geometry) {
     adjB: Int32Array.from(adjB),
     vertexCount: nVerts,
     edgeCount: nEdges,
-    meshHealth: {
-      openEdges,
-      nonManifoldEdges,
-      watertight: openEdges === 0 && nonManifoldEdges === 0,
-    },
+    meshHealth: { openEdges, watertight: openEdges === 0 },
     // scratch, reused across analyze() calls so a gizmo drag allocates nothing
     _zr: new Float64Array(nFaces * 3),
     _parent: new Int32Array(nFaces),
