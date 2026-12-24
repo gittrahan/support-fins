@@ -618,6 +618,32 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
    the panel down when fins were added. Always two lines high = no shift. */
 #stats #s-time { display: block; min-height: 2.6em; line-height: 1.3; }
 #stats .part-btns { display: flex; gap: 6px; margin-top: 10px; }
+/* X / Y / Z rotation in degrees (ui/rotatefields.js) */
+#pose-fields { flex-basis: 100%; display: grid; gap: 4px; }
+#pose-fields .pose-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 2px; }
+#pose-fields .pose-step { display: flex; align-items: center; gap: 5px; }
+#pose-fields .btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#pose-fields .pose-head { color: var(--dim); }
+#pose-fields .pose-row { display: flex; align-items: center; gap: 5px; }
+#pose-fields label { width: 1em; font-weight: 600; }
+#pose-fields .btn { min-width: 28px; padding-left: 6px; padding-right: 6px; text-align: center; touch-action: manipulation; user-select: none; }
+#pose-fields .btn.quarter { margin-left: auto; }
+#pose-fields input {
+  width: 64px;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: textfield;          /* the buttons beside it step */
+}
+#pose-fields input::-webkit-inner-spin-button,
+#pose-fields input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#pose-fields .unit { color: var(--dim); }
 #stats hr {
   border: 0;
   border-top: 1px solid var(--line);

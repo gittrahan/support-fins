@@ -137,6 +137,13 @@ async function snap(name) {
 }
 
 const click = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
+// Lean the part 45 degrees about an axis: the angle field, or a base build's 45 degree button.
+const lean = (axis) => page.evaluate((axis) => {
+  const button = document.getElementById(`rot-${axis}`), field = document.getElementById(`pose-${axis}`);
+  if (!field) { button.click(); return; }
+  field.value = Number(field.value) + 45;
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+}, axis);
 // A control a base build may not have yet (the toolbar badges, local issue 42):
 // clicked when present, so one script drives both sides of vs-base.sh.
 const clickIf = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
@@ -219,8 +226,8 @@ try {
   }
   await snap('loaded');
 
-  await click('rot-x'); await snap('rot-x');
-  await click('rot-y'); await snap('rot-y');
+  await lean('x'); await snap('rot-x');
+  await lean('y'); await snap('rot-y');
   await click('fins-toggle'); await snap('fins-on');
 
   // Remove the fin nearest the camera, then restore it and walk undo/redo.
@@ -399,7 +406,7 @@ try {
   const pickRow = (n) => page.evaluate((n) =>
     document.querySelector(`#suggest-list button:nth-child(${n})`)?.click(), n);
   await pickRow(2); await snap('row-picked');
-  await click('rot-x'); await snap('row-after-rot90');
+  await lean('x'); await snap('row-after-rot90');
   await pickRow(2);
   await page.evaluate(() => {
     let g = null;
@@ -425,7 +432,7 @@ try {
   await page.goto(`${base}/?stl=${model}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__sf?.part, { timeout: 30000 });
   await settle();
-  await click('rot-x'); await click('rot-y');
+  await lean('x'); await lean('y');
   await click('fins-toggle'); await settle();
   await setVal('fin-mode', 'draw'); await settle();
   await setVal('sway', true);
@@ -469,7 +476,7 @@ try {
   // Leftover UI: Undo while "Lay a face flat" is armed, then a new part loaded
   // with lay-flat and "+ Add walls by hand" armed and a Suggest list up. The new
   // part must come in with every one of those reset.
-  await click('rot-x'); await settle();
+  await lean('x'); await settle();
   await click('lay-face'); await snap('lay-armed-before-undo');
   await click('undo'); await snap('undo-while-lay-armed');
   await setVal('fin-mode', 'auto'); await settle();

@@ -161,6 +161,8 @@ export default {
   "Auto, plus walls under every overhang it leaves bare. More plastic.": "Auto, plus Wände unter jedem Überhang, den es frei lässt. Mehr Material.",
   "You place each wall: click two points across an overhang.": "Sie setzen jede Wand selbst: Klicken Sie auf zwei Punkte quer über einem Überhang.",
   "Rotate": "Drehen",
+  "The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning.": "Der Winkel des Bauteils um X, Y und Z der Druckplatte. Wert eingeben oder − und + klicken; gedrückt halten dreht weiter.",
+  "Step": "Schritt",
   "Scale": "Skalieren",
   "Scale the part by a size or a percent, on each axis or all together.": "Das Teil auf eine Größe oder um einen Prozentsatz skalieren, je Achse oder alle zusammen.",
   "Uniform": "Gleichmäßig",
@@ -169,7 +171,7 @@ export default {
   "Suggest": "Vorschlag",
   "Strength": "Festigkeit",
   "View": "Ansicht",
-  "Turn the part: 45° steps, Reset, Lay a face flat and the rotate rings.": "Das Bauteil drehen: 45°-Schritte, Zurücksetzen, Fläche flach legen und die Drehringe.",
+  "Turn the part: X, Y and Z in degrees, Reset, Lay a face flat and the rotate rings.": "Das Bauteil drehen: X, Y und Z in Grad, Zurücksetzen, Fläche flach legen und die Drehringe.",
   "Rank the ways this part could sit on the bed.": "Die möglichen Lagen dieses Bauteils auf dem Druckbett bewerten.",
   "Strength arrow: which way is the part loaded in use?": "Festigkeitspfeil: in welche Richtung wird das Bauteil im Einsatz belastet?",
   "Camera views, the mouse preset and the print layers around the part.": "Kameraansichten, die Maus-Belegung und die Druckschichten um das Bauteil.",
@@ -209,7 +211,7 @@ export default {
   "Default": "Standard",
   "Mouse": "Maus",
   "Show rotate rings": "Drehringe anzeigen",
-  "The rotate rings around the part. Off hides them; Rotate 45°, Reset and Lay a face flat still turn the part.": "Die Drehringe um das Bauteil. Aus blendet sie aus; 45° drehen, Zurücksetzen und Fläche flach auflegen drehen das Bauteil weiterhin.",
+  "The rotate rings around the part. Off hides them; the X, Y and Z angles, Reset and Lay a face flat still turn the part.": "Die Drehringe um das Bauteil. Aus blendet sie aus; die Winkel X, Y und Z, Zurücksetzen und Fläche flach legen drehen das Bauteil weiterhin.",
   "times and filament from {profile}; yours will differ": "Druckzeit und Materialverbrauch geschätzt mit {profile}; tatsächliche Werte hängen von Ihrem Drucker ab.",
   "Download": "Herunterladen",
 
@@ -419,7 +421,6 @@ export default {
   "{n} rough hole": { one: "{n} Restüberhang", other: "{n} Restüberhänge" },
 
   // Left Rail: Orient & Suggest
-  "Rotate 45°": "Drehen 45°",
   "Reset": "Zurücksetzen",
   "Undo": "Rückgängig",
   "Redo": "Wiederholen",
