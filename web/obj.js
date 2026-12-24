@@ -63,7 +63,9 @@ export function readOBJ(bytes) {
   };
 
   const index = (tok, line) => {
-    const i = parseInt(tok, 10);        // "12/4/7" -> 12: the position is first
+    const position = tok.split('/', 1)[0];   // "12/4/7" -> "12": the position is first
+    if (!/^[+-]?\d+$/.test(position)) throw new Error(`OBJ has a bad face index (line ${line}: ${tok})`);
+    const i = Number(position);
     const n = nv / 3;
     const k = i > 0 ? i - 1 : i < 0 ? n + i : NaN;
     if (!(k >= 0 && k < n)) throw new Error(`OBJ face points at a vertex that isn't there (line ${line}: ${tok})`);
@@ -89,15 +91,16 @@ export function readOBJ(bytes) {
       verts = grow(verts, nv + 3);
       for (let k = 0; k < 3; k++) {
         const x = Number(p[k]);
-        if (!Number.isFinite(x)) throw new Error(`OBJ has a bad vertex (line ${ln + 1}: ${s})`);
+        if (!Number.isFinite(Math.fround(x))) throw new Error(`OBJ has a bad vertex (line ${ln + 1}: ${s})`);
         verts[nv++] = x;
       }
     } else if (key === 'f') {
       if (!cur) start('');
       const ix = rest.split(/\s+/).map((tok) => index(tok, ln + 1));
+      if (ix.length < 3) continue;
       // A polygon fans from its first corner: right for the convex faces
       // exporters write (and every triangle and quad that isn't bow-tied).
-      cur.out = grow(cur.out, cur.n + 9 * Math.max(0, ix.length - 2));
+      cur.out = grow(cur.out, cur.n + 9 * (ix.length - 2));
       for (let j = 1; j + 1 < ix.length; j++) {
         for (const a of [ix[0], ix[j], ix[j + 1]]) {
           cur.out[cur.n++] = verts[a]; cur.out[cur.n++] = verts[a + 1]; cur.out[cur.n++] = verts[a + 2];

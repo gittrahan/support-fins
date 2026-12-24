@@ -13,14 +13,21 @@
 // with the default gap.
 import { applyTunables } from './fins.js';
 import { suggestOrientations } from './orient.js';
+import { measurePoses } from './measurepose.js';
 
 self.onmessage = (e) => {
-  const { id, topology, threshold, tunables } = e.data;
+  const { id, topology, threshold, tunables, figures, uncut } = e.data;
   try {
     applyTunables(tunables);
     // progress after every pose, shown on the Suggest button
     const onProgress = (f) => self.postMessage({ id, progress: f });
-    self.postMessage({ id, ranked: suggestOrientations(topology, { top: 3, threshold, onProgress }) });
+    const ranked = suggestOrientations(topology, { top: 3, threshold, onProgress });
+    self.postMessage({ id, ranked });
+    // then what a click on each listed pose would build, filled in as each one lands
+    // (`uncut`: the part as modelled, when the one ranked has counterbore steps)
+    if (figures) measurePoses(uncut ?? topology, ranked.candidates, { threshold, figures,
+      onMeasured: (i, m) => self.postMessage({ id, measured: { i, figure: m } }) });
+    self.postMessage({ id, done: true });
   } catch (err) {
     self.postMessage({ id, error: String((err && err.stack) || err) });
   }

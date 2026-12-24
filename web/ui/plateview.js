@@ -9,6 +9,7 @@ import { t } from './i18n.js';
  */
 import * as THREE from 'three';
 import { scene, plate, camera, controls, renderer, requestRender, meshFrom, frame } from './scene.js';
+import { stopGlide } from './camviews.js';
 import { currentVolume } from './volume.js';
 
 const row = new THREE.Group();
@@ -211,11 +212,20 @@ export function parkedAt(e) {
   return { model: -1, z: 0 };
 }
 
+let glideRun = 0;
+const cancelGlide = () => { glideRun++; stopGlide(); };
+for (const type of ['pointerdown', 'wheel']) {
+  renderer.domElement.addEventListener(type, cancelGlide, { passive: true });
+}
+
 /** Ease the camera from `fromPos` / `fromTarget` to where it is now. */
 export function glide(fromPos, fromTarget, ms = 450) {
+  stopGlide();
+  const run = ++glideRun;
   const toPos = camera.position.clone(), toTarget = controls.target.clone();
   const t0 = performance.now();
   const step = (now) => {
+    if (run !== glideRun) return;
     const k = Math.min(1, (now - t0) / ms);
     const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
     camera.position.lerpVectors(fromPos, toPos, e);

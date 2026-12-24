@@ -1,30 +1,3 @@
-
-const PLUGIN_TRANSLATIONS = {
-  'OrcaSlicer': {
-    install: 'Plugins ▸ Plugin installieren, .py-Datei auswählen und aktivieren. Druckeinstellungen ▸ Erweitert ▸ Sonstige ▸ Slicing-Pipeline-Plugin ▸ Plugin hinzufügen ▸ Support Fins. Slicen; Sicherheitsabfragen beim ersten Slicen mit Ja bestätigen.'
-  },
-  'PrusaSlicer': {
-    install: 'Entpacken, com.printfins.support-fins in den lua-Ordner neben PrusaSlicer.ini kopieren, neu starten. Menü Support Fins ▸ Finne hinzufügen: Neigungswinkel anpassen und Finne 0.2 mm unter das Bauteil schieben. Größe über Finnenhöhe anpassen, nicht über das Skalierwerkzeug.'
-  },
-  'Cura': {
-    install: '.curapackage auf Cura ziehen und neu starten. Bauteil auswählen, Erweiterungen ▸ Support Fins ▸ Support Fins hinzufügen.'
-  },
-  'Fusion': {
-    install: 'Entpacken. Dienstprogramme ▸ Zusatzmodule ▸ Skripte und Zusatzmodule ▸ + ▸ Ordner wählen, Ausführen (beim Start ausführen anhaken). Volumenkörper ▸ Erstellen ▸ Support Fins einfügen.'
-  },
-  'Blender': {
-    install: 'Bearbeiten ▸ Einstellungen ▸ Erweiterungen ▸ Aus Datei installieren, Zip wählen. Seitenleiste (N) ▸ Support Fins ▸ Hinzufügen.'
-  },
-  'FreeCAD': {
-    install: 'In den Mod-Ordner des FreeCAD-Benutzerverzeichnisses entpacken (Hilfe ▸ Über FreeCAD zeigt den Pfad) und neu starten. Werkzeugleiste ▸ Support Fins hinzufügen.'
-  },
-  'Onshape': {
-    install: 'Beliebiges Part Studio ▸ Benutzerdefinierte Features ▸ Hinzufügen ▸ Fin Supports Dokument ▸ Support-Fins FS, dann das Bauteil auswählen.'
-  },
-  'Command line': {
-    install: 'node support-fins.mjs part.stl (oder deno run -RW support-fins.mjs part.stl) → part-fins.3mf, Bauteil + Finnen. --help zeigt alle Optionen.'
-  }
-};
 import { t } from './i18n.js';
 // Plugins menu: the topbar's download list for every slicer / CAD plugin.
 //
@@ -61,9 +34,11 @@ const BLENDER = { 'mac-arm64': 'macos-arm64', 'mac-x64': 'macos-x64', 'windows-x
 // file: a name, or (computer) => name / null when there's no build for it.
 const PLUGINS = [
   {
-    name: 'OrcaSlicer', needs: '2.5 nightly or newer · experimental',
+    name: 'OrcaSlicer', needs: '2.5 nightly or newer · Orca Cloud or manual .py · experimental',
+    link: 'https://cloud.orcaslicer.com/app/plugins/shared-plugins/42520a1e-e6fd-47d6-956f-e18c2e108522',
+    linkText: 'Orca Cloud',
     file: 'support_fins_orca.py',
-    install: 'Plugins ▸ Install plugin, pick the .py and tick it. Process settings ▸ Advanced ▸ Others ▸ Slicing Pipeline Plugin ▸ Add plugin ▸ Support Fins. Slice; answer Yes to the first slice\'s permission prompts.',
+    install: 'Easiest (1-click): in OrcaSlicer 2.5 open the Orca Cloud plugin hub, search "Support Fins" and subscribe so Orca updates it for you. Manual fallback: Plugins ▸ Install plugin, pick support_fins_orca.py and tick it. Then Process settings ▸ Advanced ▸ Others ▸ Slicing Pipeline Plugin ▸ Add plugin ▸ Support Fins. Slice; answer Yes to any first-slice permission prompt.',
   },
   {
     name: 'PrusaSlicer', needs: '3.0 alpha · for tilted parts · you place each fin by hand',
@@ -99,6 +74,18 @@ const PLUGINS = [
     install: 'Unzip somewhere it can stay, right-click SupportFins\\install.bat ▸ Run as administrator, restart SolidWorks. In a part: Support Fins tab ▸ Support Fins.',
   },
   {
+    name: 'SolidCraft', needs: '0.50 or newer · export plugin · experimental',
+    file: 'support-fins-solidcraft.zip',
+    install: 'Preferences ▸ Plugins ▸ Install plugin…, pick the zip and allow the requested memory/fuel limits. File ▸ Export ▸ Support Fins 3MF (or STL), or Model tab ▸ Support Fins.',
+  },
+  {
+    name: 'Rhino', needs: 'Rhino 8 (macOS + Windows) · experimental · build locally with Rhino 8',
+    note: 'Beta 0.1 (tested on Apple-silicon Mac; Windows untested). Compiling the .yak requires a local Rhino 8 install, so there is no prebuilt download yet.',
+    link: `https://github.com/${REPO}/tree/main/plugins/rhino`,
+    linkText: 'Build guide',
+    install: 'Run python3 plugins/rhino/build.py (needs Rhino 8), drag the .yak onto Rhino or install it with yak, and restart. Commands: SupportFins, SupportFinsDraw, SupportFinsSettings.',
+  },
+  {
     name: 'Onshape', needs: 'custom feature (its own port of the engine)',
     link: 'https://cad.onshape.com/documents/607917e8e297a68eb42cfb58',
     linkText: 'Open in Onshape',
@@ -108,7 +95,7 @@ const PLUGINS = [
   {
     name: 'Command line', needs: 'Deno or Node 20.10+ · fins a whole folder · stands in for a plugin in slicers with none: Bambu Studio, QIDI Studio, Creality Print, Snapmaker Orca, Flashforge',
     file: 'support-fins.mjs',
-    install: 'node support-fins.mjs part.stl (or deno run -RW support-fins.mjs part.stl) → part-fins.3mf, part + fins. --help lists every setting.',
+    install: 'node support-fins.mjs part.stl (or deno run -RW support-fins.mjs part.stl) → part-fins.3mf, part + fins. Pass --preserve-project on a Bambu Studio or MakerWorld project .3mf to keep its plates, layout and settings while adding fins. --help lists every setting.',
   },
   {
     name: 'MCP server', needs: 'Node 20.10+ or Deno 2 · for AI apps: Claude Code, Claude Desktop · experimental',
@@ -175,20 +162,23 @@ function render() {
       title.append(v);
     }
     head.append(title);
-    const go = document.createElement('a');
-    go.className = 'btn sm';
     if (p.link) {
-      go.href = p.link;
-      go.target = '_blank';
-      go.rel = 'noopener';
-      go.textContent = t(p.linkText);
-    } else if (file) {
+      const link = document.createElement('a');
+      link.className = 'btn sm';
+      link.href = p.link;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = t(p.linkText);
+      head.append(link);
+    }
+    if (file) {
+      const go = document.createElement('a');
+      go.className = 'btn sm';
       go.href = DOWNLOAD + file;
       go.textContent = t('Download');
       go.title = file;
-    }
-    if (go.href) head.append(go);
-    else {
+      head.append(go);
+    } else if (file === null) {
       const none = document.createElement('span');
       none.className = 'plugin-none';
       none.textContent = t('No build');
@@ -207,7 +197,7 @@ function render() {
     body.className = 'plugin-body';
     const needs = document.createElement('div');
     needs.className = 'plugin-needs';
-needs.textContent = file === null ? t('No build for {name}', { name: t(COMPUTERS.find(([k]) => k === c)[1]) }) : t(p.needs);
+    needs.textContent = file === null ? t('No build for {name}', { name: t(COMPUTERS.find(([k]) => k === c)[1]) }) : t(p.needs);
     body.append(needs);
     if (p.note) {
       const note = document.createElement('div');
@@ -224,7 +214,7 @@ needs.textContent = file === null ? t('No build for {name}', { name: t(COMPUTERS
     if (file !== null) {
       const how = document.createElement('div');
       how.className = 'plugin-how';
-how.textContent = t(p.install);
+      how.textContent = t(p.install);
       body.append(how);
     }
     row.append(head, body);

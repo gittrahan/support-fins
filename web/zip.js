@@ -173,11 +173,15 @@ const dec = new TextDecoder();
 // 0xffff) can follow, so scan back from the end for the signature.
 function findEOCD(view) {
   const max = Math.min(view.byteLength, 0xffff + 22);
+  let fallback = -1;
   for (let i = 22; i <= max; i++) {
     const o = view.byteLength - i;
-    if (view.getUint32(o, true) === 0x06054b50) return o;
+    if (view.getUint32(o, true) !== 0x06054b50) continue;
+    if (view.getUint16(o + 20, true) === i - 22) return o;
+    // Keep the last signature for archives with bytes after the end record.
+    if (fallback < 0) fallback = o;
   }
-  return -1;
+  return fallback;
 }
 
 // 64-bit ZIP fields are BigInt off a DataView; everything a 3MF uses is far

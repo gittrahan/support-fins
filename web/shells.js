@@ -26,7 +26,8 @@ const SAMPLES = 64;
 
 /**
  * The mesh's closed shells, or null when there are fewer than two (nothing can
- * overlap). Closed = every face of it meets three others, one an edge.
+ * overlap). Closed = every face of it meets three others, one an edge. `openBox`: the
+ * bounds of each shell that isn't.
  */
 export function closedShells(topo) {
   const { pos, nFaces, adjA, adjB } = topo;
@@ -51,15 +52,19 @@ export function closedShells(topo) {
   if (closed < 2) return null;
 
   const of = new Int32Array(nFaces).fill(-1), id = new Int32Array(nFaces).fill(-1);
-  const faces = [];
+  const faces = [], openFaces = new Map();
   for (let f = 0; f < nFaces; f++) {
     const r = find(f);
-    if (open[r]) continue;
+    if (open[r]) {
+      if (!openFaces.has(r)) openFaces.set(r, []);
+      openFaces.get(r).push(f);
+      continue;
+    }
     if (id[r] < 0) { id[r] = faces.length; faces.push([]); }
     of[f] = id[r];
     faces[id[r]].push(f);
   }
-  const box = faces.map((list) => {
+  const bounds = (list) => {
     const b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
     for (const f of list) {
       for (let p = f * 9; p < f * 9 + 9; p++) {
@@ -69,7 +74,8 @@ export function closedShells(topo) {
       }
     }
     return b;
-  });
+  };
+  const box = faces.map(bounds), openBox = [...openFaces.values()].map(bounds);
   // which way each shell is wound; about its own first vertex, so a part far from
   // the origin doesn't lose the sign to rounding
   const outward = faces.map((list) => {
@@ -84,7 +90,7 @@ export function closedShells(topo) {
     }
     return v > 0;
   });
-  return { of, faces, box, outward, within: new Map() };
+  return { of, faces, box, openBox, outward, within: new Map() };
 }
 
 /**

@@ -5,13 +5,16 @@ import { t, tn } from './i18n.js';
  */
 import * as THREE from 'three';
 import { suggestOrientations, layerVerdict } from '../orient.js';
+import { measurable } from '../measurepose.js';
 import { el } from './dom.js';
 import { addBadge } from './toolbar.js';
 import { histPush } from './history.js';
 import { part, topology, threshold, shade } from './part.js';
 import { materialDensity } from './settings.js';
-import { lastBuilt, supportTunables } from './finbuild.js';
+import { lastBuilt, supportTunables, workerTopology } from './finbuild.js';
 import { fmtGrams } from './readout.js';
+import { figureRequest, figureKey } from './suggestfigures.js';
+import { rowCount, measureRun } from './suggestrow.js';
 
 const _sm4 = new THREE.Matrix4();
 let suggestions = [];
@@ -35,6 +38,12 @@ export function applySuggestion(rot) {
 // up" verdict never fires on a part with no bores. Set before renderSuggestions runs.
 let suggestCurBore = 0;
 
+// The settings the rows' figures were measured under (suggestfigures.js figureKey).
+// While the page's differ, a click would build something else: no figure is shown.
+let figuresFor = null;
+let shownFor = '';
+const figuresHold = () => figuresFor !== null && figureKey() === figuresFor;
+
 /**
  * The "best support is no support" verdict for a suggested pose — the product's
  * whole thesis made a first-class outcome instead of a gray "0 fins". Two tiers:
@@ -47,8 +56,10 @@ let suggestCurBore = 0;
  * Returns null for an ordinary supported pose, so the caller falls back to the
  * normal confidence line.
  */
-function noSupportVerdict(c) {
-  if (c.regions === 0) {
+function noSupportVerdict(c, fig) {
+  // no overhang can still mean a bed pad, or walls under island starts: then it's
+  // not free. `note` is null when the grams it states aren't known.
+  if (c.regions === 0 && !(fig && (fig.walls > 0 || fig.volume > 0))) {
     const rough = c.holes ?? 0;
     const roughCaveat = rough ? ` ${t('One small spot may print a bit rough.')}` : '';
     // The suggester ranks for printability, not strength (it can't know the load).
@@ -59,14 +70,14 @@ function noSupportVerdict(c) {
       ? ` ${t('It prints tall, though, the weaker direction, so check the Strength arrow if it bears a load.')}`
       : '';
     return { tier: 'free', badge: t('No support'),
-      note: `${t('This way up it needs no fins, 0 g.')}${roughCaveat}${strengthCaveat}` };
+      note: fig ? `${t('This way up it needs no fins, 0 g.')}${roughCaveat}${strengthCaveat}` : null };
   }
   // bore is null when Suggest ranked without fin builds (a huge part): unknown, no claim
-  if (c.bore === 0 && suggestCurBore > 0) {
-    const grams = (c.volume ?? 0) * materialDensity / 1000;
+  if (c.regions > 0 && c.bore === 0 && suggestCurBore > 0) {
     return { tier: 'holeclean', badge: t('Bores clean'),
-      note: t("This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).",
-        { grams: fmtGrams(grams) }) };
+      // no fins counted: the grams are the pad's, or Draw's unknown walls
+      note: fig?.walls > 0 ? t("This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).",
+        { grams: fmtGrams(fig.volume * materialDensity / 1000) }) : null };
   }
   return null;
 }
@@ -74,14 +85,21 @@ function noSupportVerdict(c) {
 function renderSuggestions() {
   const list = el('suggest-list');
   list.replaceChildren();
+  const hold = figuresHold();
+  shownFor = `${hold} ${materialDensity}`;
   suggestions.forEach((c, i) => {
+    const fig = hold ? c.figure ?? null : null;
+    const pending = hold && c.pending;
     const row = document.createElement('button');
     row.className = 'btn suggest-row';
     const point = c.seating === 'point';
-    // walls is null when Suggest ranked a huge part without fin builds: no count to show
-    // (a pose with no overhang at all still reads "no fins": regions comes from analysis)
-    const walls = c.walls ?? (c.regions === 0 ? 0 : null);
-    const overs = walls === null ? '' : ` · ${walls === 0 ? t('no fins') : tn('{n} fin', '{n} fins', walls)}`;
+    const walls = rowCount(fig);
+    // `pending`: the build a click here would run is still being measured. The grams
+    // wait for it, so they are what turning the part this way really adds.
+    const overs = pending ? ' · …'
+      : walls === null ? '' : ` · ${walls === 0 ? t('no fins') : tn('{n} fin', '{n} fins', walls)}`;
+    const gramsTxt = fig && fig.volume > 0
+      ? ` · ${fmtGrams(fig.volume * materialDensity / 1000)} g` : '';
     // Rough holes = the small hole/slot/bore-top overhangs this pose leaves
     // unsupported (dropped slivers). Showing it is what makes a hole-friendly
     // pose legible: "Best · 12 rough" over "#3 · 561".
@@ -89,29 +107,57 @@ function renderSuggestions() {
     const roughTxt = rough ? ` · ${tn('{n} rough hole', '{n} rough holes', rough)}` : '';
     // A support-free pose is the headline outcome, not a footnote — badge it green
     // instead of letting it read as a dull "no overhangs → 0 fins".
-    const verdict = point ? null : noSupportVerdict(c);
+    const verdict = point || pending ? null : noSupportVerdict(c, fig);
     // The support-free win is already carried by the green left border (.free) and
     // the "no fins" text, so its badge would just be noise. The "Bores clean" win
     // isn't obvious from the line, so that one earns a badge -- flowed inline so it
     // wraps with the text instead of floating to a lonely top-right corner.
     const badge = verdict?.tier === 'holeclean' ? ` <span class="sr-badge">${verdict.badge}</span>` : '';
-    // One tight line per pose: rank · height · fins · rough holes. Bed area was
+    // One tight line per pose: rank · height · fins · grams · rough holes. Bed area was
     // dropped to fit -- height already stands in for how it sits.
     const tail = point ? ` · ${t('can’t print (on a point)')}` : roughTxt;
     row.innerHTML =
       `<span class="sr-rank">${i === 0 ? t('Best') : `#${i + 1}`}</span>` +
-      `<span class="sr-line">${c.height.toFixed(0)} mm${overs}${tail}${badge}</span>`;
+      `<span class="sr-line">${c.height.toFixed(0)} mm${overs}${gramsTxt}${tail}${badge}</span>`;
     if (point) row.classList.add('bad');
     if (verdict?.tier === 'free') row.classList.add('free');
     row.addEventListener('click', () => {
+      measuring?.stop();      // the click's own build is next: don't run one alongside it
       applySuggestion(c.rot);
-      for (const r of list.children) r.classList.remove('active');
-      row.classList.add('active');
+      [...list.children].forEach((r, j) => r.classList.toggle('active', j === i));
     });
     list.append(row);
   });
   list.hidden = false;
 }
+
+/** Lead with the win when the best pose needs no support (or clears every bore);
+ *  otherwise fall back to the honest confidence line. */
+function renderNote() {
+  const note = el('suggest-note'), best = suggestions[0];
+  const hold = figuresHold();
+  const verdict = best.seating === 'point' || (hold && best.pending) ? null
+    : noSupportVerdict(best, hold ? best.figure ?? null : null);
+  note.textContent = verdict?.note ?? t('Click a pose to turn the part.');
+  note.className = verdict?.note ? 'hint good' : 'hint';
+}
+
+/** Draw the rows and the note again, keeping the row picked. */
+function redraw() {
+  const list = el('suggest-list');
+  if (list.hidden || !suggestions.length) return;
+  const picked = [...list.children].findIndex((r) => r.classList.contains('active'));
+  renderSuggestions();
+  list.children[picked]?.classList.add('active');
+  renderNote();
+}
+// a build, a removed fin or a setting can change what a click would add
+function redrawIfStale() {
+  if (!el('suggest-list').hidden && shownFor !== `${figuresHold()} ${materialDensity}`) redraw();
+}
+document.addEventListener('supportschange', redrawIfStale);
+// and at once on a field or box, not when its build lands (these run after its own listener)
+for (const type of ['input', 'change']) document.addEventListener(type, redrawIfStale);
 
 /** The ranking on show, kept with a plate that is not being edited (ui/plates.js);
  *  null when there is none. A ranking still running is not kept: it stops. */
@@ -119,7 +165,8 @@ export function suggestState() {
   const list = el('suggest-list');
   if (list.hidden || !suggestions.length) return null;
   const note = el('suggest-note');
-  return { suggestions, bore: suggestCurBore, picked: [...list.children].findIndex((r) => r.classList.contains('active')),
+  // (leaving the plate stops the measuring: those rows show no figures)
+  return { suggestions: suggestions.map((c) => ({ ...c, pending: false })), bore: suggestCurBore, figuresFor, picked: [...list.children].findIndex((r) => r.classList.contains('active')),
            note: note.textContent, cls: note.className };
 }
 /** Put a kept ranking back once its part is live again. */
@@ -127,6 +174,7 @@ export function restoreSuggestions(s) {
   if (!s) return;
   suggestions = s.suggestions;
   suggestCurBore = s.bore;
+  figuresFor = s.figuresFor;
   renderSuggestions();
   el('suggest-list').children[s.picked]?.classList.add('active');
   const note = el('suggest-note');
@@ -161,17 +209,22 @@ export function clearSuggestionMark() {
  * Auto build sends, so it scores with the page's gap, pad and nozzle. If no Worker
  * can run (file://, a clone or worker failure) it ranks here, as it always did.
  * The Worker reports progress after every pose (`onProgress(fraction)`), shown on
- * the button so a long ranking reads as working, not stuck.
+ * the button so a long ranking reads as working, not stuck. After the ranking the
+ * Worker goes on to measure Auto's fins for the poses it listed: `onMeasured(m)` per
+ * pose, `onMeasured(null)` when it stops. Ranking inline measures nothing.
  */
 let rankId = 0;
 let cancelRanking = null;   // drops the ranking in flight; it then resolves to null
-function rankPoses(topo, thr, onProgress) {
+let measuring = null;       // the measureRun after a ranking: its rows are still "…"
+function rankPoses(topo, thr, figures, onProgress, onMeasured) {
+  measuring?.stop();
+  cancelRanking?.();   // the last ranking may still be measuring
   let cancelled = false;
   const inline = () => new Promise((resolve, reject) => {
     // let the button repaint before the solve blocks the thread
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (cancelled) { resolve(null); return; }
-      try { resolve(suggestOrientations(topo, { top: 3, threshold: thr })); } catch (err) { reject(err); }
+      try { resolve({ ...suggestOrientations(topo, { top: 3, threshold: thr }), inline: true }); } catch (err) { reject(err); }
     }));
   });
   let w = null;
@@ -180,8 +233,10 @@ function rankPoses(topo, thr, onProgress) {
   } catch { /* no Worker here: rank inline */ }
   const id = ++rankId;
   return new Promise((resolve) => {
+    let ranked = false;    // answered: from here on the Worker only measures
     const cancel = () => { cancelled = true; finish(null); };
-    const done = () => { if (cancelRanking === cancel) cancelRanking = null; };
+    let run = null;
+    const done = () => { run?.done(); if (cancelRanking === cancel) cancelRanking = null; };
     const finish = (v) => { done(); w?.terminate(); resolve(v); };
     // inline stays cancellable until it runs: it checks `cancelled` first
     // the inline run reports no progress: drop a stale "Ranking… 40%" first
@@ -190,19 +245,27 @@ function rankPoses(topo, thr, onProgress) {
     if (!w) { fallBack(); return; }
     w.onmessage = (e) => {
       if (e.data.id !== id) return;
+      if (e.data.measured) { onMeasured(e.data.measured); return; }
+      if (ranked) { finish(null); onMeasured(null); return; }      // done, or a build threw
       if (e.data.progress !== undefined) { onProgress?.(e.data.progress); return; }
       if (e.data.error) { console.warn('suggest worker failed; ranking inline', e.data.error); fallBack(); return; }
-      finish(e.data.ranked);
+      ranked = true;
+      if (figures) run = measuring = measureRun(() => { finish(null); onMeasured(null); });
+      resolve(e.data.ranked);
     };
-    w.onerror = (e) => { e.preventDefault(); fallBack(); };   // handled: no error badge
+    w.onerror = (e) => {
+      e.preventDefault();
+      if (ranked) { finish(null); onMeasured(null); } else fallBack();
+    };   // handled: no error badge
     w.onmessageerror = () => fallBack();
-    // the inside grid holds a closure structured clone can't copy (finbuild.js)
-    const topoMsg = { ...topo };
-    delete topoMsg._insideGrid;
-    delete topoMsg.vid;         // islands.js's too: the engine never reads it (19 MB at 1.5M faces)
-    delete topoMsg._vgraph;    // islands.js's vertex graph: page-only, and big
+    // without the page's caches (finbuild.js). `vid` stays for the figures: Full
+    // coverage finds each pose's island starts with it, and counterbores need it
+    const msg = (from) => figures ? { ...workerTopology(from), vid: from.vid } : workerTopology(from);
+    // a part with counterbore steps cut in is measured as modelled (counterbores.js)
+    const asModelled = part?.userData.step?.uncut.topology;
     try {
-      w.postMessage({ id, topology: topoMsg, threshold: thr, tunables: supportTunables() });
+      w.postMessage({ id, topology: msg(topo), threshold: thr, tunables: supportTunables(),
+                      figures, uncut: figures && asModelled ? msg(asModelled) : undefined });
     } catch (err) {
       console.warn('suggest worker postMessage failed; ranking inline', err);
       fallBack();
@@ -210,7 +273,7 @@ function rankPoses(topo, thr, onProgress) {
   });
 }
 
-el('suggest-orient').addEventListener('click', () => {
+function runSuggest() {
   if (!part || !topology) return;
   const btn = el('suggest-orient');
   btn.disabled = true; btn.textContent = t('Ranking…');
@@ -219,11 +282,22 @@ el('suggest-orient').addEventListener('click', () => {
   // bores up" verdict measures its win against.
   const curBore = (lastBuilt?.props ?? []).filter((q) => q.inBore).length;
   const progress = (f) => { if (btn.disabled) btn.textContent = f === null ? t('Ranking…') : `${t('Ranking…')} ${Math.round(f * 100)}%`; };
-  rankPoses(topo, threshold, progress).then((ranked) => {
+  let candidates = [];
+  // the figures for a listed pose; null: no more are coming
+  const fillMeasured = (m) => {
+    if (suggestions !== candidates) return;     // another list is up
+    if (m) Object.assign(candidates[m.i], { figure: m.figure, pending: false });
+    else for (const c of candidates) c.pending = false;
+    redraw();
+  };
+  const figures = figureRequest(), key = figureKey();
+  rankPoses(topo, threshold, figures, progress, fillMeasured).then((ranked) => {
     // cancelled (hideSuggestions), or a different part was loaded while it ranked
     if (!ranked || topo !== topology) return;
-    const { candidates, confidence } = ranked;
-    suggestions = candidates;
+    const { confidence } = ranked;
+    candidates = suggestions = ranked.candidates;
+    figuresFor = ranked.inline || !figures ? null : key;
+    if (figuresFor !== null) for (const c of candidates) c.pending = measurable(c);
     suggestCurBore = curBore;
     if (!candidates.length || confidence === 'none') {
       el('suggest-list').hidden = true;
@@ -232,27 +306,24 @@ el('suggest-orient').addEventListener('click', () => {
         : t('Nothing to suggest for this part.');
     } else {
       renderSuggestions();
-      // Lead with the win when the best pose needs no support (or clears every
-      // bore); otherwise fall back to the honest confidence line.
-      const note = el('suggest-note');
-      const verdict = candidates[0].seating === 'point' ? null : noSupportVerdict(candidates[0]);
-      if (verdict) {
-        note.textContent = verdict.note;
-        note.className = 'hint good';
-      } else {
-        note.textContent = t('Click a pose to turn the part.');
-        note.className = 'hint';
-      }
+      renderNote();
     }
   }).catch((err) => {
     console.error('Suggest orientation failed', err);
   }).finally(() => {
     btn.disabled = false; btn.textContent = t('Suggest orientation');
   });
-});
+}
 
-// Its badge in the view toolbar (toolbar.js): folding the popover keeps the list
-// (and the ranking) intact, so reopening it shows the same poses.
-addBadge('suggest-badge', { pop: 'suggest-pop' });
+el('suggest-orient').addEventListener('click', runSuggest);
+
+// Its badge in the view toolbar (toolbar.js): opening it runs ranking immediately
+// if no list is showing yet; folding keeps the list intact for next time.
+addBadge('suggest-badge', {
+  pop: 'suggest-pop',
+  onOpen: () => {
+    if (part && topology && el('suggest-list').hidden && !el('suggest-orient').disabled) runSuggest();
+  },
+});
 
 window.addEventListener('languagechange', () => { const btn = el('suggest-orient'); if (btn) btn.textContent = btn.classList.contains('open') ? t('Suggest orientation ▾') : t('Suggest orientation'); });

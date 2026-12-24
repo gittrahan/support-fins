@@ -96,17 +96,58 @@ function renderIslandCard() {
   const n = islands.length;
   const card = el('island-warn');
   if (!card) return;
-  // (where they are: the cones, or the box that shows them)
-  const where = markers.visible ? t('red cones') : t('tick Show midair starts in Settings › Display to see them');
-  card.textContent = !n || bare?.bare === 0 ? ''
-    : bare === null
-      ? '⚠ ' + tn('{n} spot starts in midair ({where}): its first layer has nothing under it, though no face there is steep enough to show red. Full coverage puts a wall under it if it can reach it; in Auto or Draw, add a wall by hand under it or tilt the part.',
-        '{n} spots start in midair ({where}): their first layer has nothing under it, though no face there is steep enough to show red. Full coverage puts a wall under each one it can reach; in Auto or Draw, add a wall by hand under each or tilt the part.', n, { where })
-      : bare.capped
-        ? '⚠ ' + tn('{n} of {total} spots that start in midair got no wall: Full coverage ran out of walls before it ({where}). Add a wall by hand under it, or tilt the part.',
-          '{n} of {total} spots that start in midair got no wall: Full coverage ran out of walls before them ({where}). Add a wall by hand under each, or tilt the part.', bare.bare, { total: n, where })
-        : '⚠ ' + tn('{n} of {total} spots that start in midair got no wall: Full coverage couldn’t fit one under it ({where}). Add a wall by hand under it, or tilt the part.',
-          '{n} of {total} spots that start in midair got no wall: Full coverage couldn’t fit one under them ({where}). Add a wall by hand under each, or tilt the part.', bare.bare, { total: n, where });
+  if (!n || bare?.bare === 0) {
+    card.replaceChildren();
+    return;
+  }
+  const where = markers.visible ? t('red cones') : t('cones hidden');
+  const text = bare === null
+    ? '⚠ ' + tn('{n} spot starts in midair ({where}): its first layer has nothing under it, though no face there is steep enough to show red. Full coverage puts a wall under it if it can reach it; in Auto or Draw, add a wall by hand under it or tilt the part.',
+      '{n} spots start in midair ({where}): their first layer has nothing under it, though no face there is steep enough to show red. Full coverage puts a wall under each one it can reach; in Auto or Draw, add a wall by hand under each or tilt the part.', n, { where })
+    : bare.capped
+      ? '⚠ ' + tn('{n} of {total} spots that start in midair got no wall: Full coverage ran out of walls before it ({where}). Add a wall by hand under it, or tilt the part.',
+        '{n} of {total} spots that start in midair got no wall: Full coverage ran out of walls before them ({where}). Add a wall by hand under each, or tilt the part.', bare.bare, { total: n, where })
+      : '⚠ ' + tn('{n} of {total} spots that start in midair got no wall: Full coverage couldn’t fit one under it ({where}). Add a wall by hand under it, or tilt the part.',
+        '{n} of {total} spots that start in midair got no wall: Full coverage couldn’t fit one under them ({where}). Add a wall by hand under each, or tilt the part.', bare.bare, { total: n, where });
+
+  const msg = document.createElement('p');
+  msg.className = 'warn-msg';
+  msg.textContent = text;
+
+  const actions = document.createElement('div');
+  actions.className = 'fin-actions';
+
+  const coneBtn = document.createElement('button');
+  coneBtn.type = 'button';
+  coneBtn.className = 'btn sm action-chip';
+  coneBtn.textContent = markers.visible ? t('Hide red cones') : t('Show red cones');
+  coneBtn.addEventListener('click', () => {
+    // through the Settings box, as a click there: its listeners (undo's among
+    // them) hear the change
+    const chk = el('show-islands');
+    chk.checked = !markers.visible;
+    chk.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  actions.append(coneBtn);
+
+  const modeEl = el('fin-mode');
+  const finsOff = !el('fins-toggle')?.classList.contains('on') && !!el('fin-opts')?.hidden;
+  if (modeEl?.value !== 'full' || finsOff) {
+    const fullBtn = document.createElement('button');
+    fullBtn.type = 'button';
+    fullBtn.className = 'btn sm action-chip';
+    fullBtn.textContent = t('Try Full coverage');
+    fullBtn.addEventListener('click', () => {
+      if (modeEl && modeEl.value !== 'full') {
+        modeEl.value = 'full';
+        modeEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (el('fin-opts')?.hidden) el('fins-toggle')?.click();
+    });
+    actions.append(fullBtn);
+  }
+
+  card.replaceChildren(msg, actions);
 }
 
 /** The Overhangs readout's suffix and the card. Call only right after the readout

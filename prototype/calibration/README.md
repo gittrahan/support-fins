@@ -132,7 +132,34 @@ lays them as boxes. **0.2 mm layers, 0.2 first layer, adaptive layers off, no br
 3-0 and 2-0 are what prints today. Score each: ceiling flat / lines sagging / lines loose;
 shim came out whole / in pieces / welded; stayed on the plate. If 3-0 looks as good as 3-2,
 no shim is needed. Checked in OrcaSlicer 2.5.2 (A1): every pocket slices to the layers above.
-- **waiting on print.**
+- **2026-12-23:** 4-3 best, a very good ceiling, but a bit hard to take off. 4-2 probably next,
+  though its ceiling was clearly a supported one. So one empty layer over the shim, and
+  the open question is how to get hold of it: `shim-pull/`.
+
+### shim-pull/ -- how do you get a shim out?
+On `shim/` the best shim was a bit hard to take off: 0.6 mm thick, 0.35 mm from the pocket's
+sides, nothing to grab. Same pockets, one empty layer over every shim, six ways to take
+hold. The back three are closed all round; the front three are open at the front edge, as
+where a low underside reaches the part's outline.
+
+| pocket | open - shim layers | the shim |
+|---|---|---|
+| PLAIN | 4-3 | a full sheet, the control |
+| STUB | 4-3 | a sheet with a 3 mm wide stub, 3.2 mm of room each side for needle-nose tips (from underneath; the pocket is 0.8 mm deep) |
+| ZIP | 4-3 | one zig-zag ribbon ending in that stub: it peels off a strip at a time |
+| TAB | 4-3 | a sheet that runs out past the edge into a 12 x 11 x 2 mm finger tab |
+| ZIPTAB | 4-3 | the ribbon, ending in the same finger tab |
+| TAB 3-2 | 3-2 | TAB with a thinner shim, under a ceiling 0.6 mm up |
+
+Score each: came out by fingers / pliers / needed prying; whole or torn; the ceiling, and
+whether it sags where STUB and ZIP leave it bare round the stub (about 9 x 9 mm) or shows
+the ribbon's slots. If a stub is enough, closed pockets can have shims too; if only the
+tabs are, shims are for undersides that reach the outline. No pocket is open at the front without a tab, so TAB against PLAIN
+tests the tab and the open edge together. The engine builds no shim: `build.js` lays them as boxes.
+**0.2 mm layers, 0.2 first layer, adaptive layers off, no brim.** Sliced in OrcaSlicer 2.5.2
+(A1): one empty layer over every shim.
+- **2026-12-24:** TAB best, ZIP next. ZIP is the pick for a shim, since few undersides reach
+  the part's edge where a tab fits; TAB is worth keeping for those that do.
 
 ### foot/ -- how should a wall on the part meet the part?
 Six ledges 15 mm up, a 12 mm wall under each, 1 mm in from the free edge. Ledge k
@@ -343,7 +370,12 @@ For a user: pull every B wall out an open end -- one piece, clean, or stuck/brok
 a drill bit or rod of the bore's size pass through, and is the crown smooth or drooped?
 From below, is each D ceiling flat or sagged/stringy? Which letter wins at each size
 decides what the engine builds in round holes.
-- **Waiting on print.**
+- **2026-12-23:** T wins. Sideways bores: by a mile on the biggest, next to no difference
+  on the smaller ones. Downward holes: T again. So Auto stays on Traced fins in round holes.
+  The plate printed was the one in `print/` (2026-11-30). Auto's bore walls are still the
+  same; its downward-hole walls have changed since, and the new ones are not printed:
+  20 mm gets three parallel fins instead of four scattered walls (longest open bridge about
+  9 mm, was 16), 12 mm the same wall thinner below its top, 6 mm nearly the same.
 
 ### sampler/ -- one part with every hard shape, as the site supports it (no setting)
 Not a rung coupon: a showcase that sets nothing. A spine on the plate with, front:

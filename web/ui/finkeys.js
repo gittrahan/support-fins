@@ -124,3 +124,20 @@ export function matchRemoved(records, removedKeys) {
   }
   return out;
 }
+
+/** The KEPT fin records' triangle segments as one vertex array, each triangle
+ *  tagged with its owning record (`map`: triangle index -> record index). */
+export function keptTriangles(allTris, records, removed) {
+  const tris = [];
+  const map = [];
+  for (let i = 0; i < records.length; i++) {
+    if (removed.has(records[i].id)) continue;
+    for (const [lo, hi] of (records[i].triRanges ?? [])) {
+      for (let t = lo; t < hi; t += 3) {
+        tris.push(allTris[t], allTris[t + 1], allTris[t + 2]);
+        map.push(i);
+      }
+    }
+  }
+  return { tris, map };
+}

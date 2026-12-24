@@ -82,9 +82,13 @@ export function requestRender(ms = 1000) {
   activeUntil = Math.max(activeUntil, performance.now() + ms);
 }
 export const renderActive = (now) => now < activeUntil;
-for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup',
+for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup',
                     'input', 'change', 'click', 'resize', 'drop']) {
   addEventListener(type, () => requestRender(), { capture: true, passive: true });
+}
+// Hovering or scrolling sidebars / menus shouldn't wake 60fps redraws on dense meshes.
+for (const type of ['pointermove', 'wheel']) {
+  renderer.domElement.addEventListener(type, () => requestRender(), { passive: true });
 }
 document.addEventListener('visibilitychange', () => requestRender());
 controls.addEventListener('change', () => requestRender());

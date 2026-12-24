@@ -7,7 +7,9 @@
 import { t } from './i18n.js';
 import { el } from './dom.js';
 import { part, rotM3, threshold } from './part.js';
-import { builtRequest } from './finbuild.js';
+import { builtRequest, activeAdded } from './finbuild.js';
+import { materialDensity } from './settings.js';
+import { meshVolumeMM3 } from '../measurepose.js';
 import { reportScale } from './scale.js';
 import { drawnWalls } from './walls.js';
 import { removedIds } from './remove.js';
@@ -23,7 +25,8 @@ function current() {
     size: [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z],
     faces: part.geometry.getAttribute('position').count / 3,
   });
-  return { rep, cov: reportCoverage(b.built, b.result) };
+  return { rep, cov: reportCoverage(b.built, b.result,
+    { addedMm3: meshVolumeMM3(activeAdded()), density: materialDensity }) };
 }
 
 /** Shown once a build is on screen (ui/readout.js updateReadout calls this). */

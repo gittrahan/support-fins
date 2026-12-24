@@ -29,8 +29,9 @@ html, body {
 
 #viewport { position: fixed; inset: 0; }
 #viewport canvas { display: block; }
-/* Nothing imported yet (ui/plates.js): no view to orbit, no fields to set. */
+/* Nothing imported yet (ui/plates.js): no view to orbit, no fields to set, no plate tabs over #drop. */
 body.no-part #viewport canvas { pointer-events: none; }
+body.no-part #plates { display: none; }
 
 /* Export status stays above the canvas while the user edits or switches plates. */
 #export-progress {
@@ -46,6 +47,34 @@ body.no-part #viewport canvas { pointer-events: none; }
   color: var(--text);
   text-align: center;
   pointer-events: none;
+}
+
+/* Import failure toast (ui/io.js): dismissible floating warning banner visible
+   even when body.no-part hides #status. */
+.note.import-error,
+.import-error {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--topbar-h) + var(--chips-h, 0px) + 12px);
+  transform: translateX(-50%);
+  z-index: 6;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 9px 14px;
+  border: 1px solid color-mix(in srgb, #ffb454 65%, transparent);
+  border-radius: 8px;
+  background: var(--panel);
+  color: #f0dcc0;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  white-space: pre-line;    /* one line per file that didn't load */
+}
+.import-error:hover {
+  border-color: #ffb454;
+  background: var(--btn);
 }
 
 /* ---------- long-build spinner ---------- */
@@ -323,6 +352,39 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
 .menu-note { max-width: 200px; margin: 2px 6px 6px; color: var(--dim); font-size: 12px; line-height: 1.4; }
 .menu-note[hidden] { display: none; }
 .menu-note.warn { color: #ff6b6b; }
+#export-menu { min-width: 256px; }
+#export-menu .menu-note { max-width: 244px; }
+#export-menu button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 10px;
+  white-space: normal;
+}
+#export-menu .menu-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.3;
+}
+#export-menu .menu-badge {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, #59d98e 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, #59d98e 16%, transparent);
+  color: #6fcf8b;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+#export-menu .menu-sub {
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.35;
+}
+#export-menu button:hover .menu-sub,
+#export-menu button:focus-visible .menu-sub { color: var(--text); }
 /* Plugins menu (web/ui/plugins.js): the same dropped panel, wide enough for a
    row per plugin with its install note; scrolls when the window is short. */
 .plugins-wrap, .calibrate-wrap { position: relative; }
@@ -383,6 +445,17 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
   border-color: #ffb454;
   background: #ffb454;
   color: #06121f;
+}
+/* Active fins indicator: subtle green tint so Export's solid blue .primary leads. */
+#fins-toggle.on {
+  border-color: color-mix(in srgb, #59d98e 55%, transparent);
+  background: color-mix(in srgb, #59d98e 16%, var(--btn));
+  color: #8ee5b0;
+}
+#fins-toggle.on:hover {
+  border-color: #59d98e;
+  background: color-mix(in srgb, #59d98e 24%, var(--btn));
+  color: #b4f1cb;
 }
 
 .field { color: var(--dim); }
@@ -593,10 +666,18 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   border-radius: 6px;
   background: #171a20;
   display: flex;
-  align-items: baseline;
-  gap: 4px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 #receipt[hidden] { display: none; }
+#receipt .r-main {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 5px;
+}
 #r-grams {
   font-size: 20px;
   font-weight: 650;
@@ -604,6 +685,18 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   font-variant-numeric: tabular-nums;
 }
 #receipt .r-unit { color: var(--dim); font-size: 11px; }
+#receipt .r-sub {
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#receipt .r-delta {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#receipt .r-delta.save { color: #59d98e; }
+#receipt .r-delta.add { color: var(--dim); }
 /* The detail (methodology + the "20-45% less plastic" claim) lives behind this
    icon's tooltip -- long and repetitive to show every time, so it's opt-in. */
 #receipt .r-info {
@@ -1019,9 +1112,68 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   line-height: 1.35;
 }
 .over-warn:empty { display: none; }
+.over-warn .warn-msg { margin: 0; }
+.over-warn .fin-actions { margin-top: 6px; }
 /* Island starts (ui/islands.js): unsupported like amber, but a start in midair
    fails outright, so it takes the red of the overhangs and their cones. */
 .island-warn { border-left-color: #ff5a4d; color: #f3cdc8; }
+/* Actionable 1-click pills inside #status, #over-warn, #island-warn and #receipt. */
+.fin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  background: color-mix(in srgb, var(--panel) 80%, var(--btn));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--btn-line));
+  color: var(--text);
+  box-shadow: none;
+}
+.action-chip:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--btn));
+  color: var(--accent);
+}
+
+/* Unit-mismatch nudge (ui/scale.js): amber card matching .over-warn with
+   quick-fix action chips. */
+.unit-nudge {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.unit-nudge:empty { display: none; }
+.warn-msg { margin: 0; }
+.fin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.action-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, #ffb454 55%, var(--btn-line));
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.action-chip:hover {
+  border-color: #ffb454;
+  color: #ffb454;
+  background: var(--btn-hi);
+}
 
 /* ---------- view toolbar (ui/toolbar.js) ---------- */
 /* Bottom-left of the 3D view: badges fill in from the left; the open badge's
@@ -1148,11 +1300,13 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 .vb-pop .seg .btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
 
 #fps {
+  display: none;
   position: fixed;
   right: 14px; bottom: 12px;
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
+body.debug-fps #fps { display: block; }
 
 /* ---------- drop target ---------- */
 
@@ -1171,10 +1325,10 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 #drop.armed { background: color-mix(in srgb, var(--accent) 12%, var(--bg) 70%); }
 
 #drop .inner {
-  padding: 30px 38px;
+  padding: 28px 34px;
   border: 2px dashed var(--line);
   border-radius: 14px;
-  max-width: 34rem;
+  max-width: 37rem;
   text-align: left;
   /* a short phone under a wrapped bar can't fit it all: the card scrolls (drops
      are caught on the window, io.js, so this doesn't block them) */
@@ -1193,11 +1347,46 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-#drop .lede { margin: 0 0 16px; color: var(--text); }
+#drop .lede { margin: 0 0 14px; color: var(--text); }
+#drop .drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+#drop .empty .drop-actions {
+  justify-content: center;
+  margin: 0;
+}
+#drop .drop-guide {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 14px;
+}
+#drop .drop-diagram {
+  flex: 0 0 auto;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 80%, var(--bg));
+}
 #drop .steps {
   margin: 0 0 16px;
   padding-left: 1.25em;
   color: var(--dim);
+}
+#drop .drop-guide .steps {
+  margin: 0;
+  flex: 1 1 0;
+}
+@media (max-width: 600px) {
+  #drop .drop-guide { flex-direction: column; align-items: stretch; gap: 12px; }
+  #drop .drop-diagram { width: 100%; max-width: 240px; }
 }
 #drop .steps li { margin-bottom: 4px; }
 #drop .steps strong { color: var(--text); font-weight: 600; }
@@ -1244,10 +1433,44 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 .btn.gh svg { flex: none; }
 .btn.kofi { border-color: #ff8a5b; color: #ffb492; text-decoration: none; }
 .btn.kofi:hover { border-color: #ff8a5b; color: #06121f; background: #ff8a5b; }
-/* What's new: the card's changelog, written into index.html by web/changelog.js. The list
-   scrolls past about five lines so the card keeps its size as releases pile up. */
+/* What's new: the card's changelog, written into index.html by web/changelog.js.
+   Folded by default inside .whatsnew-fold so the landing card stays focused;
+   clicking expands the full scrollable release notes. */
+#drop .whatsnew-fold {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--dim);
+}
+#drop .whatsnew-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  user-select: none;
+}
+#drop .whatsnew-fold > summary::-webkit-details-marker { display: none; }
+#drop .whatsnew-fold > summary::before {
+  content: "";
+  flex: none;
+  width: 0; height: 0;
+  border-left: 4px solid var(--dim);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.12s;
+}
+#drop .whatsnew-fold[open] > summary::before { transform: rotate(90deg); }
+#drop .whatsnew-fold > summary .ver { color: var(--dim); font-weight: 400; }
+#drop .whatsnew-fold > summary:hover { color: var(--accent); }
 #drop .whatsnew { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+#drop .whatsnew-fold .whatsnew { margin: 8px 0 0; padding-top: 0; border-top: 0; }
 #drop .whatsnew h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text); }
+#drop .whatsnew-fold .whatsnew h2 { display: none; }
 #drop .whatsnew .ver { color: var(--dim); font-weight: 400; }
 #drop .whatsnew .list {
   max-height: 7.5em; overflow-y: auto; overscroll-behavior: contain; margin: 0 0 6px;
@@ -1380,7 +1603,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   left: 50%;
   bottom: 64px;
   transform: translateX(-50%);
-  z-index: 5;
+  z-index: 7;       /* over the export checklist, which stands in the same place */
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1401,6 +1624,62 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 }
 @media (max-width: 900px) and (min-width: 601px) {
   .fin-pick-bar { bottom: 116px; }
+}
+/* Post-export handoff checklist (ui/export.js): floats bottom-center above #viewbar. */
+.handoff {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: 66px;
+  transform: translateX(-50%);
+  width: min(380px, calc(100vw - 28px));
+  padding: 10px 12px 10px 14px;
+  border: 1px solid color-mix(in srgb, #59d98e 45%, var(--btn-line));
+  border-left: 3px solid #59d98e;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .48);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.handoff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.handoff-head strong {
+  color: #8ee5b0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.handoff-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--dim);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.handoff-close:hover { background: var(--btn-hi); color: var(--text); }
+#handoff-list {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--dim);
+}
+#handoff-list li { margin-bottom: 2px; }
+#handoff-list li:last-child { margin-bottom: 0; }
+#handoff-list strong { color: var(--text); font-weight: 600; }
+@media (max-width: 600px) {
+  .handoff { bottom: 60px; }
 }
 
 /* Models that collide (ui/arrange.js): under the plate tabs, red like the cells. */

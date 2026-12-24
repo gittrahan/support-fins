@@ -14,6 +14,8 @@
  *                    every frame of a gizmo drag.
  */
 
+import { isBuried } from './buried.js';
+
 export const BED_EPS = 0.35;          // mm; a face this close to the plate IS the bottom
 export const MIN_REGION_AREA = 12.0;  // mm^2; ignore slivers
 export const DEFAULT_THRESHOLD = 45;  // degrees from the plate
@@ -122,6 +124,7 @@ export function buildTopology(geometry) {
   const eSlot = new Int32Array(eCap).fill(-1);
   const ek = new Int32Array(nFaces * 6);
   const eFace = new Int32Array(nFaces * 3);
+  const eOdd = new Uint8Array(nFaces * 3);   // 1: an odd number of faces has met this edge
   let nEdges = 0;
   const adjA = [], adjB = [];
   for (let f = 0; f < nFaces; f++) {
@@ -132,14 +135,25 @@ export function buildTopology(geometry) {
       for (;;) {
         const e = eSlot[h];
         if (e < 0) {
-          eSlot[h] = nEdges; ek[nEdges * 2] = a; ek[nEdges * 2 + 1] = b; eFace[nEdges++] = f;
+          eSlot[h] = nEdges; ek[nEdges * 2] = a; ek[nEdges * 2 + 1] = b; eOdd[nEdges] = 1; eFace[nEdges++] = f;
           break;
         }
-        if (ek[e * 2] === a && ek[e * 2 + 1] === b) { adjA.push(eFace[e]); adjB.push(f); break; }
+        if (ek[e * 2] === a && ek[e * 2 + 1] === b) {
+          eOdd[e] ^= 1;
+          adjA.push(eFace[e]); adjB.push(f);
+          break;
+        }
         h = (h + 1) & (eCap - 1);
       }
     }
   }
+
+  // An edge an odd number of faces meet at borders a gap. An even count above 2 does
+  // not (two solids touching along an edge), and parity also survives the weld above
+  // folding a tiny face flat, which counting "not exactly 2" took for damage. The
+  // folded face's own zero-length edge is no edge.
+  let openEdges = 0;
+  for (let e = 0; e < nEdges; e++) if (eOdd[e] && ek[e * 2] !== ek[e * 2 + 1]) openEdges++;
 
   return {
     pos, nFaces, nrm, area,
@@ -148,6 +162,7 @@ export function buildTopology(geometry) {
     adjB: Int32Array.from(adjB),
     vertexCount: nVerts,
     edgeCount: nEdges,
+    meshHealth: { openEdges, watertight: openEdges === 0 },
     // scratch, reused across analyze() calls so a gizmo drag allocates nothing
     _zr: new Float64Array(nFaces * 3),
     _parent: new Int32Array(nFaces),
@@ -200,7 +215,8 @@ export function analyze(topo, thresholdDeg = DEFAULT_THRESHOLD, rot = IDENTITY3)
     if (h < BED_EPS) { onBed[f] = 1; bedArea += area[f]; continue; }
 
     const nzr = rot[2] * nrm[f * 3] + rot[5] * nrm[f * 3 + 1] + rot[8] * nrm[f * 3 + 2];
-    if (nzr < cut && !(bridged && bridged[f])) { over[f] = 1; overArea += area[f]; overFaceCount++; }
+    // (a face sunk into another solid of the part is no overhang: buried.js)
+    if (nzr < cut && !(bridged && bridged[f]) && !isBuried(topo, f)) { over[f] = 1; overArea += area[f]; overFaceCount++; }
   }
 
   // union-find over adjacent overhang faces

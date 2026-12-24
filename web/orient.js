@@ -174,6 +174,9 @@ export function suggestOrientations(topo, { top = 3, threshold = 45, onProgress,
   // pass 2: full fin build on the finalists, to measure real finnable coverage
   const finalists = scored.slice(0, nFinal);
   const built = finalists.map((s) => {
+    // analyze() writes its face masks into scratch arrays on `topo`, so pass 1's last
+    // pose overwrote this one's: analyse it again right before the build reads them.
+    analyze(topo, threshold, s.rot);
     const b = buildFins(topo, s.a, s.rot, { mode: 'prop', bedPad: true });
     tick(20);
     // buildFins reports `unserved` = overhang regions that took NO wall; coverage

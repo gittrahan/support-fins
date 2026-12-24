@@ -14,7 +14,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { scene, meshFrom, ifaceMaterial, clip, requestRender } from './scene.js';
 import {
-  removeMode, syncRemoveUI, cancelRemove, clearFinHover, clearSelectedFin, adoptFins, forgetFins,
+  removeMode, removedIds, syncRemoveUI, cancelRemove, clearFinHover, clearSelectedFin, adoptFins, forgetFins,
 } from './remove.js';
 import { updateReadout } from './readout.js';
 import { islands } from './islands.js';
@@ -22,7 +22,7 @@ import {
   drawnTris, drawnMesh, drawMaterial, drawShown, clearPreview, rebuildDrawn,
 } from './walls.js';
 import { finsVisible, finMode, autoLike } from './settings.js';
-import { part, topology, rotM3, lastResult, threshold, updateFit, setSmallHoleHighlight, setLiveTopology, shade } from './part.js';
+import { part, topology, rotM3, lastResult, threshold, updateFit, setSmallHoleHighlight, setCoverageHighlight, setLiveTopology, shade } from './part.js';
 import { setStepGrid, stepGate, stepping, syncStepUI, unstep } from './counterbores.js';
 import { scheduleParked } from './parkedbuild.js';
 import { liveStart, liveMessage, liveEnd, liveStopping, liveWalls } from './livebuild.js';
@@ -42,6 +42,15 @@ export function setFinTris(tris) {
   if (finMesh) { scene.remove(finMesh); finMesh.geometry.dispose(); }
   finTris = tris;
   finMesh = meshFrom(finTris, finMaterial, ifaceMaterial);
+  updateCoverage();
+}
+
+/** Shade the overhang the supports on screen reach (ui/part.js). Called whenever that
+ *  set changes: a build, a fin removed or restored, a drawn wall added or removed. */
+export function updateCoverage() {
+  // mid-rebuild the last build is another pose's or settings': shade nothing from it
+  // (refreshFins cleared it) until the new one lands
+  if (!finBusy && lastBuilt && currentBuild()) setCoverageHighlight(lastBuilt, buildSource.result, removedIds);
 }
 
 export const finMaterial = new THREE.MeshStandardMaterial({
@@ -360,7 +369,10 @@ function inline(opts) {
 }
 
 export function refreshFins() {
+  // a setting changed: the Suggest rows drop figures measured without it (suggest.js)
+  queueMicrotask(() => document.dispatchEvent(new Event('supportschange')));
   setSmallHoleHighlight(null);
+  setCoverageHighlight(null);
   scheduleParked();                    // the parked models follow the plate's settings
   if (!finsVisible || !lastResult || !topology) {
     // fins off: the part as modelled too -- the counterbore steps ride with the fins
