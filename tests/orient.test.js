@@ -8,6 +8,7 @@ import { WEB, assert, assertClose, blockTopo, tiltedBlockTopo, rotX } from './_u
 const { suggestOrientations, suggestStrengthPose, layerVerdict, loadAlignment } =
   await import(`${WEB}orient.js`);
 const { analyze } = await import(`${WEB}overhangs.js`);
+const { buildFins } = await import(`${WEB}fins.js`);
 
 const IDENT = rotX(0);   // as-loaded pose
 
@@ -125,7 +126,7 @@ Deno.test('suggestOrientations: a huge part ranks without fin builds', async () 
   const r = suggestOrientations(tilted, { top: 3, cheapAbove: 0 });
   assert(r.candidates.length > 0, 'no candidates');
   for (const c of r.candidates) {
-    assert(c.walls === null && c.coverage === null && c.volume === null && c.bore === null,
+    assert(c.walls === null && c.coverage === null && c.bareArea === null && c.volume === null && c.bore === null,
       `fin-build fields should be null: ${JSON.stringify(c)}`);
     assert(c.seating === 'unknown' && Number.isFinite(c.score) && c.rot.length === 9, 'malformed candidate');
   }
@@ -137,4 +138,30 @@ Deno.test('suggestOrientations: a huge part ranks without fin builds', async () 
   const seen = [];
   suggestOrientations(loadModel('torus'), { cheapAbove: 0, onProgress: (f) => seen.push(f) });
   assert(seen.length > 0 && Math.abs(seen.at(-1) - 1) < 1e-9, `progress ended at ${seen.at(-1)}`);
+});
+
+Deno.test('suggestOrientations: Pass 2 builds with mode auto, exposes bareArea, and counts fins', async () => {
+  const { loadModel } = await import('./_util.js');
+  const topo = loadModel('torus');
+  const { candidates } = suggestOrientations(topo, { top: 3, threshold: 45 });
+  assert(candidates.length >= 1, 'expected at least one candidate');
+  assert(candidates.some((c) => c.walls > 0), 'torus overhangs should produce walls in Pass 2');
+
+  for (const c of candidates) {
+    assert(Number.isFinite(c.bareArea) && c.bareArea >= 0, `expected finite bareArea >= 0, got ${c.bareArea}`);
+    const a = analyze(topo, 45, c.rot);
+    const b = buildFins(topo, a, c.rot, { mode: 'auto', bedPad: true });
+    assert(c.walls === b.fins.length, `walls (${c.walls}) should match Auto fins.length (${b.fins.length})`);
+    assertClose(c.bareArea, b.bare?.area ?? 0, 1e-6, 'bareArea should match Auto build bare.area');
+    assertClose(c.volume, b.volume ?? 0, 1e-6, 'volume should match Auto build volume');
+    const expectedScore = a.overArea
+      + (b.volume ?? 0) / 1000 * 6
+      + (b.bare?.area ?? 0) * 0.5
+      + a.size.z * 3
+      + Math.max(0, 300 - a.bedArea) * 0.5
+      + c.holes * 2
+      + c.bore * 5
+      + (c.seating === 'point' ? 1e6 : 0);
+    assertClose(c.score, expectedScore, 1e-6, 'score should reflect Auto plastic weight and bare overhang penalty');
+  }
 });
