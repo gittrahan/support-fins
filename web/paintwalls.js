@@ -130,9 +130,9 @@ function clipToBrush([u0, z0, u1, z1], c, ux, uy, vx, vy, dabs, r) {
 }
 /** A stretch a small brush left under the shortest wall is widened to it about its middle,
  *  as far as the painted faces' own row (`whole`) runs on. Only one the brush went down on
- *  (`us`, the dabs along the row): a sliver its rim caught stays too short. In place. */
+ *  (`us`, the dabs along the row): a sliver its rim caught stays too short. In place; true when it was. */
 function grow(run, whole, us, { minLen }) {
-  if (run[2] - run[0] >= minLen - 1e-9 || !us.some((u) => u >= run[0] - 0.05 && u <= run[2] + 0.05)) return;
+  if (run[2] - run[0] >= minLen - 1e-9 || !us.some((u) => u >= run[0] - 0.05 && u <= run[2] + 0.05)) return false;
   let lo = run[0], hi = run[2];
   for (let again = true; again;) {   // the faces that run on from it, edge to edge
     again = false;
@@ -143,13 +143,14 @@ function grow(run, whole, us, { minLen }) {
     }
   }
   const want = minLen + 0.05;
-  if (hi - lo < minLen) return;
+  if (hi - lo < minLen) return false;
   const a = Math.max(lo, Math.min((run[0] + run[2] - want) / 2, hi - want)), b = Math.min(hi, a + want);
   const z = (u) => {
     const s = whole.find((q) => u >= q[0] - 1e-6 && u <= q[2] + 1e-6);
     return s[1] + ((s[3] - s[1]) * (u - s[0])) / (s[2] - s[0]);
   };
   run.splice(0, 4, a, z(a), b, z(b));
+  return true;
 }
 /**
  * The walls that hold `faces` (indices into `tris`, the part in print space, 9 numbers
@@ -272,12 +273,14 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
         } else runs.push(s.slice());
       }
       const us = mine?.map((d) => d[0] * ux + d[1] * uy);
-      let end = -Infinity;
+      const full = runs.filter((q) => q[2] - q[0] >= cfg.minLen - 1e-9);
       for (const run of runs) {
-        if (mine) grow(run, whole, us, cfg);
+        // a widened one gives way to a stretch long enough by itself, and to one widened before it
+        if (mine && grow(run, whole, us, cfg)) {
+          if (full.some((q) => run[0] < q[2] + cfg.mergeGap && q[0] < run[2] + cfg.mergeGap)) { refused++; continue; }
+          full.push(run);
+        }
         const [u0, z0, u1, z1] = run;
-        if (u0 < end) continue;   // widened into the last one: that one holds this stretch
-        end = u1;
         stretch([u0 * ux + c * vx, u0 * uy + c * vy, z0], [u1 * ux + c * vx, u1 * uy + c * vy, z1]);
       }
     }
