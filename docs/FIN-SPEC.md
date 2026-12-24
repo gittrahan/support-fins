@@ -416,8 +416,8 @@ every wall is placed: the same walls, contact line, gap and tines as the flat bu
 ~5% more plastic in a bent wall. Beam arithmetic on the section, not a print: ~40x a flat
 0.6 mm sheet's stiffness across its thin side at 1.5 mm. **Printed 2026-12-23** (A1, 120 mm
 fins, `prototype/calibration/wavy/`): solid where the flat fin went bad partway up, but the
-ribbed one was a little better, so this stays off by default. The wave looks rough where it
-fades into the straight top.
+ribbed one was a little better, so this stays off by default. The waves didn't look their
+best where they go from waved to straight.
 
 | what | number | why |
 |---|---|---|
@@ -433,7 +433,8 @@ fades into the straight top.
 
 ## Tall-wall ribs (Brace tall walls) — `web/fins/tall.js`, `web/prop/brace.js`
 
-Not printed yet. A user: "you're definitely going to want some sort of bracing for fins
+Ribbed 120 mm walls printed 2026-12-23 (A1, `prototype/calibration/wavy/`): the best of the
+three kinds; the tall/ coupon is still to print. A user: "you're definitely going to want some sort of bracing for fins
 taller than 10cm or they wobble too much, maybe just a perpendicular fin." A wall is a
 1 mm sheet on a foot that stops at `footMax`, tied to the part only by its tines at the
 top. The rib is the Wall ribs' own triangle (below); only when and where are new. The
