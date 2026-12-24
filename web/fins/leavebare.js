@@ -11,6 +11,9 @@
  * A mark whose face isn't overhang this way up marks nothing (and comes back when
  * the part is turned back).
  *
+ * A mark carried over from a slicer's painted blocker (fins/blockers.js) has four
+ * more numbers, which keep it to the pose and the patch it was painted on.
+ *
  * The mask rides on the analysis as `result.leaveBare`; coverage.js classify gives
  * those faces the BARE class, which automaticTargets excludes like a small hole's
  * ceiling. Pure, no DOM: the page and the worker both import it.
@@ -99,9 +102,10 @@ export function markFaces(topo, marks) {
   });
 }
 
-/** Is `marks` a list of points (what opts.leaveBare takes)? */
+/** Is `marks` a list of marks (what opts.leaveBare takes)? A point, or a painted
+ *  blocker's seven numbers (fins/blockers.js). */
 export const validMarks = (marks) => Array.isArray(marks)
-  && marks.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite));
+  && marks.every((p) => Array.isArray(p) && (p.length === 3 || p.length === 7) && p.every(Number.isFinite));
 
 /**
  * Each overhang face's patch (the faces joined to it by shared edges, the same joins
@@ -128,10 +132,28 @@ export function overhangPatches(topo, over) {
 export function bareMask(topo, result, marks, patches = null) {
   if (!marks?.length) return null;
   const over = result.over;
-  const seeds = markFaces(topo, marks).filter((f) => f >= 0 && over[f]);
-  if (!seeds.length) return null;
+  const faces = markFaces(topo, marks);
+  if (!faces.some((f) => f >= 0 && over[f])) return null;
   const root = patches ?? overhangPatches(topo, over);
-  const roots = new Set(seeds.map((f) => root[f]));
+  const roots = new Set();
+  let areas = null;            // each patch's area, for a painted blocker's cap
+  faces.forEach((f, i) => {
+    if (f < 0 || !over[f]) return;
+    const m = marks[i];
+    if (m.length === 7) {
+      // painted blockers (fins/blockers.js): this way up, and no bigger a patch
+      const d = [m[3] - m[0], m[4] - m[1], m[5] - m[2]];
+      const dot = (d[0] * result.up[0] + d[1] * result.up[1] + d[2] * result.up[2]) / Math.hypot(...d);
+      if (!(dot > 0.9999)) return;
+      if (!areas) {
+        areas = new Map();
+        for (let g = 0; g < topo.nFaces; g++) if (root[g] >= 0) areas.set(root[g], (areas.get(root[g]) ?? 0) + topo.area[g]);
+      }
+      if (areas.get(root[f]) > m[6] * 1.001 + 0.01) return;
+    }
+    roots.add(root[f]);
+  });
+  if (!roots.size) return null;
   const mask = new Uint8Array(topo.nFaces);
   for (let f = 0; f < topo.nFaces; f++) if (root[f] >= 0 && roots.has(root[f])) mask[f] = 1;
   return mask;

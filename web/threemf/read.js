@@ -59,7 +59,7 @@ function parseModelXML(xml, strict = false, withComponents = false) {
   const items = [];            // { objectid, transform }
   const groups = new Map();    // material/colour group id -> ['#RRGGBB', ...]
   const codes = new Map();     // paint string -> its own copy, shared by every repeat
-  const blockerCodes = new Map(); // support-paint string -> contains blocker state (2)
+  const blockerCodes = new Map(); // support-paint string -> share of the face painted blocker (state 2)
   let unit = 'millimeter';
   let cur = null;              // object being filled
   let group = null;            // <basematerials>/<colorgroup> being filled
@@ -163,15 +163,17 @@ function parseModelXML(xml, strict = false, withComponents = false) {
           const v = a[name];
           if (!v) continue;
           const bk = name + ':' + v;
-          let isBlocker = blockerCodes.get(bk);
-          if (isBlocker === undefined) {
+          let share = blockerCodes.get(bk);
+          if (share === undefined) {
             try {
-              isBlocker = decodePaint(v, 2, { format: name === 'slic3rpe:custom_supports' ? 'prusa' : 'bambu' })
-                .some((leaf) => leaf.state === 2);
-            } catch { isBlocker = false; }
-            blockerCodes.set(bk, isBlocker);
+              // (leaf triangles are in the face's own (0,0) (1,0) (0,1) coordinates)
+              share = decodePaint(v, 2, { format: name === 'slic3rpe:custom_supports' ? 'prusa' : 'bambu' })
+                .reduce((sum, { state, triangle: [p, q, r] }) => (state !== 2 ? sum
+                  : sum + Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))), 0);
+            } catch { share = 0; }
+            blockerCodes.set(bk, share);
           }
-          if (isBlocker) (cur.blockers ??= [])[t] = 1;
+          if (share) (cur.blockers ??= [])[t] = share;
           break;
         }
         const pid = a.pid ?? cur.pid, pi = a.p1 ?? cur.pindex;
@@ -292,7 +294,7 @@ function emitObject(getPart, path, id, m, sink, seen, stats, role = null, roles 
     }
     const r = ranges ? ranges.find((v) => t / 3 >= v.first && t / 3 <= v.last) ?? role : role;
     if (r?.kind === 'ours') continue;              // our supports in the part (slicers.js)
-    const target = sink(r), { out, col, blockers } = target;
+    const target = sink(r), { out, col, blockers, shares } = target;
     if (components) record(r, target).sourceFaces.push(t / 3);
     if (!r) partTris++;
     const k = out.length / 9;
@@ -302,7 +304,7 @@ function emitObject(getPart, path, id, m, sink, seen, stats, role = null, roles 
       if (p) col.paint[k] = p;
       if (obj.rgb?.[t / 3]) col.rgb[k] = obj.rgb[t / 3];
     }
-    if (blockers && obj.blockers?.[t / 3]) blockers.push(k);
+    if (blockers && obj.blockers?.[t / 3]) { blockers.push(k); shares.push(obj.blockers[t / 3]); }
     for (const o of mirrored ? [o0, o2, o1] : [o0, o1, o2]) {
       const x = verts[o], y = verts[o + 1], z = verts[o + 2];
       if (m) {
@@ -455,7 +457,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
   const agg = { meshes: 0, skipped: 0, dropped: 0 };
   for (const [index, item] of roots.entries()) {
     if (buildIndex !== null && index !== buildIndex) continue;
-    const main = { out: [], col: { paint: [], rgb: [] }, blockers: [] };
+    const main = { out: [], col: { paint: [], rgb: [] }, blockers: [], shares: [] };
     const components = captureComponents ? [] : null;
     const extra = new Map();        // role -> { out }: one soup per non-printing part
     const sink = (role) => {
@@ -502,7 +504,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
       dropped: stats.dropped,
       bbox: bbox(positions),
       colors: col.paint.length || col.rgb.length ? col : null,
-      ...(main.blockers.length ? { supportBlockers: main.blockers } : {}),
+      ...(main.blockers.length ? { supportBlockers: main.blockers, supportBlockerShares: main.shares } : {}),
       extras: [...extra].filter(([, s]) => s.out.length)
         .map(([role, s]) => ({ kind: role.kind, name: role.name, settings: role.settings, positions: extraPositions.get(s) })),
       ...(components ? { components: componentInfo } : {}),

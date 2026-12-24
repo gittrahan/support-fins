@@ -25,8 +25,9 @@ import { clearPreview, syncDrawControls } from './walls.js';
 import { histPush } from './history.js';
 import { setMove } from './move.js';
 import { bareMask, overhangPatches } from '../fins/leavebare.js';
+import { blockerMarks } from '../fins/blockers.js';
 
-export let bareMarks = [];       // [[x, y, z]], points on the part in its own frame
+export let bareMarks = [];       // [[x, y, z]], points on the part in its own frame (7 numbers: fins/blockers.js)
 export let bareMode = false;     // armed: hover lights an overhang, click marks or unmarks it
 let refresh = () => {};          // rebuild the fins (ui/finbuild.js refreshFins, set by app.js)
 export function setBareRefresh(fn) { refresh = fn; }
@@ -171,64 +172,21 @@ export function restoreBare(marks) {
   if (bareMode) cancelBare();
 }
 
-const MAX_SEED_MARKS = 64;
-
 /**
- * Seed Leave bare marks from imported 3MF painted support blocker face indices
- * on `topology` (after setPart). Picks one representative face centroid per
- * connected overhang patch when lastResult is available, or per connected face
- * cluster otherwise, capped to keep bareMarks compact. Does not push undo history.
+ * Seed Leave bare from a 3MF's painted support blockers (`painted`: per face of the
+ * part setPart just loaded, the share of it painted). Only patches painted all over
+ * are carried (fins/blockers.js); returns { applied, skipped } patch counts. No undo
+ * entry: it is part of the load.
  */
-export function seedBareFromFaces(faceIndices) {
-  if (!topology || !faceIndices?.length) return 0;
-  const n = topology.nFaces;
-  const valid = [];
-  const seen = new Set();
-  for (const raw of faceIndices) {
-    const f = Math.trunc(raw);
-    if (f >= 0 && f < n && !seen.has(f)) { seen.add(f); valid.push(f); }
+export function seedBareFromBlockers(painted) {
+  if (!topology || !lastResult || painted.length !== topology.nFaces) return { applied: 0, skipped: 0 };
+  const { marks, skipped } = blockerMarks(topology, lastResult, painted);
+  if (marks.length) {
+    bareMarks = marks;
+    paintOverhangs();
+    if (finsVisible) refresh();
   }
-  if (!valid.length) return 0;
-
-  const pickByRoots = (roots, faces) => {
-    const groups = new Map();
-    for (const f of faces) {
-      const r = roots[f];
-      if (r < 0) continue;
-      const area = topology.area?.[f] ?? 1;
-      const g = groups.get(r);
-      if (!g) groups.set(r, { face: f, bestArea: area, totalArea: area });
-      else {
-        g.totalArea += area;
-        if (area > g.bestArea) { g.face = f; g.bestArea = area; }
-      }
-    }
-    return [...groups.values()]
-      .sort((a, b) => b.totalArea - a.totalArea)
-      .slice(0, MAX_SEED_MARKS)
-      .map((g) => g.face);
-  };
-
-  let reps = lastResult ? pickByRoots(patchesOf(lastResult), valid) : [];
-  if (!reps.length) {
-    const mask = new Uint8Array(n);
-    for (const f of valid) mask[f] = 1;
-    reps = pickByRoots(overhangPatches(topology, mask), valid);
-  }
-  if (!reps.length) return 0;
-
-  const P = topology.pos;
-  bareMarks = reps.map((f) => {
-    const o = f * 9;
-    return [
-      (P[o] + P[o + 3] + P[o + 6]) / 3,
-      (P[o + 1] + P[o + 4] + P[o + 7]) / 3,
-      (P[o + 2] + P[o + 5] + P[o + 8]) / 3,
-    ];
-  });
-  paintOverhangs();
-  if (finsVisible) refresh();
-  return bareMarks.length;
+  return { applied: marks.length, skipped };
 }
 
 // A live Full build (ui/lock.js) leaves it armed, unlike Remove fins (whose fins

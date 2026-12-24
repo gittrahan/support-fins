@@ -17,7 +17,7 @@ import { freePlate, currentPlate, returnTo, dropEmptyPlate, isBusy } from './pla
 import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
 import { setHistory } from './history.js';
 import { uiLocked } from './lock.js';
-import { seedBareFromFaces } from './leavebare.js';
+import { seedBareFromBlockers } from './leavebare.js';
 
 export let importNote = '';
 export let lastImportMeta = null;
@@ -51,8 +51,11 @@ export function renderImportNote() {
       '{n} negative parts not cut: they are not closed solids', m.uncut));
     if (m.extras) notes.push(tn('kept {n} modifier/support blocker for the 3MF export',
       'kept {n} modifiers/support blockers for the 3MF export', m.extras));
-    if (m.blockers) notes.push(tn('imported {n} painted support blocker as Leave bare',
-      'imported {n} painted support blockers as Leave bare', m.blockers));
+    if (m.blockers) notes.push(tn('imported {n} painted support blocker as Leave bare, for this way up',
+      'imported {n} painted support blockers as Leave bare, for this way up', m.blockers));
+    if (m.blockersSkipped) notes.push(tn('{n} painted support blocker not applied, so that overhang is supported as usual (Leave bare only takes a whole overhang)',
+      '{n} painted support blockers not applied, so those overhangs are supported as usual (Leave bare only takes a whole overhang)', m.blockersSkipped));
+    if (m.blockersCut) notes.push(t('painted support blockers not applied: cutting the negative parts changed the mesh'));
     if (m.unit && m.unit !== 'millimeter') notes.push(t('converted from {unit} to mm', { unit: m.unit }));
     if (m.session === 'restored') {
       notes.push(m.restored
@@ -92,9 +95,10 @@ export function setImportState(st) {
 /** The part was rescaled (ui/scale.js): the supports a saved session brought back
  *  are gone with it, so the note no longer says they were restored. */
 export function forgetSessionNote() {
-  if (!lastImportMeta?.session) return;
+  if (!lastImportMeta?.session && !lastImportMeta?.blockers) return;
   lastImportMeta.session = null;
   lastImportMeta.restored = null;
+  lastImportMeta.blockers = null;     // the marks start over at a new size, as walls do
   importNote = renderImportNote();
   el('s-import-note').textContent = importNote;
 }
@@ -131,17 +135,17 @@ function mergeObjectPositions(objs) {
   return all;
 }
 
-/** Merge per-object painted support blocker triangle indices, shifting offsets on multi-object merge. */
+/** The painted blockers of `objs` as one array per face of the merged part, each the
+ *  share of the face painted (null when none). */
 function mergeSupportBlockers(objs) {
-  const out = [];
+  if (!objs.some((o) => o.supportBlockers?.length)) return null;
+  const out = new Float32Array(objs.reduce((n, o) => n + o.positions.length / 9, 0));
   let off = 0;
   for (const o of objs) {
-    if (o.supportBlockers?.length) {
-      for (const idx of o.supportBlockers) out.push(idx + off);
-    }
+    o.supportBlockers?.forEach((f, i) => { out[off + f] = o.supportBlockerShares[i]; });
     off += o.positions.length / 9;
   }
-  return out.length ? out : null;
+  return out;
 }
 
 /**
@@ -300,6 +304,7 @@ async function parseModel(buffer) {
     cut: cuts.cut,
     uncut: cuts.uncut,
     why: cuts.why,
+    blockersCut: cuts.blockersCut,
     unit,
     session: own ? 'pending' : null,
   };
@@ -327,6 +332,8 @@ async function cutChosen(chosen) {
     for (const o of chosen) {
       const c = await cutNegatives(o);
       tally.cut += c.cut; tally.uncut += c.uncut; tally.why ||= c.why;
+      // a cut renumbers the faces: the paint no longer says where (said on import)
+      if (c.cut && o.supportBlockers) tally.blockersCut = true;
       tally.objects.push({ ...o, positions: c.positions, colors: c.colors,
         supportBlockers: c.cut ? null : o.supportBlockers });
     }
@@ -407,11 +414,11 @@ function afterLoad(geometry, name, beside = false) {
     lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
     restoredSession = !r.why;
   }
-  if (!restoredSession && geometry.userData.supportBlockers?.length) {
-    const seeded = seedBareFromFaces(geometry.userData.supportBlockers);
-    if (seeded && lastImportMeta) lastImportMeta.blockers = seeded;
+  if (!restoredSession && geometry.userData.supportBlockers) {
+    const { applied, skipped } = seedBareFromBlockers(geometry.userData.supportBlockers);
+    if (lastImportMeta) Object.assign(lastImportMeta, { blockers: applied, blockersSkipped: skipped });
   }
-  if (lastImportMeta && (s || lastImportMeta.blockers)) {
+  if (lastImportMeta && (s || lastImportMeta.blockers || lastImportMeta.blockersSkipped)) {
     importNote = renderImportNote();
     el('s-import-note').textContent = importNote;    // the load's report already ran
   }

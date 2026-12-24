@@ -110,3 +110,9 @@ Deno.test('3MF blockers: plain 3MF without blockers omits supportBlockers and ig
   assert(malformed.objects.length === 1);
   assertEquals(malformed.objects[0].supportBlockers, [1]);
 });
+
+Deno.test('3MF blockers: each face says how much of it is painted', async () => {
+  const r = await readThreeMF(await pack(modelWithTris(['paint_supports="8"', 'paint_supports="481"'])));
+  assertEquals(r.objects[0].supportBlockers, [0, 1]);
+  assertEquals(r.objects[0].supportBlockerShares, [1, 0.5]);   // half blocker, half enforcer
+});
