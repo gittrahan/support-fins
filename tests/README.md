@@ -386,6 +386,10 @@ another wall.
 `overlap.test.js` checks parts made of solids pushed into each other: no fin is built
 buried in them, and cavities, negative shells and open shells still read as open air.
 
+`buried.test.js` checks the readout on such parts: an underside wholly sunk into (or flush on)
+another solid is no overhang, and the sunk piece isn't called loose. A face partly in the open,
+a cavity's ceiling, a print-in-place gap and an open mesh stay red.
+
 `rounded_feet.test.js` checks inscribed corner arcs and overlapping segment joints,
 ordinary/squat/wedge/Sway bodies and interface contacts, clearance, removal ranges,
 opt-in-to-legacy reset and STL/component-3MF export on a synthetic metre-high post.

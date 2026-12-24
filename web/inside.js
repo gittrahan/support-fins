@@ -588,6 +588,13 @@ export function insidePart(topo, rot, offset, qx, qy, qz) {
   return !!grid.shells && inOverlap(topo.pos, grid, ox, oy, oz);
 }
 
+/** Does closed shell `shell` (shells.js) hold this point, in the mesh's own frame? Its
+ *  parity alone: a cavity in it is another shell. */
+export function shellHolds(topo, shell, x, y, z) {
+  const n = castAt(topo.pos, buildGrid(topo), x, y, z, null, shell);
+  return n > 0 && (n & 1) === 1;
+}
+
 /** crossingsAt, cast again a hair off while it lands on an edge. */
 function castAt(pos, grid, ox, oy, oz, hits, only) {
   let n = crossingsAt(pos, grid, ox, oy, oz, hits, only);

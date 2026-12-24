@@ -4,6 +4,7 @@
  * prototype/spike_overhangs.py); this is about whole pieces, and has no Python
  * twin.
  */
+import { solidsMeet } from './buried.js';
 import { BED_EPS, IDENTITY3 } from './overhangs.js';
 
 /**
@@ -20,7 +21,8 @@ import { BED_EPS, IDENTITY3 } from './overhangs.js';
  *
  * A piece counts as resting when a ray straight down from its lowest point meets
  * another piece within RESTS_ON (a stacked print-in-place part), or when it
- * reaches the plate (BED_EPS).
+ * reaches the plate (BED_EPS). So does one sunk into, or flush against, a piece that
+ * rests (buried.js): the slicer fuses the two.
  *
  * @returns [{ faces, lowest: [x, y, z], drop }] in the seated frame of `result`,
  *          `drop` = how far the lowest point hangs over whatever is below it
@@ -52,7 +54,7 @@ export function floatingPieces(topo, result, rot = IDENTITY3) {
   for (let f = 0; f < nFaces; f++) {
     const r = (root[f] = find(f));
     let g = pieces.get(r);
-    if (!g) pieces.set(r, (g = { faces: 0, lowest: null, vol: 0 }));
+    if (!g) pieces.set(r, (g = { faces: 0, face: f, lowest: null, vol: 0 }));
     g.faces++;
     const t = f * 9;
     for (let i = 0; i < 9; i += 3) {
@@ -100,7 +102,7 @@ export function floatingPieces(topo, result, rot = IDENTITY3) {
     }
   }
 
-  const out = [];
+  let loose = [];
   for (const [r, g] of lifted) {
     const [px, py, pz] = g.lowest;
     // highest surface of ANOTHER piece straight below the lowest point
@@ -119,7 +121,15 @@ export function floatingPieces(topo, result, rot = IDENTITY3) {
       if (z <= pz + 1e-6 && z > below) below = z;
     }
     const drop = below === -Infinity ? pz : pz - below;
-    if (drop > RESTS_ON) out.push({ faces: g.faces, lowest: g.lowest, drop });
+    if (drop > RESTS_ON) loose.push({ g, drop });
   }
-  return out;
+  // joined to a piece that rests, itself or through others
+  const hanging = new Set(loose.map((l) => l.g));
+  let front = [...pieces.values()].filter((g) => g.vol > 0 && !hanging.has(g));
+  while (loose.length && front.length) {
+    const joined = loose.filter((l) => front.some((h) => solidsMeet(topo, l.g.face, h.face)));
+    loose = loose.filter((l) => !joined.includes(l));
+    front = joined.map((l) => l.g);
+  }
+  return loose.map(({ g, drop }) => ({ faces: g.faces, lowest: g.lowest, drop }));
 }

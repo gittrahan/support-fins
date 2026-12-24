@@ -12,6 +12,7 @@
  *   - none of them is red enough for a fin (a region; an amber sliver gets none)
  *   - the surface climbing away from it doesn't join anything lower within one
  *     layer (a dimple in a steep wall prints on the layer below it)
+ *   - it isn't sunk into another solid of the part
  *   - no other part of the mesh is within GRACE in plan in the layer below
  *   - its cross-section one layer up is at least MIN_AREA
  * Checked against slicing the posed part every 0.2 mm and flagging each section
@@ -20,6 +21,8 @@
  * Pure mesh math (no DOM), so the engine can use it too. In print space: the part
  * posed by `rot` and seated by `res.offset` (analyze()'s result).
  */
+
+import { heldBySolid } from './buried.js';
 
 export const ISLAND = {
   layer: 0.2,      // mm; one layer: the band below a start a slicer prints it onto
@@ -110,6 +113,7 @@ export function findIslands(topo, res, rot, opts = {}) {
   const fz = (f) => [Z[vid[f * 3]], Z[vid[f * 3 + 1]], Z[vid[f * 3 + 2]]];
   const nzOf = (f) => rot[2] * nrm[f * 3] + rot[5] * nrm[f * 3 + 1] + rot[8] * nrm[f * 3 + 2];
 
+  const toPlate = [-rot[2], -rot[5], -rot[8]];   // print-space down, in the mesh's own frame
   const cands = [];
   for (const run of runs.values()) {
     const z0 = Z[run.verts[0]];
@@ -121,6 +125,8 @@ export function findIslands(topo, res, rot, opts = {}) {
     // (Matthew 2026-10-17: cone those too)
     for (const f of star) { if (res.kept[f]) red = true; down += area[f] * nzOf(f); }
     if (red || down >= 0) continue;
+    // sunk into another solid of the part, which the slicer fuses it to (buried.js)
+    if (heldBySolid(topo, star, (v) => find(v) === find(run.verts[0]), toPlate)) continue;
     cands.push({ run, z0, star });
   }
   if (!cands.length) return [];
