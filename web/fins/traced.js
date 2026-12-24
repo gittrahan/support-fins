@@ -447,6 +447,17 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
           props.length = n0; triangles.length = m0; tines = c0;
         }
       }
+      // A ledge under a short crossing can block every shift. When there's no room
+      // to split, turn only the middle row by 30 degrees. It keeps most of its reach
+      // across the bridge and goes through the same surface and clearance checks.
+      if (extra.midspan && depth === 0 && r.blockedAt && lenMm <= 2 * TRACED.minPiece) {
+        const n = props.length, cos = Math.cos(Math.PI / 6);
+        const dx = (p1[0] - p0[0]) * cos + (p1[1] - p0[1]) / 2;
+        const dy = (p1[1] - p0[1]) * cos - (p1[0] - p0[0]) / 2;
+        run(kind, (t) => [M[0] + dx * (t - 0.5), M[1] + dy * (t - 0.5)], L,
+          { ...extra, shifted: true, clearStep: true });
+        if (props.length > n) return;
+      }
     }
     if (!extra.shifted && r.blockedAt && depth < 6 && lenMm > 2 * TRACED.minPiece) {
       let bt = t0, bd = Infinity;
@@ -550,7 +561,8 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
       const on = A.filter((_, idx) => Math.abs(C[idx] - off) < 1.5);
       if (!on.length) continue;
       const a0 = mn(on) - O, a1 = mx(on) + O;
-      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0, { toWalls: !!S.h?.level });
+      const midspan = k >= 2 && i === Math.floor(k / 2);
+      run('fin', (t) => { const s = a0 + (a1 - a0) * t; return [s * ux + off * vx, s * uy + off * vy]; }, a1 - a0, { toWalls: !!S.h?.level, midspan });
     }
     // in-between fins: half a step between two fins, only along stretches where they run
     // more than infillDeg off downhill -- across a slope the gap along its level line is
