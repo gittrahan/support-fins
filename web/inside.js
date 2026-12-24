@@ -590,8 +590,9 @@ export function insidePart(topo, rot, offset, qx, qy, qz) {
 
 /**
  * Is a mesh-frame point in material, with one of the closed shells `solids` (shells.js)
- * holding it? insidePart's answer, read from the closed shells alone: a stray open face
- * beside the part can't turn a cavity into material. No readable cast: no.
+ * holding it? insidePart's answer, but only where the ray meets closed shells alone: an
+ * open face on its way may be a cavity's broken wall or a stray, and then nothing is
+ * claimed. No readable cast: no.
  */
 export function heldByShells(topo, solids, x, y, z) {
   const grid = buildGrid(topo), { shells } = grid, hits = [];
@@ -599,7 +600,8 @@ export function heldByShells(topo, solids, x, y, z) {
   const odd = new Set();
   for (const f of hits) {
     const s = shells.of[f];
-    if (s >= 0 && !odd.delete(s)) odd.add(s);
+    if (s < 0) return false;
+    if (!odd.delete(s)) odd.add(s);
   }
   if (!solids.some((s) => odd.has(s))) return false;
   // one solid, or solids none of which can be another's cavity: no more to ask

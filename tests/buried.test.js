@@ -125,3 +125,24 @@ Deno.test('buried: a slot under a big face keeps it red', () => {
     assert(red(t) === 90000, `${red(t)} mm2`);
   }
 });
+
+Deno.test('buried: a cavity with a hole in its own mesh hides nothing inside it', () => {
+  const hollow = [block(-20, 20, -20, 20, 0, 40), flip(block(-10, 10, -10, 10, 10, 30))];
+  const under = (t) => { const r = analyze(t, 45, I); let a = 0; for (let f = 0; f < t.nFaces; f++) if (r.over[f] && t.pos[f * 9 + 2] === 20) a += t.area[f]; return Math.round(a); };
+  const peg = block(18, 40, -5, 5, 0, 20);
+  for (let miss = 0; miss < 12; miss++) {
+    const v = Array.from(hollow[1]); v.splice(miss * 9, 9);
+    // at three places, one of them level with the hole
+    for (const y of [-6, 0, 5]) for (const top of [24, 45]) {
+      assert(under(topoOf(hollow[0], v, block(-3, 1, y - 2, y + 2, 20, top), peg)) === 16, `void without triangle ${miss}, y ${y}`);
+    }
+  }
+});
+
+Deno.test('buried: a face too big to read is not taken for a join', () => {
+  // a 700 mm ramp, and a box clear above its slope but inside its bounds
+  const L = 700, H = 60, a = [0, 0, 0], b = [L, 0, 0], c = [L, 0, H], d = [0, L, 0], e = [L, L, 0], g = [L, L, H];
+  const ramp = [a, b, c, d, g, e, a, d, e, a, e, b, b, e, g, b, g, c, a, c, g, a, g, d].flat();
+  const t = topoOf(ramp, block(300, 320, 300, 320, 40, 55));
+  assert(red(t) === 400 && loose(t) === 1, `${red(t)} red, ${loose(t)} loose`);
+});
