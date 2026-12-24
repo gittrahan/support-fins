@@ -33,7 +33,6 @@ export let currentLang = initialLang();
 if (!SUPPORTED_LANGS[currentLang]) currentLang = 'en';
 if (typeof document !== 'undefined' && document.documentElement) {
   document.documentElement.lang = currentLang;
-  document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
 }
 
 export const norm = (s) => (s || '')
@@ -45,6 +44,17 @@ export const norm = (s) => (s || '')
   .trim();
 
 const normalized = (dict) => Object.fromEntries(Object.entries(dict).map(([k, v]) => [norm(k), v]));
+
+/** Said when a language's file doesn't arrive, so it can't come from that file. */
+export const LOAD_FAILED = {
+  de: 'Die deutsche Übersetzung konnte nicht geladen werden, daher ist die Seite auf Englisch. Zum erneuten Versuch neu laden.',
+  nl: 'De Nederlandse vertaling kon niet worden geladen, dus de pagina is in het Engels. Laad opnieuw om het nog eens te proberen.',
+  pt: 'Não foi possível carregar a tradução em português, por isso a página está em inglês. Recarregue para tentar novamente.',
+  zh: '中文翻译加载失败，页面显示为英文。刷新页面可重试。',
+  ar: 'تعذّر تحميل الترجمة العربية، لذا تظهر الصفحة بالإنجليزية. أعد تحميل الصفحة للمحاولة مرة أخرى.',
+};
+/** The last failure's message, for a listener that starts after it. */
+export let loadFailure = null;
 
 const DICTIONARIES = {};
 const pendingLoads = new Map();
@@ -59,7 +69,14 @@ async function loadDictionary(lang) {
         DICTIONARIES[lang] = dict;
         return dict;
       })
-      .catch(() => null)
+      .catch((err) => {
+        console.warn(`translation "${lang}" failed to load`, err);
+        loadFailure = LOAD_FAILED[lang];
+        if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('languagefail', { detail: { message: loadFailure } }));
+        }
+        return null;
+      })
       .finally(() => pendingLoads.delete(lang));
     pendingLoads.set(lang, p);
   }
@@ -141,7 +158,6 @@ export async function setLanguage(lang) {
   setStoredLang(lang);
   if (typeof document !== 'undefined' && document.documentElement) {
     document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }
   if (lang !== 'en') {
     await loadDictionary(lang);
