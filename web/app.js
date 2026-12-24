@@ -38,7 +38,6 @@ import './ui/navigation.js';
 import './ui/camviews.js';
 import { syncViewCube } from './ui/viewcube.js';
 import './ui/scale.js';
-import './ui/clearnotes.js';
 import { updateReadout } from './ui/readout.js';
 import {
   drawnWalls, drawnTris, drawStart, selectedWall, drawActive, sizeMarkers, clearPreview,
@@ -55,6 +54,7 @@ import { gizmo, hoverFace, layActive, cancelLay, layHover, layClick, ringPressTu
 import { planeBusy, renderGhost } from './ui/section.js';
 import { moveActive } from './ui/move.js';
 import './ui/paint.js';
+import './ui/clearnotes.js';
 import { watchTaps } from './ui/tap.js';
 
 // Leave bare rebuilds the fins on a mark, and is exclusive with Remove fins
