@@ -414,7 +414,10 @@ and gets ribs at the plate. Only these numbers are new; the rest are the wall's 
 Not from the video. A straight wall's body bent into a sine, like corrugated card, once
 every wall is placed: the same walls, contact line, gap and tines as the flat build, for
 ~5% more plastic in a bent wall. Beam arithmetic on the section, not a print: ~40x a flat
-0.6 mm sheet's stiffness across its thin side at 1.5 mm. **Not print-tested yet.**
+0.6 mm sheet's stiffness across its thin side at 1.5 mm. **Printed 2026-12-23** (A1, 120 mm
+fins, `prototype/calibration/wavy/`): solid where the flat fin went bad partway up, but the
+ribbed one was a little better, so this stays off by default. The wave looks rough where it
+fades into the straight top.
 
 | what | number | why |
 |---|---|---|
