@@ -14,7 +14,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { scene, meshFrom, ifaceMaterial, clip, requestRender } from './scene.js';
 import {
-  removeMode, syncRemoveUI, cancelRemove, clearFinHover, adoptFins, forgetFins,
+  removeMode, syncRemoveUI, cancelRemove, clearFinHover, clearSelectedFin, adoptFins, forgetFins,
 } from './remove.js';
 import { updateReadout } from './readout.js';
 import { islands } from './islands.js';
@@ -497,6 +497,7 @@ function applyBuilt(built) {
  */
 /** Grey the fins while a drag is in flight, so nothing on screen is a lie. */
 export function markFinsStale() {
+  clearSelectedFin();   // its amber overlay is the old pose's
   cancelInspection();
   syncSupportFindings(null);
   for (const m of [finMesh, padMesh, drawnMesh]) if (m) for (const mat of [m.material].flat()) mat.opacity = 0.25;

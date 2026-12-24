@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { el } from './dom.js';
 import { scene, renderer, camera, raycaster, pointer, meshFrom, clip, MODEL } from './scene.js';
 import { keptHit } from './section.js';
+import { inFront, selectionKind } from './select.js';
 import { setGizmo } from './pose.js';
 import { part, updateFit } from './part.js';
 import { finsVisible, autoLike, drawAugment, setDrawAugment, syncAugmentUI } from './settings.js';
@@ -109,6 +110,8 @@ function pickFin(ev) {
   raycaster.setFromCamera(pointer, camera);
   const hit = keptHit(raycaster.intersectObject(finMesh, false));
   if (!hit || hit.faceIndex == null) return null;
+  // the part is cast only on a fin hit: it is the slow one, and this runs per pointer move
+  if (!inFront(hit, part ? keptHit(raycaster.intersectObject(part, false)) : null)) return null;
   const fi = triToFin[hit.faceIndex];
   return fi != null ? finRecords[fi] : null;
 }
@@ -163,6 +166,11 @@ onLockChange((locked) => {
   if (selectedFin) clearSelectedFin();
 });
 
+/** A click here would select an auto fin (so it is not the brace tool's). */
+export const finUnder = (ev) => finsVisible && autoLike() && !removeMode && !!pickFin(ev);
+
+const claimFin = selectionKind('fin', () => clearSelectedFin());
+
 export const hasSelectedFin = () => !!selectedFin;
 
 /** Clear direct-click fin selection, overlay mesh, and floating action chip. */
@@ -188,6 +196,7 @@ export function clickSelectFin(ev) {
       return true;
     }
     clearSelectedFin();
+    claimFin();
     selectedFin = rec;
     selectedFinMesh = meshFrom(finTrisForRecord(rec), selectedFinMaterial);
     selectedFinMesh?.layers.disable(MODEL);
