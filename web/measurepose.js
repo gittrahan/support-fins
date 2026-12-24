@@ -64,8 +64,9 @@ export function measurePose(topo, rot, { threshold = 45, figures }) {
   if (stepBores && findCounterbores(topo, result, posed,
     { levels: opts.levels, layerHeight: opts.layerHeight }).length) return null;
   const built = buildFins(topo, result, posed, { ...opts, diagnostics: null });
-  // Draw places no walls of its own: a click there adds only the pad
-  let walls = 0, tris = [];
+  // Draw places no walls of its own: a click there adds only the pad, and how many
+  // the pose needs isn't known (null: the row shows no count)
+  let walls = null, tris = [];
   if (opts.mode !== 'draw') {
     const records = assignKeys((built.fins ?? []).map((f) => ({ ...f })));
     const gone = new Set(matchRemoved(records, new Set(removed)).keys());

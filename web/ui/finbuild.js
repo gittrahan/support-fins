@@ -342,6 +342,8 @@ function inline(opts) {
 }
 
 export function refreshFins() {
+  // a setting changed: the Suggest rows drop figures measured without it (suggest.js)
+  queueMicrotask(() => document.dispatchEvent(new Event('supportschange')));
   setSmallHoleHighlight(null);
   scheduleParked();                    // the parked models follow the plate's settings
   if (!finsVisible || !lastResult || !topology) {
