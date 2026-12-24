@@ -11,6 +11,7 @@
  *   - the GitHub new-issue link: the coverage-report form, filled in from it. No
  *     mesh goes in the link; the form asks for the file and a screenshot.
  */
+import { meshVolumeMM3 } from './measurepose.js';
 import { analyze, buildTopology } from './overhangs.js';
 import { buildFins } from './fins.js';
 import { scaleAbout } from './scale.js';
@@ -100,18 +101,21 @@ export function replayReport(pos, rep) {
  * The numbers a report leads with, from a build and its analysis: what was placed,
  * and what is still bare (the readout's own figures, ui/readout.js).
  */
-export function reportCoverage(built, res) {
+export function reportCoverage(built, res, { addedMm3, density = 1.24 } = {}) {
   const ba = built.bare, fl = built.fill;
   const n = (v) => (Number.isFinite(v) ? Math.round(v) : undefined);
-  const hasVol = Number.isFinite(built?.volume) && built.volume > 0;
+  // everything the supports add, as the receipt weighs it: the page passes what it
+  // shows (hand-drawn walls in, removed fins out); a replay has the build and its pad
+  const added = addedMm3 ?? meshVolumeMM3([...(built.triangles ?? []), ...(built.padTriangles ?? [])]);
+  const hasVol = Number.isFinite(added) && added > 0;
   return {
     overhangs: res.regions.length,
     supports: built.fins.length,
     braces: built.braceCount, props: built.propCount, tines: built.tines,
     swayBraces: built.sway?.count,
     ...(hasVol ? {
-      supportVolumeMm3: Math.round(built.volume),
-      supportGrams: Math.round(built.volume * 1.24 / 100) / 10,
+      supportVolumeMm3: Math.round(added),
+      supportGrams: Math.round(added * density / 100) / 10,
     } : {}),
     bareArea: n(ba?.area), redArea: n(ba?.total),
     barePct: ba?.total ? Math.round(100 * ba.area / ba.total) : undefined,
