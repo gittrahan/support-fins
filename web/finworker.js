@@ -15,8 +15,15 @@
 import { buildFins, inspectFins } from './fins.js';
 import { liveProgress } from './fins/progress.js';
 
+let cachedTopo = null, cachedTopoId = 0; // resident topology (keeps _insideGrid warm across rebuilds)
 let inspection = null; // one completed request, released after inspection/supersession
 self.onmessage = (e) => {
+  if (e.data.type === 'setTopology') {
+    cachedTopo = e.data.topology;
+    cachedTopoId = e.data.topoId;
+    inspection = null;
+    return;
+  }
   if (e.data.type === 'inspect') {
     const request = inspection;
     inspection = null;
@@ -26,16 +33,27 @@ self.onmessage = (e) => {
     catch (error) { self.postMessage({ id, inspectionError: String(error?.stack || error) }); }
     return;
   }
-  const { id, topology, result, rot, opts } = e.data;
+  const { id, topoId, topology, result, rot, opts } = e.data;
   inspection = null;
+  let topo;
+  if (topology) {
+    topo = topology;
+    if (topoId) { cachedTopo = topology; cachedTopoId = topoId; }
+  } else {
+    topo = topoId && topoId === cachedTopoId ? cachedTopo : null;
+  }
+  if (!topo) {
+    self.postMessage({ id, error: 'Topology not cached in worker' });
+    return;
+  }
   try {
     // A live Full build (ui/livebuild.js): its walls and bar posted as they go
     // (fins/progress.js), the triangles transferred, not copied
     const progress = opts.live ? liveProgress(opts, (m) => self.postMessage({ id, progress: m }, m.tris ? [m.tris.buffer] : []))
       : undefined;
-    const built = buildFins(topology, result, rot, { ...opts, progress, diagnostics: null });
+    const built = buildFins(topo, result, rot, { ...opts, progress, diagnostics: null });
     if (opts.diagnostics && opts.tunables?.tineDir !== 'vertical'
-        && ['auto', 'full', 'stabilize'].includes(opts.mode)) inspection = { id, topology, result, rot, opts, built };
+        && ['auto', 'full', 'stabilize'].includes(opts.mode)) inspection = { id, topology: topo, result, rot, opts, built };
     self.postMessage({ id, built });
   } catch (err) {
     // Report rather than die silently -- the main thread falls back to an inline

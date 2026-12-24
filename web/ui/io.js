@@ -17,6 +17,7 @@ import { freePlate, currentPlate, returnTo, dropEmptyPlate, isBusy } from './pla
 import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
 import { setHistory } from './history.js';
 import { uiLocked } from './lock.js';
+import { seedBareFromFaces } from './leavebare.js';
 
 export let importNote = '';
 export let lastImportMeta = null;
@@ -50,6 +51,8 @@ export function renderImportNote() {
       '{n} negative parts not cut: they are not closed solids', m.uncut));
     if (m.extras) notes.push(tn('kept {n} modifier/support blocker for the 3MF export',
       'kept {n} modifiers/support blockers for the 3MF export', m.extras));
+    if (m.blockers) notes.push(tn('imported {n} painted support blocker as Leave bare',
+      'imported {n} painted support blockers as Leave bare', m.blockers));
     if (m.unit && m.unit !== 'millimeter') notes.push(t('converted from {unit} to mm', { unit: m.unit }));
     if (m.session === 'restored') {
       notes.push(m.restored
@@ -126,6 +129,19 @@ function mergeObjectPositions(objs) {
   let off = 0;
   for (const o of objs) { all.set(o.positions, off); off += o.positions.length; }
   return all;
+}
+
+/** Merge per-object painted support blocker triangle indices, shifting offsets on multi-object merge. */
+function mergeSupportBlockers(objs) {
+  const out = [];
+  let off = 0;
+  for (const o of objs) {
+    if (o.supportBlockers?.length) {
+      for (const idx of o.supportBlockers) out.push(idx + off);
+    }
+    off += o.positions.length / 9;
+  }
+  return out.length ? out : null;
 }
 
 /**
@@ -250,6 +266,8 @@ async function parseModel(buffer) {
   // the part's painted/material colours, by triangle, for the 3MF export (#236);
   // the triangles keep their order all the way there
   geometry.userData.colors = mergeColors(cuts.objects);
+  const blockers = mergeSupportBlockers(cuts.objects);
+  if (blockers) geometry.userData.supportBlockers = blockers;
   // A slicer's own parts go back out in the 3MF export, beside the part AS THE FILE
   // HAD IT: the slicer makes the cut again, so moving or deleting a negative part
   // there does what it says, and no paint is lost to the cut (#104).
@@ -309,7 +327,8 @@ async function cutChosen(chosen) {
     for (const o of chosen) {
       const c = await cutNegatives(o);
       tally.cut += c.cut; tally.uncut += c.uncut; tally.why ||= c.why;
-      tally.objects.push({ ...o, positions: c.positions, colors: c.colors });
+      tally.objects.push({ ...o, positions: c.positions, colors: c.colors,
+        supportBlockers: c.cut ? null : o.supportBlockers });
     }
   } finally {
     spinner.classList.remove('show');
@@ -379,14 +398,23 @@ function afterLoad(geometry, name, beside = false) {
   const rejoin = () => (others ? setHistory(others) : beside && joinPlate());
   setPart(geometry, name);
   rejoin();
-  if (!s || !lastImportMeta) return;
-  let r = { why: 'unreadable' };
-  try { r = restoreSession(s, beside); } catch (err) { console.error(err); }
-  rejoin();
-  lastImportMeta.restored = r.n ?? null;
-  lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
-  importNote = renderImportNote();
-  el('s-import-note').textContent = importNote;    // the load's report already ran
+  let restoredSession = false;
+  if (s && lastImportMeta) {
+    let r = { why: 'unreadable' };
+    try { r = restoreSession(s, beside); } catch (err) { console.error(err); }
+    rejoin();
+    lastImportMeta.restored = r.n ?? null;
+    lastImportMeta.session = r.why ?? (beside ? 'beside' : 'restored');
+    restoredSession = !r.why;
+  }
+  if (!restoredSession && geometry.userData.supportBlockers?.length) {
+    const seeded = seedBareFromFaces(geometry.userData.supportBlockers);
+    if (seeded && lastImportMeta) lastImportMeta.blockers = seeded;
+  }
+  if (lastImportMeta && (s || lastImportMeta.blockers)) {
+    importNote = renderImportNote();
+    el('s-import-note').textContent = importNote;    // the load's report already ran
+  }
 }
 
 /** Load `file` onto the plate being edited: in place of its model, or with `add`

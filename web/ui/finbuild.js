@@ -86,6 +86,14 @@ export function activeWalls() {
 // been superseded, and if a Worker can't be created (e.g. the page was opened
 // from file://) it falls back to building inline.
 let finWorker;               // undefined = not tried yet, null = unavailable, else a Worker
+let workerTopoId = 0;        // topoId currently resident in finWorker (0 = none)
+const topoIds = new WeakMap();
+let nextTopoId = 1;
+const topoIdOf = (topo) => {
+  let id = topoIds.get(topo);
+  if (!id) topoIds.set(topo, (id = nextTopoId++));
+  return id;
+};
 let finGen = 0;              // bumped per request; a reply with a stale id is ignored
 let finT0 = 0;               // start time of the in-flight build, for the readout timing
 let lastOpts = null;
@@ -245,7 +253,7 @@ function makeFinWorker() {
       updateReadout(lastBuilt);
     }
     inspectionBusy = false;
-    finWorker = null; finBusy = false; clearSpinner(); liveEnd();
+    finWorker = null; workerTopoId = 0; finBusy = false; clearSpinner(); liveEnd();
     if (dropped) refreshFins();
   };
   return w;
@@ -267,7 +275,7 @@ function supersedeBuild() {
   cancelInspection();
   finGen++;
   buildSource = null;
-  if (finBusy && finWorker) { finWorker.terminate(); finWorker = undefined; }
+  if (finBusy && finWorker) { finWorker.terminate(); finWorker = undefined; workerTopoId = 0; }
   finBusy = false;
   liveEnd();
 }
@@ -275,7 +283,7 @@ function supersedeBuild() {
 function cancelInspection() {
   cancelAnimationFrame(inspectionFrame); clearTimeout(inspectionTimer);
   inspectionFrame = inspectionTimer = null;
-  if (inspectionBusy && finWorker) { finWorker.terminate(); finWorker = undefined; }
+  if (inspectionBusy && finWorker) { finWorker.terminate(); finWorker = undefined; workerTopoId = 0; }
   inspectionBusy = false;
 }
 
@@ -315,17 +323,26 @@ function hideStale() {
  * (fins/progress.js stopOpts) -- the same walls, a complete build. It lands as any
  * build does, and its readout says it stopped.
  */
+function postWorkerBuild(worker, id, topo, result, rot, opts) {
+  const topoId = topoIdOf(topo);
+  if (workerTopoId !== topoId) {
+    worker.postMessage({ type: 'setTopology', topoId, topology: workerTopology(topo) });
+    workerTopoId = topoId;
+  }
+  worker.postMessage({ id, topoId, result, rot, opts });
+}
+
 function stopLive() {
   if (!finBusy || !currentBuild()) return;
   const opts = stopOpts(lastOpts, liveWalls());
   liveStopping();
   finGen++;
-  if (finWorker) { finWorker.terminate(); finWorker = undefined; }
+  if (finWorker) { finWorker.terminate(); finWorker = undefined; workerTopoId = 0; }
   lastOpts = opts;
   const worker = getFinWorker();
   if (!worker) { finBusy = false; inline(opts); return; }
   try {
-    worker.postMessage({ id: finGen, topology: workerTopology(topology), result: lastResult, rot: rotM3.elements, opts });
+    postWorkerBuild(worker, finGen, topology, lastResult, rotM3.elements, opts);
   } catch {
     finBusy = false;
     inline(opts);
@@ -338,6 +355,7 @@ function inline(opts) {
   // No retained worker build exists after fallback.
   if (finWorker) finWorker.terminate();
   finWorker = null;
+  workerTopoId = 0;
   try { applyBuilt(buildFins(topology, lastResult, rotM3.elements, { ...opts, diagnostics: null })); } finally { liveEnd(); }
 }
 
@@ -394,13 +412,14 @@ export function refreshFins() {
   // a CLOSURE (`cell`) which structured-clone cannot copy. The grid only exists
   // once something has queried the part on the main thread -- which Suggest
   // orientation does -- so before that postMessage(topology) worked and after it
-  // threw DataCloneError, leaving the build wedged. Send a shallow copy without
-  // the cache (the worker rebuilds its own grid), and if a clone ever fails
-  // anyway, build inline so the UI can never get stuck waiting on a reply.
-  const topoMsg = workerTopology(topology);
+  // threw DataCloneError, leaving the build wedged. postWorkerBuild sends a shallow
+  // copy without the cache once per topology (setTopology) and subsequent rebuilds
+  // send only { id, topoId, result, rot, opts }, keeping the worker's own
+  // _insideGrid warm. If a clone ever fails anyway, build inline so the UI can
+  // never get stuck waiting on a reply.
   try {
-    worker.postMessage({ id: finGen, topology: topoMsg, result: lastResult, rot: rotM3.elements,
-                         opts: live ? { ...lastOpts, live: true } : lastOpts });
+    postWorkerBuild(worker, finGen, topology, lastResult, rotM3.elements,
+                    live ? { ...lastOpts, live: true } : lastOpts);
   } catch (err) {
     console.warn('support worker postMessage failed; building inline', err);
     finBusy = false;

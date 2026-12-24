@@ -1,6 +1,7 @@
 import { unzip } from '../zip.js';
 import { filamentPainter } from '../paintcode.js';
-import { ON_PART, PAINT_ATTRS, REL_3DMODEL, SESSION_PART, attrLocal, compose, local, parseMatrix, partName, scanXML } from './common.js';
+import { decodePaint } from '../paint-tree.js';
+import { ON_PART, PAINT_ATTRS, SUPPORT_PAINT_ATTRS, REL_3DMODEL, SESSION_PART, attrLocal, compose, local, parseMatrix, partName, scanXML } from './common.js';
 import { addPrusa3Parts, bambuComponentSettings, parseBambuConfig, parsePrusaConfig, stripExt } from './slicers.js';
 import { createMaterialReader } from './materials.js';
 
@@ -58,6 +59,7 @@ function parseModelXML(xml, strict = false, withComponents = false) {
   const items = [];            // { objectid, transform }
   const groups = new Map();    // material/colour group id -> ['#RRGGBB', ...]
   const codes = new Map();     // paint string -> its own copy, shared by every repeat
+  const blockerCodes = new Map(); // support-paint string -> contains blocker state (2)
   let unit = 'millimeter';
   let cur = null;              // object being filled
   let group = null;            // <basematerials>/<colorgroup> being filled
@@ -112,7 +114,7 @@ function parseModelXML(xml, strict = false, withComponents = false) {
           throw new Error('duplicate or invalid mesh object ID');
         }
         cur = { type: a.type || 'model', name: a.name || '', verts: [], tris: [], components: [],
-                pid: a.pid, pindex: a.pindex, paint: null, rgb: null };
+                pid: a.pid, pindex: a.pindex, paint: null, rgb: null, blockers: null };
         if (withComponents) cur.source = { attributes: { ...a }, vertices: cur.verts,
           indices: cur.tris, triangleAttributes: [], properties, modelAttributes };
         objects.set(String(a.id), cur);
@@ -154,6 +156,22 @@ function parseModelXML(xml, strict = false, withComponents = false) {
           let own = codes.get(v);
           if (own === undefined) codes.set(v, own = { name, v: (' ' + v).slice(1) });
           (cur.paint ??= [])[t] = own;
+          break;
+        }
+        // Painted support blockers (state 2 in Bambu/Orca paint_supports or PrusaSlicer slic3rpe:custom_supports).
+        for (const name of SUPPORT_PAINT_ATTRS) {
+          const v = a[name];
+          if (!v) continue;
+          const bk = name + ':' + v;
+          let isBlocker = blockerCodes.get(bk);
+          if (isBlocker === undefined) {
+            try {
+              isBlocker = decodePaint(v, 2, { format: name === 'slic3rpe:custom_supports' ? 'prusa' : 'bambu' })
+                .some((leaf) => leaf.state === 2);
+            } catch { isBlocker = false; }
+            blockerCodes.set(bk, isBlocker);
+          }
+          if (isBlocker) (cur.blockers ??= [])[t] = 1;
           break;
         }
         const pid = a.pid ?? cur.pid, pi = a.p1 ?? cur.pindex;
@@ -274,16 +292,17 @@ function emitObject(getPart, path, id, m, sink, seen, stats, role = null, roles 
     }
     const r = ranges ? ranges.find((v) => t / 3 >= v.first && t / 3 <= v.last) ?? role : role;
     if (r?.kind === 'ours') continue;              // our supports in the part (slicers.js)
-    const target = sink(r), { out, col } = target;
+    const target = sink(r), { out, col, blockers } = target;
     if (components) record(r, target).sourceFaces.push(t / 3);
     if (!r) partTris++;
+    const k = out.length / 9;
     if (col) {
-      const k = out.length / 9;
       const n = filRanges?.find((v) => t / 3 >= v.first && t / 3 <= v.last)?.n || fil;
       const p = roles?.paint ? roles.paint(obj.paint?.[t / 3], n) : obj.paint?.[t / 3];
       if (p) col.paint[k] = p;
       if (obj.rgb?.[t / 3]) col.rgb[k] = obj.rgb[t / 3];
     }
+    if (blockers && obj.blockers?.[t / 3]) blockers.push(k);
     for (const o of mirrored ? [o0, o2, o1] : [o0, o1, o2]) {
       const x = verts[o], y = verts[o + 1], z = verts[o + 2];
       if (m) {
@@ -436,7 +455,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
   const agg = { meshes: 0, skipped: 0, dropped: 0 };
   for (const [index, item] of roots.entries()) {
     if (buildIndex !== null && index !== buildIndex) continue;
-    const main = { out: [], col: { paint: [], rgb: [] } };
+    const main = { out: [], col: { paint: [], rgb: [] }, blockers: [] };
     const components = captureComponents ? [] : null;
     const extra = new Map();        // role -> { out }: one soup per non-printing part
     const sink = (role) => {
@@ -483,6 +502,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
       dropped: stats.dropped,
       bbox: bbox(positions),
       colors: col.paint.length || col.rgb.length ? col : null,
+      ...(main.blockers.length ? { supportBlockers: main.blockers } : {}),
       extras: [...extra].filter(([, s]) => s.out.length)
         .map(([role, s]) => ({ kind: role.kind, name: role.name, settings: role.settings, positions: extraPositions.get(s) })),
       ...(components ? { components: componentInfo } : {}),

@@ -48,6 +48,7 @@ const SITE_AUTO_CHECKBOX = { separateWalls: 'ticked by the site when Vertical (r
 const SITE_EXCLUDED = {
   'first-layer': "the site's guess at the slicer's first layer; a slicer host passes its own layers as levels (Orca does)",
   'material-format': 'browser 3MF compatibility; host adapters own their export format',
+  'slicer': 'site slicer preference that sets 3MF compatibility; plugins run inside their own host slicer',
   'separate-tines': 'browser-only material-part export; plugin adapters keep their existing single support mesh',
   'full-brace-depth': 'browser opt-in; plugin dialogs retain the established 60 mm Sway depth limit',
   'sway-cross-height': 'browser sway cross-ribs only; plugin dialogs retain the default rib height ratio',

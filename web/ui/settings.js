@@ -12,7 +12,7 @@ import { applyNozzle, applyWallLines, wallLinesFit } from '../nozzle.js';
 import { gapChoice, gapFits, gapMm } from '../gap.js';
 import { el } from './dom.js';
 import { histPush } from './history.js';
-import { removeMode, syncRemoveUI, cancelRemove } from './remove.js';
+import { removeMode, syncRemoveUI, cancelRemove, clearSelectedFin } from './remove.js';
 import { setDrawMsg, clearPreview, syncDrawControls } from './walls.js';
 import { lastBuilt, refreshFins } from './finbuild.js';
 import { setGizmo } from './pose.js';
@@ -377,6 +377,35 @@ el('separate-tines').addEventListener('change', () => { syncMaterialParts(); ref
 // dropdown is gone -- PETG's wider gap is the Support gap field's to set.
 export const materialDensity = MATERIAL.pla.density;
 
+// Slicer profile preference: remembered across visits, sets 3MF compatibility
+// automatically (PrusaSlicer 2 vs components for Bambu / Orca / PrusaSlicer 3 / Cura).
+const SLICER_KEY = 'sf.slicer';
+function syncSlicerFormat() {
+  const slicer = el('slicer'), fmt = el('material-format');
+  if (!slicer || !fmt) return;
+  fmt.value = slicer.value === 'prusa2' ? 'prusa2' : 'components';
+  syncMaterialParts();
+  syncSectionSums();
+}
+{
+  const slicer = el('slicer');
+  if (slicer) {
+    let hadSaved = false;
+    try {
+      const saved = localStorage.getItem(SLICER_KEY);
+      if ([...slicer.options].some((o) => o.value === saved)) {
+        slicer.value = saved;
+        hadSaved = true;
+      }
+    } catch { /* storage off */ }
+    if (hadSaved) syncSlicerFormat();
+    slicer.addEventListener('change', () => {
+      try { localStorage.setItem(SLICER_KEY, slicer.value); } catch { /* storage off */ }
+      syncSlicerFormat();
+    });
+  }
+}
+
 // Nozzle size scales the support widths (../nozzle.js); this page's copy is set
 // here for Draw, and the Worker gets it in the build's tunables. It is the
 // printer's, like the build volume: remembered across visits (storage optional),
@@ -470,6 +499,27 @@ function loadSectionState() {
     });
   }
 }
+// Collapsible left/right rail cards (#stats and #fin-opts): remember collapsed state.
+function wireCollapse(panelId, btnId, storageKey) {
+  const panel = el(panelId), btn = el(btnId);
+  if (!panel || !btn) return;
+  const apply = (collapsed) => {
+    panel.classList.toggle('collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    btn.textContent = collapsed ? '▸' : '▾';
+  };
+  let collapsed = false;
+  try { collapsed = localStorage.getItem(storageKey) === '1'; } catch { /* storage off */ }
+  apply(collapsed);
+  btn.addEventListener('click', () => {
+    collapsed = !panel.classList.contains('collapsed');
+    apply(collapsed);
+    try { localStorage.setItem(storageKey, collapsed ? '1' : '0'); } catch { /* storage off */ }
+  });
+}
+wireCollapse('stats', 'stats-collapse', 'sf.collapseStats');
+wireCollapse('fin-opts', 'opts-collapse', 'sf.collapseOpts');
+
 // The Tines switch sits inside its section's <summary>; without this a click on it
 // would also fold the section open or shut.
 el('tines').closest('label').addEventListener('click', (e) => e.stopPropagation());
@@ -517,7 +567,7 @@ el('fin-opts').addEventListener('change', syncSectionSums);
 function setFinsOn(on) {
   histPush();
   finsVisible = on;
-  if (!finsVisible) drawAugment = false;
+  if (!finsVisible) { drawAugment = false; clearSelectedFin(); }
   if (removeMode) cancelRemove();
   syncFinsToggleUI();
   setDrawMsg('');
@@ -539,6 +589,7 @@ for (const id of ['spinner-cancel', 'live-cancel']) {
 
 el('augment-toggle').addEventListener('click', () => {
   if (removeMode) cancelRemove();
+  clearSelectedFin();
   cancelBare();        // Leave bare's clicks would take the wall's
   cancelKeep();        // and so would Keep out's
   drawAugment = !drawAugment;

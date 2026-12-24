@@ -171,6 +171,66 @@ export function restoreBare(marks) {
   if (bareMode) cancelBare();
 }
 
+const MAX_SEED_MARKS = 64;
+
+/**
+ * Seed Leave bare marks from imported 3MF painted support blocker face indices
+ * on `topology` (after setPart). Picks one representative face centroid per
+ * connected overhang patch when lastResult is available, or per connected face
+ * cluster otherwise, capped to keep bareMarks compact. Does not push undo history.
+ */
+export function seedBareFromFaces(faceIndices) {
+  if (!topology || !faceIndices?.length) return 0;
+  const n = topology.nFaces;
+  const valid = [];
+  const seen = new Set();
+  for (const raw of faceIndices) {
+    const f = Math.trunc(raw);
+    if (f >= 0 && f < n && !seen.has(f)) { seen.add(f); valid.push(f); }
+  }
+  if (!valid.length) return 0;
+
+  const pickByRoots = (roots, faces) => {
+    const groups = new Map();
+    for (const f of faces) {
+      const r = roots[f];
+      if (r < 0) continue;
+      const area = topology.area?.[f] ?? 1;
+      const g = groups.get(r);
+      if (!g) groups.set(r, { face: f, bestArea: area, totalArea: area });
+      else {
+        g.totalArea += area;
+        if (area > g.bestArea) { g.face = f; g.bestArea = area; }
+      }
+    }
+    return [...groups.values()]
+      .sort((a, b) => b.totalArea - a.totalArea)
+      .slice(0, MAX_SEED_MARKS)
+      .map((g) => g.face);
+  };
+
+  let reps = lastResult ? pickByRoots(patchesOf(lastResult), valid) : [];
+  if (!reps.length) {
+    const mask = new Uint8Array(n);
+    for (const f of valid) mask[f] = 1;
+    reps = pickByRoots(overhangPatches(topology, mask), valid);
+  }
+  if (!reps.length) return 0;
+
+  const P = topology.pos;
+  bareMarks = reps.map((f) => {
+    const o = f * 9;
+    return [
+      (P[o] + P[o + 3] + P[o + 6]) / 3,
+      (P[o + 1] + P[o + 4] + P[o + 7]) / 3,
+      (P[o + 2] + P[o + 5] + P[o + 8]) / 3,
+    ];
+  });
+  paintOverhangs();
+  if (finsVisible) refresh();
+  return bareMarks.length;
+}
+
 // A live Full build (ui/lock.js) leaves it armed, unlike Remove fins (whose fins
 // are being replaced): each mark starts one, and the overhangs don't change, so
 // marking several needs no re-arm. app.js drops clicks while the page is locked.

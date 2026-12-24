@@ -19,6 +19,12 @@ export const REL_3DMODEL = 'http://schemas.microsoft.com/3dmanufacturing/2013/01
 export const PAINT_ATTRS = ['paint_color', 'slic3rpe:mmu_segmentation'];
 
 /**
+ * Painted support annotations on <triangle> elements (Bambu/Orca paint_supports,
+ * PrusaSlicer slic3rpe:custom_supports): state 1 = enforcer, state 2 = blocker.
+ */
+export const SUPPORT_PAINT_ATTRS = ['paint_supports', 'slic3rpe:custom_supports'];
+
+/**
  * The site's own state, carried beside the model so a 3MF it exported can be
  * opened again with the supports the user placed by hand (#214): the drawn walls
  * as points, the fin mode and the settings. A slicer ignores an extra part in the
