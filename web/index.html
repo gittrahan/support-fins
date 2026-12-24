@@ -112,7 +112,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.24</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.25</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -876,8 +876,15 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.24</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.25</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>OBJ import now reports malformed faces and out-of-range vertices, and 3MF import correctly reads ZIP archives with end-record signatures inside their comments.</li>
+          <li>Parts made of overlapping bodies no longer count hidden undersides as overhangs, or say a joined piece is loose.</li>
+          <li>Draw on narrow ledges: a line too close to the part slides out to where it fits, one small dab of Paint places a short fin, and a refused fin says why at the cursor.</li>
+          <li>Preserved projects can assign existing filament slots independently to fin bodies, tines and top interfaces.</li>
+        </ul>
+        <p class="rel">v1.0.24 <span>2026-12-23</span></p>
         <ul>
           <li>Supports are no longer built buried inside parts made of overlapping solids, such as a body sunk into a plate with its pegs.</li>
         </ul>
