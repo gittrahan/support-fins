@@ -128,10 +128,34 @@ function clipToBrush([u0, z0, u1, z1], c, ux, uy, vx, vy, dabs, r) {
   }
   return out.map(([t0, t1]) => [u0 + (u1 - u0) * t0, z0 + ez * t0, u0 + (u1 - u0) * t1, z0 + ez * t1]);
 }
+/** A stretch a small brush left under the shortest wall is widened to it about its middle,
+ *  as far as the painted faces' own row (`whole`) runs on. Only one the brush went down on
+ *  (`us`, the dabs along the row): a sliver its rim caught stays too short. In place. */
+function grow(run, whole, us, { minLen }) {
+  const need = minLen + 0.05 - (run[2] - run[0]);
+  if (need <= 0 || !us.some((u) => u >= run[0] - 0.05 && u <= run[2] + 0.05)) return;
+  let lo = run[0], hi = run[2];
+  for (let again = true; again;) {   // the faces that run on from it, edge to edge
+    again = false;
+    for (const s of whole) {
+      if (s[0] > hi + 1e-6 || s[2] < lo - 1e-6) continue;
+      if (s[0] < lo - 1e-9) { lo = s[0]; again = true; }
+      if (s[2] > hi + 1e-9) { hi = s[2]; again = true; }
+    }
+  }
+  const want = minLen + 0.05;
+  if (hi - lo < minLen) return;
+  const a = Math.max(lo, Math.min((run[0] + run[2] - want) / 2, hi - want)), b = Math.min(hi, a + want);
+  const z = (u) => {
+    const s = whole.find((q) => u >= q[0] - 1e-6 && u <= q[2] + 1e-6);
+    return s[1] + ((s[3] - s[1]) * (u - s[0])) / (s[2] - s[0]);
+  };
+  run.splice(0, 4, a, z(a), b, z(b));
+}
 /**
  * The walls that hold `faces` (indices into `tris`, the part in print space, 9 numbers
  * a face). `build([x, y, z], [x, y, z])` says whether a wall between two surface points
- * can stand and, if it can, stands it (the caller keeps it); a stretch it refuses is
+ * can stand (true, or `{ a, b }`: it can, slid to this line); a stretch it refuses is
  * halved. Returns `{ lines: [{ a, b }], held, refused }`: the walls kept, the faces that
  * were holdable, how many stretches nothing could be stood on (`refused`), and how many
  * were left out because a wall already stands there (`covered`).
@@ -145,10 +169,28 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
   const cfg = { ...PAINT, ...options };
   const lines = [];
   let held = 0, refused = 0, covered = 0;
+  // A slid wall may land by one already kept, or in one standing: they would fuse.
+  const slid = new Set();
+  const points = ({ a, b }) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / cfg.sample));
+    return Array.from({ length: n + 1 }, (_, i) => [0, 1, 2].map((k) => a[k] + ((b[k] - a[k]) * i) / n));
+  };
+  const fuses = (line, moved) => {
+    const mine = points(line);
+    if (moved && cfg.occupied && mine.some((p) => cfg.occupied(...p))) return true;
+    return lines.some((l) => (moved || slid.has(l)) && points(l).some((q) => mine.some((p) =>
+      Math.hypot(p[0] - q[0], p[1] - q[1]) <= cfg.clearance && Math.abs(p[2] - q[2]) <= cfg.clearZ)));
+  };
   const offer = (a, b, depth) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < cfg.minLen) { refused++; return; }
-    if (build(a, b)) { lines.push({ a, b }); return; }
+    const w = build(a, b);   // true, or the line it was slid to (nudge.js)
+    const moved = !!w && w !== true, line = moved ? w : { a, b };
+    if (w && !((moved || slid.size) && fuses(line, moved))) {
+      if (moved) slid.add(line);
+      lines.push(line);
+      return;
+    }
     if (depth >= cfg.maxDepth || len < 2 * cfg.minPiece) { refused++; return; }
     const t = 0.5, g = 0.5 / len;   // a half mm of air between the halves
     const at = (s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s];
@@ -207,10 +249,11 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
       for (let k = 0; k < rows; k++) centres.push(v0 + ((k + 0.5) * (v1 - v0)) / rows);
     }
     for (const c of centres) {
-      const spans = [];
+      const spans = [], whole = [];
       for (const p of tri) {
         const x = crossing(p, c);
         if (!x) continue;
+        whole.push(x);
         if (!mine) { spans.push(x); continue; }
         spans.push(...clipToBrush(x, c, ux, uy, vx, vy, mine, r));
       }
@@ -222,7 +265,9 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
           if (s[2] > last[2]) { last[2] = s[2]; last[3] = s[3]; }
         } else runs.push(s.slice());
       }
-      for (const [u0, z0, u1, z1] of runs) {
+      for (const run of runs) {
+        if (mine) grow(run, whole, mine.map((d) => d[0] * ux + d[1] * uy), cfg);
+        const [u0, z0, u1, z1] = run;
         stretch([u0 * ux + c * vx, u0 * uy + c * vy, z0], [u1 * ux + c * vx, u1 * uy + c * vy, z1]);
       }
     }

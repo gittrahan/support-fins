@@ -378,6 +378,11 @@ vertex and bare area is the flat build's, bent bodies stay closed, keep their th
 come no nearer the part, ribs stand on the bent body, and a wall that can't wave is untouched.
 `wavy_i18n.test.js` holds its strings to every locale.
 
+`nudge.test.js` checks hand walls on narrow ledges (web/nudge.js): a line whose foot would cut
+into the part slides out the least that fits and stays under the overhang, other refusals are
+left alone, one dab of the smallest brush lays the shortest wall, and slid walls never land on
+another wall.
+
 `overlap.test.js` checks parts made of solids pushed into each other: no fin is built
 buried in them, and cavities, negative shells and open shells still read as open air.
 

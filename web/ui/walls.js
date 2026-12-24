@@ -8,6 +8,7 @@ import { t, tn } from './i18n.js';
 import * as THREE from 'three';
 import { drawnWall, DRAW_MIN_LEN } from '../draw.js';
 import { paintedLines, PAINT } from '../paintwalls.js';
+import { nudgedWall } from '../nudge.js';
 import { GUSSET, gussetAt, gussetDir, sideNormal } from '../gusset.js';
 import { arcThrough, arcStations } from '../drawarc.js';
 import { planGrid } from '../fins/tall.js';
@@ -16,6 +17,7 @@ import { boxGrid } from '../fins/fill.js';
 import { clickStep, shapeOr } from './drawshape.js';
 import { swayAtFace, faceIsUpright, faceTakesAnchor } from '../sway.js';
 import { initBraceGhost, showBrace, moveTip, hideBrace, dropBrace, braceGrace } from './braceghost.js';
+import { sayRefused } from './refusetip.js';
 import { el } from './dom.js';
 import { onRest } from './rest.js';
 import { viewport, renderer, scene, camera, meshFrom, ifaceMaterial, raycaster, pointer, clip, MODEL } from './scene.js';
@@ -505,10 +507,10 @@ function updatePreview(hitPoint) {
       showGhostMsg(r.ok ? '' : gussetWhy(r), 'gusset');
       return;
     }
-    const r = drawnWall([ga.x, ga.y, ga.z], [gb.x, gb.y, gb.z], tris, 0,
-                        { braceTall: el('tall-ribs').checked,   // the ghost shows its ribs
-                          wavy: el('wavy-fins').checked,
-                          ...(gm ? { through: [gm.x, gm.y, gm.z] } : {}) });
+    const ghostOpts = { braceTall: el('tall-ribs').checked,   // the ghost shows its ribs
+                        wavy: el('wavy-fins').checked,
+                        ...(gm ? { through: [gm.x, gm.y, gm.z] } : {}) };
+    const { r } = wallFor([ga.x, ga.y, ga.z], [gb.x, gb.y, gb.z], tris, ghostOpts);   // slid out where a click would slide it
     if (r.ok) { ghostMesh = meshFrom(r.tris, ghostMaterial); ghostMesh?.layers.disable(MODEL); }
     // a curve says at once why it can't bend that tight; a straight wall in progress
     // keeps today's quiet ghost (its end is not chosen yet)
@@ -516,13 +518,17 @@ function updatePreview(hitPoint) {
   });
 }
 
+/** The wall between two print-space points, slid out from the part if its foot won't fit
+ *  (nudge.js); a curve is built where it was drawn. */
+const wallFor = (a, b, tris, opts) => (opts.through ? { r: drawnWall(a, b, tris, 0, opts), a, b, moved: 0 }
+  : nudgedWall(a, b, tris, (p, q) => drawnWall(p, q, tris, 0, opts)));
+
 /** Commit the wall from `drawStart` to `bWorld` (through `mWorld` for a curve), if it can build. */
 function placeWall(bWorld, mWorld = null) {
   part.updateMatrixWorld();
   const aWorld = part.localToWorld(drawStart.clone());
   const tris = partPrintTriangles();
-  const r = drawnWall([aWorld.x, aWorld.y, aWorld.z],
-                      [bWorld.x, bWorld.y, bWorld.z], tris, 0,
+  const { r, a, b, moved } = wallFor([aWorld.x, aWorld.y, aWorld.z], [bWorld.x, bWorld.y, bWorld.z], tris,
                       // (with the topology, so a wall the rebuild will refuse for its ends
                       // against a side wall is refused here, not listed as failed)
                       { topo: topology, rot: rotM3.elements, offset: lastResult.offset,
@@ -532,12 +538,14 @@ function placeWall(bWorld, mWorld = null) {
     if (mWorld && /too tight/.test(r.reason)) { showGhostMsg(r.reason); return; }
     clearPreview();   // (clears a curve's live message first)
     drawMsg = t('couldn’t place that wall: {reason}', { reason: t(r.reason) });
+    sayRefused(drawMsg);
     updateReadout(lastBuilt);
     return;
   }
   drawMsg = '';
   histPush();
-  drawnWalls.push({ a: drawStart.clone(), b: part.worldToLocal(bWorld.clone()),
+  const local = (p) => part.worldToLocal(new THREE.Vector3(...p));
+  drawnWalls.push({ a: moved ? local(a) : drawStart.clone(), b: moved ? local(b) : part.worldToLocal(bWorld.clone()),
                     ...(mWorld ? { m: part.worldToLocal(mWorld.clone()) } : {}) });
   clearPreview();
   rebuildDrawn();
@@ -879,7 +887,7 @@ export function commitPaint(faces, dabs = null, radius = 0) {
   const opts = { topo: topology, rot: rotM3.elements, offset: lastResult.offset, under: true,
                  plateOnly: el('plate-only').checked };
   const { lines, refused, held, covered } = paintedLines(tris, faces, topology,
-    (a, b) => drawnWall(a, b, tris, 0, opts).ok,
+    (a, b) => { const w = wallFor(a, b, tris, opts); return w.r.ok && (w.moved ? { a: w.a, b: w.b } : true); },
     { occupied: standingAt(), ...(dabs ? { dabs, radius } : {}) });
   if (!lines.length) {
     drawMsg = covered && !refused
@@ -887,6 +895,7 @@ export function commitPaint(faces, dabs = null, radius = 0) {
       : held
       ? t('couldn’t place a wall under that paint: {reason}', { reason: t('every stretch runs into the part or is too short') })
       : t('nothing there needs holding — paint the downward-facing surfaces (red)');
+    sayRefused(drawMsg);
     updateReadout(lastBuilt);
     return { added: 0, refused, held };
   }

@@ -1016,7 +1016,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 /* The sway brace preview label (ui/walls.js, eased by ui/braceghost.js): beside the
    cursor, glass like the view bar's popovers, amber when the spot can't take a brace.
    It fades rather than pops, and a min-width keeps it from resizing as the text changes. */
-#brace-tip {
+#brace-tip, #refuse-tip {
   position: fixed;
   z-index: 4;
   min-width: 13rem;
@@ -1034,8 +1034,8 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   visibility: hidden;
   transition: opacity .12s ease, color .12s ease, visibility 0s linear .12s;
 }
-#brace-tip.show { opacity: 1; visibility: visible; transition: opacity .12s ease, color .12s ease; }
-#brace-tip.bad { color: #ffb454; }
+#brace-tip.show, #refuse-tip.show { opacity: 1; visibility: visible; transition: opacity .12s ease, color .12s ease; }
+#brace-tip.bad, #refuse-tip { color: #ffb454; }
 /* any popover open (Suggest left open during a drag, Rotate opened mid-fade) wins */
 #viewbar:has(.vb-pop:not([hidden]):not(.vb-tip)) #drag-angle { display: none; }
 #drag-delta { color: var(--accent); font-weight: 600; }
