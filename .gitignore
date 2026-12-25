@@ -15,6 +15,8 @@ out/
 dev-models/
 prototype/stress/models/*
 !prototype/stress/models/*.stl
+# the model behind "Try a sample model"
+!web/samples/*.stl
 plugins/orca/build/
 
 # example models: Thingi10K ones keep third-party licenses, so they're fetched
