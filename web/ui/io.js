@@ -621,7 +621,7 @@ for (const id of ['drop-sample', 'empty-sample']) {
     btn.disabled = true;
     btn.textContent = t('Loading…');
     try {
-      await loadURL('calibration/angle-coupon.stl');
+      await loadURL('samples/round-stand.stl');   // prototype/samples/gen_round_stand.py
     } catch (err) {
       console.error(err);
       alert(`${t('Could not load sample model:')}\n${err.message}`);
