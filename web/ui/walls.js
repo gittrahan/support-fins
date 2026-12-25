@@ -257,6 +257,7 @@ function dropGhost() {
 export function rebuildDrawn() {
   if (drawnMesh) { scene.remove(drawnMesh); drawnMesh.geometry.dispose(); drawnMesh = null; }
   drawnTris = [];
+  syncClear();
   if (!drawShown() || !topology || !lastResult) { syncSelection(); updateCoverage(); return; }
   part.updateMatrixWorld();
   drawnTris = sweepDrawn({
@@ -769,7 +770,12 @@ export function syncDrawControls() {
     : t('Click two points across an overhang — straight onto the red faces — to lay a breakaway wall along that line. Hover an upright side to preview a sway brace: its top follows the cursor, and near the top of the side it runs full height. Click to stand it. Esc or right-click cancels.')
       + (el('anchor').checked ? ' ' + t('Anchor fins: hover a back that faces up, leaning up to 45°, to preview one, and click to stand it.') : '');
   syncBack();
+  syncClear();
 }
+
+/** "Clear all" shows while there is a hand-placed support for it to clear: beside Auto's
+ *  own fins, which it leaves alone, it looked broken (GitHub #531). */
+function syncClear() { el('draw-clear').hidden = !drawnWalls.length; }
 
 /** "Back one point" shows while a wall is half drawn. */
 function syncBack() { el('draw-back').hidden = !drawStart; }
@@ -795,6 +801,7 @@ el('draw-clear').addEventListener('click', () => {
   drawMsg = '';
   clearPreview();
   rebuildDrawn();
+  syncDrawControls();   // in Auto with adding off, nothing is left to control
   updateReadout(lastBuilt);
   updateFit();
 });
