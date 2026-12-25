@@ -687,6 +687,84 @@
           "text": "OBJ import now reports malformed faces and out-of-range vertices, and 3MF import correctly reads ZIP archives with end-record signatures inside their comments."
         }
       ]
+    },
+    {
+      "version": "1.0.26",
+      "date": "2026-12-25",
+      "entries": [
+        {
+          "pr": 562,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Landing card now offers a one-click sample model, auto-builds fins on import, puts 3MF (Recommended) first with a post-export slicer checklist, adds 1-click fix chips, and shows each pose's support grams in Suggest orientation."
+        },
+        {
+          "pr": 563,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Covered overhangs now shade distinct from still-bare red, support findings glide the camera with a beacon, tiny STL/OBJ imports offer 1-click inch/metre rescaling, and non-watertight meshes warn on import."
+        },
+        {
+          "pr": 563,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Faster page load and smoother interaction: non-English locales and STEP WASM load only on demand, and the Plugins menu adds Orca Cloud and SolidCraft."
+        },
+        {
+          "pr": 568,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Click any Auto or Full fin directly to select and delete it, collapse the stats and options panels for more viewport space, and save your slicer choice to auto-set 3MF compatibility."
+        },
+        {
+          "pr": 568,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Support blockers painted over a whole overhang in a 3MF now import as Leave bare, and changing a setting on a big part rebuilds faster."
+        },
+        {
+          "pr": 572,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Turn a part to an exact angle with X, Y and Z degree boxes in the Rotate popup, with 1°, 5° or 45° steps and +90° buttons."
+        },
+        {
+          "pr": 573,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Bottom gap, Line anchors and the custom pad numbers now say when nothing on the plate uses them, and Side clearance explains that it is a minimum."
+        },
+        {
+          "pr": 574,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Section view can step through your print layer by layer: press Print layers and drag the slider."
+        },
+        {
+          "pr": 576,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Calibrate ▸ Apply test print results sets what your test prints told you, and leaves every other setting alone."
+        },
+        {
+          "pr": 577,
+          "date": "2026-12-24",
+          "check": "easy",
+          "text": "Load a part that would need far less support another way up, and a tip offers to turn it."
+        },
+        {
+          "pr": 575,
+          "date": "2026-12-24",
+          "check": "clean",
+          "text": "View can show an arrow beside each support for the way it comes off the part."
+        },
+        {
+          "pr": 578,
+          "date": "2026-12-25",
+          "check": "easy",
+          "text": "Clear all shows only when there are hand-placed supports to clear."
+        }
+      ]
     }
   ],
   "unreleased": []

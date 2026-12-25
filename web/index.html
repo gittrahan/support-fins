@@ -116,7 +116,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.25</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.26</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -1029,10 +1029,25 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <details class="whatsnew-fold">
-      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.25</span></summary>
+      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.26</span></summary>
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.25</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.26</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>Clear all shows only when there are hand-placed supports to clear.</li>
+          <li>View can show an arrow beside each support for the way it comes off the part.</li>
+          <li>Load a part that would need far less support another way up, and a tip offers to turn it.</li>
+          <li>Calibrate ▸ Apply test print results sets what your test prints told you, and leaves every other setting alone.</li>
+          <li>Section view can step through your print layer by layer: press Print layers and drag the slider.</li>
+          <li>Bottom gap, Line anchors and the custom pad numbers now say when nothing on the plate uses them, and Side clearance explains that it is a minimum.</li>
+          <li>Turn a part to an exact angle with X, Y and Z degree boxes in the Rotate popup, with 1°, 5° or 45° steps and +90° buttons.</li>
+          <li>Support blockers painted over a whole overhang in a 3MF now import as Leave bare, and changing a setting on a big part rebuilds faster.</li>
+          <li>Click any Auto or Full fin directly to select and delete it, collapse the stats and options panels for more viewport space, and save your slicer choice to auto-set 3MF compatibility.</li>
+          <li>Faster page load and smoother interaction: non-English locales and STEP WASM load only on demand, and the Plugins menu adds Orca Cloud and SolidCraft.</li>
+          <li>Covered overhangs now shade distinct from still-bare red, support findings glide the camera with a beacon, tiny STL/OBJ imports offer 1-click inch/metre rescaling, and non-watertight meshes warn on import.</li>
+          <li>Landing card now offers a one-click sample model, auto-builds fins on import, puts 3MF (Recommended) first with a post-export slicer checklist, adds 1-click fix chips, and shows each pose's support grams in Suggest orientation.</li>
+        </ul>
+        <p class="rel">v1.0.25 <span>2026-12-24</span></p>
         <ul>
           <li>OBJ import now reports malformed faces and out-of-range vertices, and 3MF import correctly reads ZIP archives with end-record signatures inside their comments.</li>
           <li>Parts made of overlapping bodies no longer count hidden undersides as overhangs, or say a joined piece is loose.</li>
