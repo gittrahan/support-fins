@@ -295,7 +295,7 @@ function drawnWallOn(a, b, tris, zBed, opts) {
       topPA = topPA.slice(keep[0], keep[1]);
       floor = floor.slice(keep[0], keep[1]);
     }
-    const mold = floorMax > PROP.gap + 0.5 ? moldLine(topPA, tris) : null;
+    const mold = floorMax > PROP.gap + 0.5 ? moldLine(topPA, tris, opts.clearStep) : null;
     const before = out.length;
     const seated = mold && seatPartWall(mold, tris, opts.layerHeight ?? PROP.tineH, PROP.minHeight, opts.keepClear);
     if (seated?.ok) {
