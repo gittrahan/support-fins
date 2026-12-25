@@ -765,6 +765,24 @@
           "text": "Clear all shows only when there are hand-placed supports to clear."
         }
       ]
+    },
+    {
+      "version": "1.0.27",
+      "date": "2026-12-25",
+      "entries": [
+        {
+          "pr": 579,
+          "date": "2026-12-25",
+          "check": "easy",
+          "text": "Opening a Bambu, Orca or PrusaSlicer project offers to match its nozzle and layer heights."
+        },
+        {
+          "pr": 580,
+          "date": "2026-12-25",
+          "check": "easy",
+          "text": "The picture on the start page now shows the fins the tool really builds: a wall along the slope, with small tines crossing the gap to the part."
+        }
+      ]
     }
   ],
   "unreleased": []
