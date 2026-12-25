@@ -695,4 +695,6 @@ export default {
   "Custom…": "Aangepast…",
   "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "In deze oriëntatie wijzen de boringen omhoog, dus er hoeft geen steun uit een gat getrokken te worden ({grams} g vinnen, allemaal aan de buitenkant).",
   "red cones": "rode kegels",
+  "This project prints at {settings}, but the fins are set for something else. Match it?": "Dit project print met {settings}, maar de vinnen staan anders ingesteld. Overnemen?",
+  "Match project": "Van project overnemen",
 };

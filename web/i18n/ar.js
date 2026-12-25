@@ -712,4 +712,6 @@ export default {
   "Custom…": "مخصص…",
   "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "بهذه الوضعية تتجه التجاويف إلى الأعلى، فلا يوجد دعم يُسحب من داخل ثقب ({grams} g من الزعانف، كلها من الخارج).",
   "red cones": "المخاريط الحمراء",
+  "This project prints at {settings}, but the fins are set for something else. Match it?": "يُطبع هذا المشروع بإعدادات {settings}، لكن الزعانف مضبوطة على غير ذلك. هل تريد مطابقته؟",
+  "Match project": "مطابقة المشروع",
 };
