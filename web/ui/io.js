@@ -678,9 +678,12 @@ function hasStepTransfer(dt) {
 function syncNudges() { syncUnitNudge(); syncProjectNudge(part ? lastImportMeta : null); }
 document.addEventListener('partchange', syncNudges);
 window.addEventListener('languagechange', syncNudges);
-// set to match by hand, or undone: the question goes, or is asked again
+// set to match by hand, or undone: the question goes, or is asked again. A hand edit away
+// from settings that did match is the answer.
 window.addEventListener('change', (e) => {
-  if (['nozzle', 'layer-height', 'first-layer'].includes(e.target?.id)) syncProjectNudge(part ? lastImportMeta : null);
+  if (!['nozzle', 'layer-height', 'first-layer'].includes(e.target?.id)) return;
+  if (e.isTrusted && part && lastImportMeta && !el('project-nudge').hasChildNodes()) lastImportMeta.projectAnswered = true;
+  syncProjectNudge(part ? lastImportMeta : null);
 });
 
 document.addEventListener('partsizechange', () => {

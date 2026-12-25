@@ -1,12 +1,13 @@
 /**
  * What a slicer project says it prints at: nozzle, layer height, first layer. Pure.
  *
- * Bambu Studio / OrcaSlicer keep the profile as JSON, PrusaSlicer 2 as `; key = value`
- * lines. Only a value that holds for the whole project is returned: a tool changer with
+ * Bambu Studio / OrcaSlicer and PrusaSlicer 3 keep the profile as JSON, PrusaSlicer 2 as
+ * `; key = value` lines. Only a value that holds for the whole project is returned: a tool changer with
  * two nozzle sizes, or an object with its own or variable layer heights, gives null for
  * that one rather than a number that is wrong for some of the plate.
  */
 const BAMBU = 'Metadata/project_settings.config', PRUSA = 'Metadata/Slic3r_PE.config';
+const PRUSA3 = 'Metadata/PrusaSlicer3_project.json';
 const OBJECTS = ['Metadata/model_settings.config', 'Metadata/Slic3r_PE_model.config'];
 const VARIABLE = /layer_heights_profile|layer_config_ranges/i;
 
@@ -17,13 +18,28 @@ function one(v) {
   return Number.isFinite(n) && n > 0 && list.every((x) => Number(x) === n) ? n : null;
 }
 
+/** A JSON member as an object, or null when it is missing or broken. */
+function json(text, name) {
+  try {
+    const v = JSON.parse(text(name) ?? 'null');
+    return v && typeof v === 'object' ? v : null;
+  } catch { return null; }
+}
+
 function profile(text) {
-  const json = text(BAMBU);
-  if (json) {
-    let s;
-    try { s = JSON.parse(json); } catch { return null; }
-    if (!s || typeof s !== 'object') return null;
+  const s = json(text, BAMBU);
+  if (s?.layer_height || s?.nozzle_diameter) {
     return { nozzle: s.nozzle_diameter, layer: s.layer_height, first: s.initial_layer_print_height };
+  }
+  // one container per printer set up in the project: they have to agree, as nozzles do
+  const boxes = json(text, PRUSA3)?.config_containers;
+  if (Array.isArray(boxes) && boxes.length) {
+    const print = boxes.map((b) => b?.configuration?.print_settings ?? {});
+    return {
+      nozzle: boxes.flatMap((b) => Object.values(b?.preset?.hw_config?.tools ?? {}).map((x) => x?.features?.nozzle_diameter)),
+      layer: print.map((p) => p.layer_height),
+      first: print.map(({ first_layer_height: f }) => (f?.is_percent ? null : f?.value ?? f)),
+    };
   }
   const ini = text(PRUSA);
   if (!ini) return null;
@@ -39,6 +55,16 @@ function ownHeights(text) {
       if (/\bkey="layer_height"/.test(tag)) out.push(Number(tag.match(/\bvalue="([^"]*)"/)?.[1]));
     }
   }
+  // PrusaSlicer 3: beside each object's and volume's settings. A height that isn't one
+  // number (a list of ranges) counts as another height: NaN equals nothing.
+  const look = (o) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (/^(layer_height|layer_(heights?_profile|config_ranges|ranges))/.test(k)) {
+        if (v !== null && (typeof v !== 'object' || Object.keys(v).length)) out.push(Number(typeof v === 'object' ? NaN : v));
+      } else if (v && typeof v === 'object') look(v);
+    }
+  };
+  look(json(text, PRUSA3)?.objects ?? {});
   return out;
 }
 

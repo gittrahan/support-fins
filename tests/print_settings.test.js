@@ -26,6 +26,20 @@ Deno.test('print settings: a value that differs across the plate is unknown, not
   assertEquals(readPrintSettings(bambu(BASE, { 'Metadata/layer_heights_profile.txt': 'object_id=1|0;0.2' })).layerHeight, null);
 });
 
+Deno.test('print settings: a PrusaSlicer 3 project, its objects and its printers', () => {
+  const box = (layer, nozzle = 0.4, first = { is_percent: false, value: 0.2 }) => ({
+    configuration: { print_settings: { layer_height: layer, first_layer_height: first }, printer_settings: { variable_layer_height: true } },
+    preset: { hw_config: { tools: [{ features: { nozzle_diameter: nozzle } }] } } });
+  const read = (config_containers, object_settings = { extruder: 0 }) => readPrintSettings(parts({
+    'Metadata/PrusaSlicer3_project.json': JSON.stringify({ objects: [{ id: 1, volumes: [], object_settings }], config_containers }) }));
+  assertEquals(read([box(0.15)]), { nozzle: 0.4, layerHeight: 0.15, firstLayer: 0.2 });
+  assertEquals(read([box(0.15, 0.4, { is_percent: true, value: 50 })]).firstLayer, null);
+  assertEquals(read([box(0.15), box(0.2, 0.6)]), { nozzle: null, layerHeight: null, firstLayer: 0.2 });
+  assertEquals(read([box(0.15)], { layer_height: 0.1 }).layerHeight, null);
+  assertEquals(read([box(0.15)], { layer_height: 0.15, support_material_layer_height: 0.3 }).layerHeight, 0.15);
+  assertEquals(read([]), null);
+});
+
 Deno.test('print settings: no profile, a broken one, or an empty one', () => {
   assertEquals(readPrintSettings(parts({ '3D/3dmodel.model': '<model/>' })), null);
   assertEquals(readPrintSettings(parts({ 'Metadata/project_settings.config': '{nope' })), null);
