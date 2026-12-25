@@ -7,6 +7,7 @@ import { t, tn } from './i18n.js';
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { readThreeMF, mergeColors } from '../threemf.js';
+import { syncProjectNudge } from './projectnudge.js';
 import { cutNegatives } from '../cut.js';
 import { isStep, readStep, warmStep } from '../step.js';
 import { isObj, readOBJ } from '../obj.js';
@@ -165,6 +166,7 @@ export function forgetImport() {
   if (noteEl) noteEl.textContent = '';
   // (a failed file's error stays: it isn't about the model being taken off)
   clearUnitNudge();
+  syncProjectNudge(null);
 }
 
 /** The import note, kept with a plate that is not showing (ui/plates.js). */
@@ -353,7 +355,7 @@ async function parseModel(buffer) {
     return geometry;
   }
 
-  const { objects, unit, skipped, session } = await readThreeMF(new Uint8Array(buffer));
+  const { objects, unit, skipped, session, project } = await readThreeMF(new Uint8Array(buffer));
 
   // One object loads straight in; a plate of several goes to the picker so the
   // user chooses which body to fin rather than us merging distinct models. A file
@@ -408,6 +410,7 @@ async function parseModel(buffer) {
     blockersCut: cuts.blockersCut,
     unit,
     session: own ? 'pending' : null,
+    project: own ? null : project ?? null,   // the slicer profile it was saved with (ui/projectnudge.js)
   };
   lastImportFormat = '3MF';
   baseImportNote = '';
@@ -526,7 +529,7 @@ function afterLoad(geometry, name, beside = false) {
   const noteEl = el('s-import-note');
   if (noteEl) noteEl.textContent = importNote;    // the load's report already ran
   if (!restoredSession && !beside) enableFinsOnLoad();
-  syncUnitNudge();
+  syncNudges();
 }
 
 /** Load `file` onto the plate being edited: in place of its model, or with `add`
@@ -672,8 +675,13 @@ function hasStepTransfer(dt) {
   return false;
 }
 
-document.addEventListener('partchange', syncUnitNudge);
-window.addEventListener('languagechange', syncUnitNudge);
+function syncNudges() { syncUnitNudge(); syncProjectNudge(part ? lastImportMeta : null); }
+document.addEventListener('partchange', syncNudges);
+window.addEventListener('languagechange', syncNudges);
+// set to match by hand, or undone: the question goes, or is asked again
+window.addEventListener('change', (e) => {
+  if (['nozzle', 'layer-height', 'first-layer'].includes(e.target?.id)) syncProjectNudge(part ? lastImportMeta : null);
+});
 
 document.addEventListener('partsizechange', () => {
   if (part?.geometry?.boundingBox) {

@@ -18,7 +18,7 @@
  *  card and the pose / history tools. Not the View or Section tools. */
 export const LOCKED_IDS = ['topbar', 'fin-opts', 'plates', 'stats', 'undo', 'redo', 'move-badge', 'arrange-btn',
   'rotate-badge', 'rotate-pop', 'scale-badge', 'scale-pop', 'suggest-badge', 'suggest-pop',
-  'strength-badge', 'strength-pop', 'unit-nudge'];
+  'strength-badge', 'strength-pop', 'unit-nudge', 'project-nudge'];
 
 /** Keys a locked page still takes: focus moves, Escape (folds menus), Shift (snap). */
 const PASS = new Set(['Tab', 'Escape', 'Shift']);

@@ -776,4 +776,6 @@ export default {
   "Build guide": "Guia de compilação",
   "Run python3 plugins/rhino/build.py (needs Rhino 8), drag the .yak onto Rhino or install it with yak, and restart. Commands: SupportFins, SupportFinsDraw, SupportFinsSettings.": "Execute python3 plugins/rhino/build.py (requer o Rhino 8), arraste o .yak para o Rhino ou instale-o com yak, e reinicie. Comandos: SupportFins, SupportFinsDraw, SupportFinsSettings.",
   "node support-fins.mjs part.stl (or deno run -RW support-fins.mjs part.stl) → part-fins.3mf, part + fins. Pass --preserve-project on a Bambu Studio or MakerWorld project .3mf to keep its plates, layout and settings while adding fins. --help lists every setting.": "node support-fins.mjs peca.stl (ou deno run -RW support-fins.mjs peca.stl) → peca-fins.3mf, peça + aletas. Use --preserve-project num .3mf de projeto do Bambu Studio ou MakerWorld para manter as mesas, a disposição e as configurações. --help lista todas as opções.",
+  "This project prints at {settings}, but the fins are set for something else. Match it?": "Este projeto imprime com {settings}, mas as aletas estão configuradas de outra forma. Igualar?",
+  "Match project": "Igualar ao projeto",
 };

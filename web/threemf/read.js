@@ -4,6 +4,7 @@ import { decodePaint } from '../paint-tree.js';
 import { ON_PART, PAINT_ATTRS, SUPPORT_PAINT_ATTRS, REL_3DMODEL, SESSION_PART, attrLocal, compose, local, parseMatrix, partName, scanXML } from './common.js';
 import { addPrusa3Parts, bambuComponentSettings, parseBambuConfig, parsePrusaConfig, stripExt } from './slicers.js';
 import { createMaterialReader } from './materials.js';
+import { readPrintSettings } from './printsettings.js';
 
 // ---------------------------------------------------------------- 3MF reader
 
@@ -384,7 +385,8 @@ function findRootPart(parts) {
  */
 export async function readThreeMF(bytes, options = {}) {
   const parts = await unzip(bytes);
-  return readThreeMFParts(parts, options);
+  const project = readPrintSettings(parts);   // the slicer profile, if it carries one
+  return { ...readThreeMFParts(parts, options), ...(project && { project }) };
 }
 
 /**
