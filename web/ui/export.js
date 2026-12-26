@@ -245,6 +245,11 @@ function setOpen(open) {
     // (the plate's 3MF; an STL is the model being edited alone), Arrange to hand
     const clash = ready && overlapping();
     el('export-clash').hidden = el('export-arrange').hidden = !clash;
+    // it hangs from Export's right edge: where the bar wraps with Export at the start
+    // of a row, that runs off the left of the window, so slide it back on
+    menu.style.right = '';
+    const { left } = menu.getBoundingClientRect();
+    if (left < 8) menu.style.right = `${left - 8}px`;
     menu.querySelector('button:not(:disabled):not([hidden])')?.focus();
   }
 }
