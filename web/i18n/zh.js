@@ -825,4 +825,6 @@ export default {
   "Draw a red cone under each spot whose first layer starts in midair. Off hides the cones; the readout and the card still count them.": "在每个首层从半空开始的位置下方画一个红色锥标。关闭后隐藏锥标；读数和提示卡片仍会计入它们。",
   "Show midair starts": "显示半空起点",
   "no upright side is tall and flat enough to brace in this pose": "在此朝向下，没有足够高且平整的直立面可放置防晃撑",
+  "The best pose needs no fins, 0 g.": "最佳姿态不需要鳍片，0 g。",
+  "In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "最佳姿态使孔朝上，无需从孔内拆除支撑（鳍片共 {grams} g，全部位于外侧）。",
 };

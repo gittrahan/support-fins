@@ -851,4 +851,6 @@ export default {
   "How far each pin sinks into the part, like a resin slicer's contact depth. Resin slicers sink a tip 0-0.2 mm; deeper leaves a bigger mark and is harder to snap off. Default 0.1 mm.": "Wie tief jeder Stift ins Bauteil ragt, wie die Kontakttiefe eines Harz-Slicers. Harz-Slicer versenken eine Spitze 0-0,2 mm; tiefer hinterlässt eine größere Spur und bricht schwerer ab. Standard 0,1 mm.",
   "Take back the last point of the wall you're drawing (Backspace also works).": "Den letzten Punkt der Wand, die Sie zeichnen, zurücknehmen (Rücktaste geht auch).",
   "no upright side is tall and flat enough to brace in this pose": "keine aufrechte Seite ist in dieser Lage hoch und eben genug für eine Stützrippe",
+  "The best pose needs no fins, 0 g.": "In der besten Lage werden keine Finnen benötigt, 0 g.",
+  "In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "In der besten Lage zeigen die Bohrungen nach oben, es muss also keine Stütze aus einem Loch gezogen werden ({grams} g Finnen, alle außen).",
 };

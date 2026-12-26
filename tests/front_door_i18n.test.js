@@ -39,7 +39,7 @@ const KEYS = {
   "web/ui/part.js": [
     "Find better orientation",
   ],
-  "web/ui/suggest.js": [
+  "web/ui/suggestnote.js": [
     "This way up the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).",
   ],
   "web/ui/readout.js": [

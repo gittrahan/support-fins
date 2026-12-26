@@ -846,4 +846,6 @@ export default {
   "Cut the view with a plane to see and draw inside the part. Drag the arrow or the sheet (or Shift + scroll) to push the cut, the rings to tilt it. Click again to turn it off. View only: the export is whole.": "اقطع المشهد بمستوٍ لترى داخل القطعة وترسم فيه. اسحب السهم أو المستوى (أو Shift + التمرير) لتحريك القطع، والحلقات لإمالته. انقر مجددًا لإيقافه. للعرض فقط: يُصدَّر النموذج كاملًا.",
   "Section": "مقطع",
   "no upright side is tall and flat enough to brace in this pose": "لا يوجد في هذه الوضعية جانب رأسي عالٍ ومستوٍ بما يكفي لدعامة منع التمايل",
+  "The best pose needs no fins, 0 g.": "في أفضل وضعية لا تحتاج القطعة إلى زعانف دعم (0 g).",
+  "In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "في أفضل وضعية تتجه التجاويف إلى الأعلى، فلا يوجد دعم يُسحب من داخل ثقب ({grams} g من الزعانف، كلها من الخارج).",
 };

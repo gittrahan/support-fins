@@ -831,4 +831,6 @@ export default {
 	"This file has several objects": "Dit bestand bevat meerdere objecten",
 	"Pick the one to add fins to. Check more than one to merge them into a single part.": "Kies het object waaraan je vinnen wilt toevoegen. Vink er meer dan één aan om ze tot één onderdeel samen te voegen.",
 	"no upright side is tall and flat enough to brace in this pose": "geen rechtopstaande zijde is in deze positie hoog en vlak genoeg voor een verstevigingsrib",
+	"The best pose needs no fins, 0 g.": "In de beste positie zijn geen vinnen nodig, 0 g.",
+	"In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "In de beste positie wijzen de boringen omhoog, dus er hoeft geen steun uit een gat getrokken te worden ({grams} g vinnen, allemaal aan de buitenkant).",
 };
