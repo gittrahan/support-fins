@@ -9,6 +9,7 @@
 // What to read off each print is docs/CALIBRATION.md; the rows give the short form.
 import { el } from './dom.js';
 import { t } from './i18n.js';
+import { keepOnScreen } from './menuplace.js';
 
 const DIR = 'calibration/';
 const GUIDE = 'https://github.com/gittrahan/support-fins/blob/main/docs/CALIBRATION.md';
@@ -127,6 +128,8 @@ async function fetchEstimates() {
   } catch { /* offline: the downloads still work, just without estimates */ }
 }
 
+const place = keepOnScreen(panel);
+
 function setOpen(open) {
   panel.hidden = !open;
   btn.setAttribute('aria-expanded', String(open));
@@ -137,6 +140,7 @@ function setOpen(open) {
       el(b).setAttribute('aria-expanded', 'false');
     }
     fetchEstimates();
+    place();
     list.querySelector('summary')?.focus();
   }
 }

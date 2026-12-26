@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { keepOnScreen } from './menuplace.js';
 // Plugins menu: the topbar's download list for every slicer / CAD plugin.
 //
 // The files are the rolling `plugins-latest` GitHub release, rebuilt by
@@ -233,6 +234,8 @@ async function fetchLabels() {
   } catch { /* offline or rate-limited: the downloads still work, just unversioned */ }
 }
 
+const place = keepOnScreen(panel);
+
 function setOpen(open) {
   panel.hidden = !open;
   btn.setAttribute('aria-expanded', String(open));
@@ -243,6 +246,7 @@ function setOpen(open) {
       el(b).setAttribute('aria-expanded', 'false');
     }
     fetchLabels();
+    place();
     computer.focus();
   }
 }

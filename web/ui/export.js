@@ -13,6 +13,7 @@ import { partitionSupportExport } from '../material-worker-client.js';
 import { moveSupportTriangles } from '../support-roles.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
+import { keepOnScreen } from './menuplace.js';
 import { finMode, finsVisible } from './settings.js';
 import { part, topology, lastResult, rotM3, partName } from './part.js';
 import { activeAdded, buildPending, padTris } from './finbuild.js';
@@ -222,14 +223,7 @@ let exporting = false;
 const btn = el('export');
 const menu = el('export-menu');
 
-/** The menu hangs from Export's right edge. Where the bar wraps with Export at the
- *  start of a row that runs off the left of the window, so slide it back on. */
-function place() {
-  menu.style.right = '';
-  const { left } = menu.getBoundingClientRect();
-  if (left < 8) menu.style.right = `${left - 8}px`;
-}
-addEventListener('resize', () => { if (!menu.hidden) place(); });
+const place = keepOnScreen(menu);
 
 function setOpen(open) {
   menu.hidden = !open;
