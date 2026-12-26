@@ -783,4 +783,12 @@ export default {
   "node support-fins.mjs part.stl (or deno run -RW support-fins.mjs part.stl) → part-fins.3mf, part + fins. Pass --preserve-project on a Bambu Studio or MakerWorld project .3mf to keep its plates, layout and settings while adding fins. --help lists every setting.": "node support-fins.mjs peca.stl (ou deno run -RW support-fins.mjs peca.stl) → peca-fins.3mf, peça + aletas. Use --preserve-project num .3mf de projeto do Bambu Studio ou MakerWorld para manter as mesas, a disposição e as configurações. --help lista todas as opções.",
   "This project prints at {settings}, but the fins are set for something else. Match it?": "Este projeto imprime com {settings}, mas as aletas estão configuradas de outra forma. Igualar?",
   "Match project": "Igualar ao projeto",
+  "Edit ▸ Preferences ▸ Get Extensions ▸ ⌄ ▸ Install from Disk, pick the zip. Sidebar (N) ▸ Support Fins ▸ Add.": "Edit ▸ Preferences ▸ Get Extensions ▸ ⌄ ▸ Install from Disk e escolha o zip. Depois, barra lateral (N) ▸ Support Fins ▸ Add.",
+  "can’t place this curve: {reason}": "não foi possível colocar esta curva: {reason}",
+  "Click the two ends of a curved wall on the red faces, then a point it runs through — out past the ends for a bigger arc. Ends snap to another wall’s end, so two curves close a ring. Backspace takes back a point; Esc or right-click cancels.": "Clique nas duas pontas de uma parede curva nas faces vermelhas e depois num ponto por onde ela passa — além das pontas para um arco maior. As pontas encaixam na ponta de outra parede, então duas curvas fecham um anel. Backspace desfaz um ponto; Esc ou botão direito cancela.",
+  "Click the two ends of a curve on the overhang, then a point it runs through, to lay a curved breakaway wall under it": "Clique nas duas pontas de uma curva no balanço e depois num ponto por onde ela passa, para criar uma parede destacável curva embaixo dele",
+  "Line": "Linha",
+  "Curve": "Curva",
+  "Take back the last point of the wall you're drawing (Backspace also works).": "Desfaz o último ponto da parede que você está desenhando (Backspace também funciona).",
+  "Back one point": "Voltar um ponto",
 };
