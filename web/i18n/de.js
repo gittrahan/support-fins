@@ -736,6 +736,7 @@ export default {
   "nothing there needs holding — paint the downward-facing surfaces (red)": "dort muss nichts gehalten werden – die nach unten zeigenden (roten) Flächen bemalen",
   "couldn’t place a wall under that paint: {reason}": "unter dieser Malerei ließ sich keine Wand setzen: {reason}",
   "every stretch runs into the part or is too short": "jedes Stück läuft in das Teil oder ist zu kurz",
+  "a wall there would touch one that already stands": "eine Wand dort würde eine bereits stehende berühren",
   "Brush over an overhang to lay walls under what you paint": "Über einen Überhang malen, um Wände unter das Bemalte zu setzen",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "gemalt: {n} Wand gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen", "other": "gemalt: {n} Wände gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "gemalt: {n} Wand gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen", "other": "gemalt: {n} Wände gesetzt; {skipped} Abschnitte, zu eng oder im Weg, ausgelassen"},

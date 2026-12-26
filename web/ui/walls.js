@@ -7,8 +7,9 @@ import { t, tn } from './i18n.js';
  */
 import * as THREE from 'three';
 import { drawnWall, DRAW_MIN_LEN } from '../draw.js';
-import { paintedLines, PAINT } from '../paintwalls.js';
+import { paintedLines } from '../paintwalls.js';
 import { nudgedWall } from '../nudge.js';
+import { standingWalls, sameLedge, wallsClear } from '../standing.js';
 import { PROP } from '../prop.js';
 import { GUSSET, gussetAt, gussetDir, sideNormal } from '../gusset.js';
 import { arcThrough, arcStations } from '../drawarc.js';
@@ -530,9 +531,14 @@ function updatePreview(hitPoint) {
 }
 
 /** The wall between two print-space points, slid out from the part if its foot won't fit
- *  and every support on screen stays clear (nudge.js); a curve is built where it was drawn. */
-const wallFor = (a, b, tris, opts) => (opts.through ? { r: drawnWall(a, b, tris, 0, opts), a, b, moved: 0 }
-  : nudgedWall(a, b, tris, (p, q) => drawnWall(p, q, tris, 0, opts), (w) => !supportsOnScreen().hits(w, PROP.sideClear)));
+ *  and every support on screen stays clear (nudge.js; `hit` is called for each place one
+ *  doesn't); a curve is built where it was drawn. */
+const wallFor = (a, b, tris, opts, hit = () => {}) => (opts.through ? { r: drawnWall(a, b, tris, 0, opts), a, b, moved: 0 }
+  : nudgedWall(a, b, tris, (p, q) => drawnWall(p, q, tris, 0, opts), (w) => {
+    const clear = !supportsOnScreen().hits(w, PROP.sideClear);
+    if (!clear) hit();
+    return clear;
+  }));
 
 /** Commit the wall from `drawStart` to `bWorld` (through `mWorld` for a curve), if it can build. */
 function placeWall(bWorld, mWorld = null) {
@@ -809,44 +815,6 @@ el('draw-remove').addEventListener('click', removeSelected);
 
 export function setDrawMsg(v) { drawMsg = v; }
 /**
- * Is a hand-drawn wall already standing at a point (print space)? Built from the contact
- * lines the sweep left on each wall, densified, in a grid; a point is held when one is
- * within PAINT.clearance in plan and PAINT.clearZ in height -- a second wall there would
- * fuse with it and not break away.
- */
-function standingAt() {
-  const cell = PAINT.clearance, grid = new Map();
-  const key = (i, j) => i * 73856093 ^ j * 19349663;
-  const put = (x, y, z) => {
-    const k = key(Math.floor(x / cell), Math.floor(y / cell));
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push([x, y, z]);
-  };
-  for (const w of drawnWalls) {
-    const top = w.info?.top;
-    if (!w.ok || !top?.length) continue;
-    for (let i = 0; i < top.length; i++) {
-      const a = top[i], b = top[Math.min(i + 1, top.length - 1)];
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (cell / 2)));
-      for (let k = 0; k < n; k++) {
-        put(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, a[2] + ((b[2] - a[2]) * k) / n);
-      }
-    }
-  }
-  if (!grid.size) return null;
-  return (x, y, z) => {
-    const ci = Math.floor(x / cell), cj = Math.floor(y / cell);
-    for (let i = ci - 1; i <= ci + 1; i++) {
-      for (let j = cj - 1; j <= cj + 1; j++) {
-        for (const p of grid.get(key(i, j)) ?? []) {
-          if ((p[0] - x) ** 2 + (p[1] - y) ** 2 <= cell * cell && Math.abs(p[2] - z) <= PAINT.clearZ) return true;
-        }
-      }
-    }
-    return false;
-  };
-}
-/**
  * The eraser (right-drag in Paint): take away the stretch of every hand-drawn wall that
  * runs within `r` mm of any of `centers` (world points on the surface the brush crossed).
  * A straight wall is cut there and its ends kept, so a stroke across the middle of a long
@@ -904,14 +872,27 @@ export function commitPaint(faces, dabs = null, radius = 0) {
   const tris = partPrintTriangles();
   const opts = { topo: topology, rot: rotM3.elements, offset: lastResult.offset, under: true,
                  plateOnly: el('plate-only').checked };
+  const standing = standingWalls(drawnWalls.filter((w) => w.ok && w.info?.top?.length).map((w) => w.info.top), tris);
+  const wall = (a, b) => drawnWall(a, b, tris, 0, opts);
+  // beside a wall under another ledge it may stand, but not touching it
+  let touches = false;
+  const fits = (r, a, b) => {
+    if (!r.ok) return false;
+    const hit = !!standing?.beside(a, b) && supportsOnScreen().hits(r.tris, PROP.sideClear);
+    touches ||= hit;
+    return !hit;
+  };
   const { lines, refused, held, covered } = paintedLines(tris, faces, topology,
-    (a, b) => drawnWall(a, b, tris, 0, opts).ok,
-    { occupied: standingAt(), slide: (a, b) => { const w = wallFor(a, b, tris, opts); return w.r.ok ? w : null; }, ...(dabs ? { dabs, radius } : {}) });
+    (a, b) => fits(wall(a, b), a, b),
+    { occupied: standing?.held, sameLedge: (p, q) => sameLedge(tris, p, q),
+      clear: (l, m) => wallsClear(wall(l.a, l.b).tris, wall(m.a, m.b).tris, PROP.sideClear),
+      slide: (a, b) => { const w = wallFor(a, b, tris, opts, () => { touches = true; }); return fits(w.r, w.a, w.b) ? w : null; }, ...(dabs ? { dabs, radius } : {}) });
   if (!lines.length) {
     drawMsg = covered && !refused
       ? t('walls already stand there — nothing new to add')
       : held
-      ? t('couldn’t place a wall under that paint: {reason}', { reason: t('every stretch runs into the part or is too short') })
+      ? t('couldn’t place a wall under that paint: {reason}', { reason: touches
+        ? t('a wall there would touch one that already stands') : t('every stretch runs into the part or is too short') })
       : t('nothing there needs holding — paint the downward-facing surfaces (red)');
     sayRefused(drawMsg);
     updateReadout(lastBuilt);

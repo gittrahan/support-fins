@@ -731,6 +731,7 @@ export default {
   "nothing there needs holding — paint the downward-facing surfaces (red)": "nada ali precisa de sustentação — pinte as superfícies voltadas para baixo (vermelhas)",
   "couldn’t place a wall under that paint: {reason}": "não deu para colocar uma parede sob essa pintura: {reason}",
   "every stretch runs into the part or is too short": "cada trecho bate na peça ou é curto demais",
+  "a wall there would touch one that already stands": "uma parede ali tocaria em outra que já existe",
   "Brush over an overhang to lay walls under what you paint": "Pinte sobre uma saliência para colocar paredes sob o que foi pintado",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "pintado: {n} parede colocada; {skipped} trechos apertados demais ou no caminho foram ignorados", "other": "pintado: {n} paredes colocadas; {skipped} trechos apertados demais ou no caminho foram ignorados"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "pintado: {n} parede colocada; {skipped} trechos apertados demais ou no caminho foram ignorados", "other": "pintado: {n} paredes colocadas; {skipped} trechos apertados demais ou no caminho foram ignorados"},
