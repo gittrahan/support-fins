@@ -18,7 +18,7 @@ import { Vector3 } from 'three';
 import { el } from './dom.js';
 import { camera, controls, renderer } from './scene.js';
 import { VIEWS, CUBE_FACES, cubeCellDir } from './viewpresets.js';
-import { glideTo, glideView, stopGlide } from './camviews.js';
+import { glideTo, glideView, dropInertia, stopGlide } from './camviews.js';
 import { framePlate } from './models.js';
 
 const S = 64;                       // cube edge, px
@@ -136,6 +136,7 @@ stage.addEventListener('pointercancel', release);
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 stage.addEventListener('pointerleave', () => { if (!press) light(''); });
 home.addEventListener('click', () => {
+  dropInertia();
   const pos = camera.position.clone(), target = controls.target.clone();
   framePlate();
   const toPos = camera.position.clone(), toTarget = controls.target.clone();

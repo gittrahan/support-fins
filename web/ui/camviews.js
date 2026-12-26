@@ -7,7 +7,7 @@ import { t } from './i18n.js';
  */
 import { el } from './dom.js';
 import { camera, controls, renderer, requestRender } from './scene.js';
-import { VIEWS, dirPosition, orbitLerp } from './viewpresets.js';
+import { VIEWS, HOME_DIR, dirPosition, orbitLerp } from './viewpresets.js';
 
 const row = el('cam-views');
 
@@ -37,15 +37,20 @@ for (const ev of ['pointerdown', 'wheel']) {
   renderer.domElement.addEventListener(ev, stopGlide, { passive: true });
 }
 
+/** Stop an orbit or pan still easing out from a drag: it would carry the camera on
+ *  past the view it is sent to. */
+export function dropInertia() {
+  controls._sphericalDelta.set(0, 0, 0);
+  controls._panOffset.set(0, 0, 0);
+}
+
 /** Glide the camera to `toPos` looking at `toTarget` (Vector3s): the target slides
  *  over while the camera swings round it (viewpresets.js orbitLerp). */
 export function glideView(toPos, toTarget) {
   const fromTarget = controls.target.clone();
   const from = camera.position.clone().sub(fromTarget).toArray();
   const to = toPos.clone().sub(toTarget).toArray();
-  // An orbit still easing out from a drag would carry on past the view, off square.
-  controls._sphericalDelta.set(0, 0, 0);
-  controls._panOffset.set(0, 0, 0);
+  dropInertia();
   const t0 = performance.now(), run = ++gliding;
   const step = (now) => {
     if (run !== gliding) return;
@@ -74,7 +79,7 @@ export function focusPoint(point, radius = 8) {
   const toTgt = point.isVector3 ? point.clone() : new THREE.Vector3(point[0], point[1], point[2]);
   const offset = camera.position.clone().sub(controls.target);
   const curDist = offset.length();
-  const dir = curDist > 1e-6 ? offset.divideScalar(curDist) : new THREE.Vector3(0.62, -0.72, 0.55).normalize();
+  const dir = curDist > 1e-6 ? offset.divideScalar(curDist) : new THREE.Vector3(...HOME_DIR).normalize();
   const idealDist = Math.max(28, radius * 5);
   const targetDist = curDist > 1e-6 ? Math.min(curDist, idealDist) : idealDist;
   glideView(toTgt.clone().addScaledVector(dir, targetDist), toTgt);

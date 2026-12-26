@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { supportFindings } from '../fins/diagnostics.js';
 import { scene, camera, controls, requestRender, MODEL, clip } from './scene.js';
 import { focusPoint, glideView } from './camviews.js';
+import { liveXY } from './models.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
 
 let report = null, findings = [], selected = -1, outline = null;
-let before = null;      // { pos, target }: the view Show findings zoomed in from, for Hide
+// The view Show findings zoomed in from, for Hide: { pos, target }, and where the model
+// stood -- moving it on the plate shifts the world, and the camera with it (move.js)
+let before = null;
 function clearOutline() {
   if (!outline) return;
   scene.remove(outline);
@@ -95,11 +98,18 @@ export function syncSupportFindings(next) {
 }
 
 el('support-finding-toggle').addEventListener('click', () => {
-  const back = selected < 0 ? null : before;
-  before = selected < 0 ? { pos: camera.position.clone(), target: controls.target.clone() } : null;
-  selected = selected < 0 ? 0 : -1;
+  if (selected < 0) {
+    before = { pos: camera.position.clone(), target: controls.target.clone(), xy: liveXY().slice() };
+    selected = 0;
+    show();
+    return;
+  }
+  selected = -1;
   show();
-  if (back) glideView(back.pos, back.target);
+  if (!before) return;
+  const [x, y] = liveXY(), moved = new THREE.Vector3(before.xy[0] - x, before.xy[1] - y, 0);
+  glideView(before.pos.add(moved), before.target.add(moved));
+  before = null;
 });
 for (const [id, delta] of [['support-finding-prev', -1], ['support-finding-next', 1]]) {
   el(id).addEventListener('click', () => {
