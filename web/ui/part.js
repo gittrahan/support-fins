@@ -10,6 +10,7 @@ import { coverageShade } from '../coverageshade.js';
 import { showCoverage } from './coverageoverlay.js';
 import { fillReach } from '../fins/fill.js';
 import { isTallThin } from '../slender.js';
+import { clearNote } from '../clearnote.js';
 import { anglesFromQuat, quatFromAngles, samePose } from '../poseangles.js';
 import { el } from './dom.js';
 import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
@@ -421,6 +422,26 @@ export function setLiveTopology(topo) {
   markPrintTrisDirty();
 }
 
+let flatPose = null;    // what the last shade() found, for syncFlatNote (null: say nothing)
+let flatFins = 0;       // the fins that pose's build has on screen (0 until one lands)
+
+/** The "do you even need me?" line. readout.js calls again with the fins on screen
+ *  when a build lands. */
+export function syncFlatNote(fins = flatFins) {
+  flatFins = fins;
+  const flat = el('s-flat-note');
+  flat.className = 'note';
+  if (flatPose?.res.regions.length === 0) {
+    const { good, keys } = clearNote({ bedArea: flatPose.res.bedArea, dropped: flatPose.dropped, fins });
+    flat.textContent = keys.map((k) => t(k)).join(' ');
+    flat.classList.toggle('good', good);
+  } else if (flatPose && flatRegions === 0) {
+    flat.textContent = t('This prints clean lying flat. You only need fins if you’re tilting it for strength.');
+  } else {
+    flat.textContent = '';
+  }
+}
+
 export function shade() {
   if (!part || !topology) return new THREE.Vector3();
   smallHoleHighlight = null;  // a new pose/threshold needs its own completed build
@@ -459,22 +480,13 @@ export function shade() {
   // "Do you even need me?" -- fire the honest signal before the user turns fins
   // on. Current pose clean wins outright; otherwise, if the part printed flat as
   // loaded, the overhangs on screen are self-inflicted by rotating.
-  const flat = el('s-flat-note');
-  if (res.regions.length === 0 && (isl.length || (gizmo.dragging && hadIslands()))) {
-    // no red, but a start in midair: not "no supports needed" (the card says why)
-    flat.textContent = '';
-  } else if (res.regions.length === 0) {
-    flat.textContent = dropped ? t('Only small overhangs this way up.') : t('No supports needed this way up.');
-    flat.className = 'note good';
-  } else if (flatRegions === 0) {
-    flat.textContent = t('This prints clean lying flat. You only need fins if you’re tilting it for strength.');
-    flat.className = 'note';
-  } else {
-    flat.textContent = '';
-  }
+  // no red, but a start in midair: not "no supports needed" (the card says why)
+  const midair = res.regions.length === 0 && (isl.length || (gizmo.dragging && hadIslands()));
+  flatPose = midair ? null : { res, dropped };
+  syncFlatNote(0);
   // Nothing to hold up, but a tall thin part still wobbles on a bed slinger: name the
   // option that stops it (#541). style.css hides this while a brace tool is on.
-  el('s-sway-note').textContent = flat.textContent && res.regions.length === 0 && isTallThin(topology, rotM3.elements, res.size.z)
+  el('s-sway-note').textContent = !midair && res.regions.length === 0 && isTallThin(topology, rotM3.elements, res.size.z)
     ? t('Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.', { sway: t('Sway braces'), more: t('More settings') }) : '';
   // Kept as a value rather than read back off the element: the fin readout
   // appends to this line, and the mode / bed-pad / toggle handlers call
@@ -607,6 +619,7 @@ export function syncPartLanguage() {
   }
   if (!lastShadeRes) return;
   paintOverhangs(lastShadeRes);
+  syncFlatNote();
 }
 
 window.addEventListener('languagechange', syncPartLanguage);

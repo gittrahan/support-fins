@@ -572,6 +572,9 @@ export default {
   "Sure hold (small foot)": "Sicherer Halt (kleiner Fuß)",
   "No supports needed this way up.": "In dieser Ausrichtung sind keine Stützen nötig.",
   "Only small overhangs this way up.": "In dieser Ausrichtung gibt es nur kleine Überhänge.",
+  "No overhangs this way up.": "In dieser Ausrichtung gibt es keine Überhänge.",
+  "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "Das Teil steht aber auf sehr wenig Fläche und braucht deshalb einen Stützfuß (Pad) oder Finnen, die es halten.",
+  "The fins here just steady the part.": "Die Finnen hier halten das Teil nur ruhig.",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Hoch und dünn: Das Teil kann beim Drucken wackeln. Damit es ruhig steht: Finnen hinzufügen und unter „{more}“ die Option „{sway}“ einschalten.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Druckt flach aufliegend sauber. Stützen werden nur benötigt, wenn das Teil für mehr Stabilität geneigt wird.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "Druckt flach aufliegend sauber. Stützen werden nur benötigt, wenn das Teil für mehr Stabilität geneigt wird.",
@@ -585,6 +588,7 @@ export default {
 
   // Status lines from ui/part.js, io.js, suggest.js and readout.js.
   "this part touches the plate at a single point, so it has nothing to stand on. Turn the bed pad on to seat it, or rotate until it sits down on a face or an edge": "Dieses Bauteil berührt die Druckplatte nur an einem einzelnen Punkt und hat daher keinen Stand. Aktivieren Sie den Stützfuß, um es zu stützen, oder drehen Sie es, bis es auf einer Fläche oder Kante aufliegt.",
+  "none needed": "keine nötig",
   "none possible": "keine möglich",
   "{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, held only by supports. Check the model is one piece (a hole or cut may go right through)": { one: "Ein Teil dieses Modells ist nicht mit dem Rest verbunden: Es beginnt {drop} mm weiter oben, nur von Stützen gehalten. Prüfen Sie, ob das Modell aus einem Stück besteht (eine Bohrung oder ein Schnitt geht eventuell komplett durch).", other: "{n} Teile dieses Modells sind nicht mit dem Rest verbunden: Das erste beginnt {drop} mm weiter oben, nur von Stützen gehalten. Prüfen Sie, ob das Modell aus einem Stück besteht (eine Bohrung oder ein Schnitt geht eventuell komplett durch)." },
   "coverage is below the anti-sag guide, so a broad overhang may sag between supports — nudge the slider right if the surface bows": "Die Abdeckung liegt unter der Empfehlung gegen Durchhängen, sodass ein breiter Überhang zwischen den Stützen durchhängen kann — Schieberegler nach rechts ziehen, falls sich die Fläche durchbiegt",

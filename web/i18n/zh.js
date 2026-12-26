@@ -523,6 +523,9 @@ export default {
   "Sure hold (small foot)": "牢固定位（小脚）",
   "No supports needed this way up.": "这个朝向不需要支撑。",
   "Only small overhangs this way up.": "当前朝向只有小型悬垂。",
+  "No overhangs this way up.": "当前朝向没有悬垂。",
+  "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "不过它与热床的接触很少，需要底板垫或鳍片来固定。",
+  "The fins here just steady the part.": "这里的鳍片只是用来稳住零件。",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "零件又高又薄，打印时可能会晃动。请添加鳍片，并在“{more}”中开启“{sway}”来稳住它。",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "平放即可干净打印。只有在为了强度而倾斜摆放时才需要鳍片。",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "平放即可干净打印。只有在为了强度而倾斜摆放时才需要鳍片。",
@@ -536,6 +539,7 @@ export default {
 
   // Status lines from ui/part.js, io.js, suggest.js and readout.js.
   "this part touches the plate at a single point, so it has nothing to stand on. Turn the bed pad on to seat it, or rotate until it sits down on a face or an edge": "这个零件只以一个点与热床接触，因此没有可站立的面。请开启底板垫来固定它，或旋转到某个面或棱落在热床上",
+  "none needed": "无需支撑",
   "none possible": "无法生成",
   "{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, held only by supports. Check the model is one piece (a hole or cut may go right through)": { other: "这个零件有 {n} 块没有与主体相连：第一块起始于 {drop} mm 高处，仅靠支撑托住。请检查模型是否为单一整体（某个孔或切口可能完全穿透了）" },
   "coverage is below the anti-sag guide, so a broad overhang may sag between supports — nudge the slider right if the surface bows": "覆盖率低于防下垂建议值，宽大的悬垂可能在支撑之间下垂 —— 若表面出现凹陷，请把滑块向右调一点",

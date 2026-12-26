@@ -8,6 +8,7 @@ import { bareArea, fillReach } from '../fins/fill.js';
 import { keepCleared } from './keepout.js';
 import { printabilityStats } from '../fins/printability.js';
 import { PROP } from '../prop.js';
+import { noFinsNeeded } from '../clearnote.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
 import { meshVolumeMM3 } from '../measurepose.js';
@@ -21,8 +22,8 @@ import { drawnWalls, drawMsg, selectedWall, selectedNote, drawShown, drawMateria
 import {
   finMode, finsVisible, materialDensity, syncSectionSums, autoLike,
 } from './settings.js';
-import { analysisTiming, part, topology, lastResult, rotM3 } from './part.js';
-import { islandsBuilt } from './islands.js';
+import { analysisTiming, part, topology, lastResult, rotM3, syncFlatNote } from './part.js';
+import { islands, islandsBuilt } from './islands.js';
 import { ifaceMaterial } from './scene.js';
 import { activeAdded, activeWalls, finMaterial, padMaterial, builtRequest } from './finbuild.js';
 import { syncReport } from './report.js';
@@ -290,6 +291,8 @@ export function updateReadout(built, ms) {
   if (ms != null) lastMs = ms;
   syncSupportFindings(finsVisible && autoLike() && builtRequest()?.built === built
     && !removedIds.size && !(drawShown() && drawnWalls.some((w) => w.ok)) ? built?.printability : null);
+  syncFlatNote((built && finsVisible && finMode !== 'draw' ? built.fins.filter((f) => !removedIds.has(f.id)).length : 0)
+    + (drawShown() ? drawnWalls.filter((w) => w.ok).length : 0));
   if (finMode === 'draw') updateDrawReadout(built, ms);
   else updateFinReadout(built, ms);
   // the midair-starts card: what Full coverage's walls left bare (a Full build with no
@@ -437,7 +440,8 @@ function updateDrawReadout(built, ms) {
  */
 function padStatus(built) {
   syncAutoLabel(built);
-  if (!built.pad) return t('not needed');
+  // switched off on a part that would get one isn't "not needed"
+  if (!built.pad) return built.seating?.bedArea < FIN.padMinArea ? t('off') : t('not needed');
   return built.pad.autoSure ? t('Sure hold (small foot)') : t('added');
 }
 // The Auto option names what it built, so the dropdown never claims Light while
@@ -518,13 +522,17 @@ function updateFinReadout(built, ms) {
   const bridgedOnly = bridged > 0 && !n && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
     && lastResult?.regions.length === 0 && !built.unserved && !built.floating?.length
     && !(built.seating?.kind === 'point' && !built.pad);
+  // no overhang at all this way up, and the part sits flat
+  const nothingToHold = !bridged && !islands.length && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
+    && noFinsNeeded(lastResult, built);
   box.textContent = (autoTxt + ribTxt + wavyTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded
     ? (built.leftBare?.regions
       ? t('none: every overhang is marked Leave bare')
       : tn('none needed: small hole left for bridging', 'none needed: small holes left for bridging', built.smallHoleRegions))
+    : nothingToHold ? t('none needed')
     : bridgedOnly ? tn('none needed: counterbore bridged in steps', 'none needed: counterbores bridged in steps', bridged)
       : t('none possible'));
-  box.classList.toggle('warn', n === 0 && !drawnOk && !sw?.count && !noneNeeded && !bridgedOnly);
+  box.classList.toggle('warn', n === 0 && !drawnOk && !sw?.count && !noneNeeded && !bridgedOnly && !nothingToHold);
 
   // `lead` = short + must-see, stays in the panel; `help` = how-it-works and
   // how-to-fix, goes behind the (i). Split so the panel doesn't read as a wall.
@@ -558,7 +566,9 @@ function updateFinReadout(built, ms) {
     + (drawShown() ? drawnWalls.reduce((n, w) => n + (w.ok ? w.info?.anchorsSkipped ?? 0 : 0), 0) : 0);
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
     'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors).replace(/[.。]$/, ''));
-  if (!n && !drawnOk) {
+  if (nothingToHold) {
+    // (nothing went wrong: no reason to give)
+  } else if (!n && !drawnOk) {
     // Nothing placed -- the box names the outcome; the why goes in the
     // (i), since it's a paragraph and the user can hover for it.
     help.push(explainNoFins(built));

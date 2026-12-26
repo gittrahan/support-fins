@@ -483,6 +483,9 @@ export default {
 	"Sure hold (small foot)": "Stevige grip (klein voetje)",
 	"No supports needed this way up.": "In deze oriëntatie zijn geen steunen nodig.",
 	"Only small overhangs this way up.": "Alleen kleine overhangen in deze oriëntatie.",
+	"No overhangs this way up.": "Geen overhangen in deze oriëntatie.",
+	"It has little to stand on, though, so it needs a bed pad or fins to hold it.": "Het onderdeel staat wel op heel weinig, dus het heeft een bedplaatje of vinnen nodig om te blijven staan.",
+	"The fins here just steady the part.": "De vinnen hier houden het onderdeel alleen stabiel.",
 	"Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Hoog en dun, dus het kan wiebelen tijdens het printen. Voeg vinnen toe en zet {sway} aan onder {more} om het stevig te houden.",
 	"This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Dit print netjes als het plat ligt. Steunvinnen zijn alleen nodig als je het kantelt voor extra stevigheid.",
 	"This prints clean lying flat. You only need fins if you're tilting it for strength.": "Dit print netjes als het plat ligt. Steunvinnen zijn alleen nodig als je het kantelt voor extra stevigheid.",
@@ -496,6 +499,7 @@ export default {
 
 	// Status lines from ui/part.js, io.js, suggest.js and readout.js.
 	"this part touches the plate at a single point, so it has nothing to stand on. Turn the bed pad on to seat it, or rotate until it sits down on a face or an edge": "Dit onderdeel raakt het printbed slechts op één punt en heeft daardoor geen stabiele basis. Schakel het steunvoetje in om het neer te zetten, of draai het totdat het op een vlak of rand rust.",
+	"none needed": "geen nodig",
 	"none possible": "geen mogelijk",
 	"{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, held only by supports. Check the model is one piece (a hole or cut may go right through)": { one: "Een deel van dit model is niet verbonden met de rest: het begint {drop} mm hoger en wordt alleen door steunen op zijn plaats gehouden. Controleer of het model uit één stuk bestaat (een gat of uitsparing kan er helemaal doorheen lopen).", other: "{n} delen van dit model zijn niet verbonden met de rest: het eerste begint {drop} mm hoger en wordt alleen door steunen op zijn plaats gehouden. Controleer of het model uit één stuk bestaat (een gat of uitsparing kan er helemaal doorheen lopen)." },
 	"coverage is below the anti-sag guide, so a broad overhang may sag between supports — nudge the slider right if the surface bows": "De dekking ligt onder de aanbevolen waarde om doorhangen te voorkomen. Een brede overhang kan daardoor tussen de steunen doorhangen — schuif de regelaar naar rechts als het oppervlak doorbuigt.",
