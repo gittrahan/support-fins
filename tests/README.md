@@ -385,7 +385,7 @@ another wall.
 
 `standing.test.js` checks Paint beside a wall that stands (web/standing.js): two ledges whose
 corners nearly touch each get a wall, by two dabs or one stroke, the same ledge still gets no
-second one, and walls that would touch are refused.
+second one, and walls that would touch are refused. Every dab of the smallest brush places a wall.
 
 `overlap.test.js` checks parts made of solids pushed into each other: no fin is built
 buried in them, and cavities, negative shells and open shells still read as open air.

@@ -25,6 +25,7 @@ export const PAINT = {
   sample: 1,         // mm between the points a stretch is checked against standing walls at
 };
 const EPS = 1e-9;
+const SLACK = 1e-6;   // mm: the smallest brush's dab is just minLen long, and rounding must not lose it
 /** Is face `f` (print-space triangles, 9 numbers a face) one a wall can hold? */
 export function holdable(tris, f, { minNz = PAINT.minNz, bedEps = PAINT.bedEps } = {}) {
   const o = f * 9;
@@ -128,11 +129,11 @@ function clipToBrush([u0, z0, u1, z1], c, ux, uy, vx, vy, dabs, r) {
   }
   return out.map(([t0, t1]) => [u0 + (u1 - u0) * t0, z0 + ez * t0, u0 + (u1 - u0) * t1, z0 + ez * t1]);
 }
-/** A stretch a small brush left under the shortest wall is widened to it about its middle,
+/** A stretch a small brush left at or under the shortest wall is widened to it about its middle,
  *  as far as the painted faces' own row (`whole`) runs on. Only one the brush went down on
  *  (`us`, the dabs along the row): a sliver its rim caught stays too short. In place; true when it was. */
 function grow(run, whole, us, { minLen }) {
-  if (run[2] - run[0] >= minLen - 1e-9 || !us.some((u) => u >= run[0] - 0.05 && u <= run[2] + 0.05)) return false;
+  if (run[2] - run[0] >= minLen + SLACK || !us.some((u) => u >= run[0] - 0.05 && u <= run[2] + 0.05)) return false;
   let lo = run[0], hi = run[2];
   for (let again = true; again;) {   // the faces that run on from it, edge to edge
     again = false;
@@ -197,7 +198,7 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
   const inPlace = (a, b) => (build(a, b) ? { a, b } : null);
   const offer = (a, b, depth, stand = inPlace) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (len < cfg.minLen) { refused++; return; }
+    if (len < cfg.minLen - SLACK) { refused++; return; }
     const line = stand(a, b);
     if (line) { lines.push(line); return; }
     if (depth >= cfg.maxDepth || len < 2 * cfg.minPiece) { refused++; return; }
@@ -224,7 +225,7 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
       if (free && from < 0) from = i;
       if (!free && from >= 0) {
         const p = at(from), q = at(i - 1);
-        if (Math.hypot(q[0] - p[0], q[1] - p[1]) >= cfg.minLen) lay(p, q);
+        if (Math.hypot(q[0] - p[0], q[1] - p[1]) >= cfg.minLen - SLACK) lay(p, q);
         from = -1;
       }
     }
@@ -280,7 +281,7 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
         } else runs.push(s.slice());
       }
       const us = mine?.map((d) => d[0] * ux + d[1] * uy);
-      const full = runs.filter((q) => q[2] - q[0] >= cfg.minLen - 1e-9);
+      const full = runs.filter((q) => q[2] - q[0] >= cfg.minLen + SLACK);
       for (const run of runs) {
         // a widened one gives way to a stretch long enough by itself, and to one widened before it
         if (mine && grow(run, whole, us, cfg)) {

@@ -42,6 +42,13 @@ Deno.test('standing: the corners of two ledges that nearly touch each take a wal
     assert(both.length === 2 && wallsClear(...both, PROP.sideClear), `gap ${gap}, ${d} deep: one stroke gave ${both.length}`);
   }
 });
+Deno.test('standing: every dab of the smallest brush places a wall, with or without one standing', () => {
+  // the dab is 2 mm long, just the shortest wall: rounding dropped some once a wall stood
+  const g = partOf([0, 60, 0, 10, 0, 7], [0, 60, -4, 0, U, 7]), first = g.paint([g.at(57, -1.9)]).lines;
+  for (let x = 3; x < 50; x += 1.37) for (const y of [-1.13, -1.9, -2.41]) {
+    for (const stood of [[], first]) assert(g.paint([g.at(x, y)], stood).lines.length === 1, `x ${x}, y ${y}, ${stood.length} standing`);
+  }
+});
 Deno.test('standing: painting beside a wall under the same ledge still adds nothing', () => {
   const g = ledges(1.75), first = g.paint([g.at(5, -1.2)]).lines;
   assert(first.length === 1);
