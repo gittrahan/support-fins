@@ -320,6 +320,9 @@ use it; the site parses with three.js's `STLLoader`):
   buttons' views); its 3x3 cells give 26 distinct views -- each corner on 3 faces,
   each edge on 2; a click straight up or down leans to the front like Top/Bottom.
 
+**`home_view_i18n.test.js`** -- Home on the view cube fits the plate's models: its tooltip
+says so in the code and in every locale.
+
 **`step.test.js`** -- STEP import through the real vendored OpenCascade WASM (the
 same `stepObjects()` the app's worker output goes through):
 - a STEP is recognised by its **content** (the `ISO-10303-21;` magic), not its name;

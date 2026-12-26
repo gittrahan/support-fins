@@ -4,9 +4,9 @@ import { t } from './i18n.js';
  * camera, as in Fusion and PrusaSlicer. Click a face to look square at that side, an
  * edge for the view halfway between two faces, a corner for the view from that corner
  * (ui/viewpresets.js CUBE_FACES); drag it to orbit, whatever the Mouse preset; Home
- * goes back to the starting angle. Every jump keeps the target and zoom, like the
- * View popover's buttons (ui/camviews.js), which stay as the keyboard and small-
- * screen way in.
+ * goes back to the starting view, zoomed to fit the plate's models. Every other jump
+ * keeps the target and zoom, like the View popover's buttons (ui/camviews.js), which
+ * stay as the keyboard and small-screen way in.
  *
  * Plain DOM in CSS 3D, not a second WebGL scene: the labels are text (translated,
  * sharp), and the browser hit-tests the turned faces itself. app.js calls
@@ -17,8 +17,9 @@ import { t } from './i18n.js';
 import { Vector3 } from 'three';
 import { el } from './dom.js';
 import { camera, controls, renderer } from './scene.js';
-import { VIEWS, CUBE_FACES, HOME_DIR, cubeCellDir } from './viewpresets.js';
-import { glideTo, stopGlide } from './camviews.js';
+import { VIEWS, CUBE_FACES, cubeCellDir } from './viewpresets.js';
+import { glideTo, glideView, dropInertia, stopGlide } from './camviews.js';
+import { framePlate } from './models.js';
 
 const S = 64;                       // cube edge, px
 const AXES = [['X', '#ff5a5a'], ['Y', '#5ad65a'], ['Z', '#5a8cff']];   // the rotate rings' colours
@@ -57,7 +58,7 @@ const axisLines = AXES.map(([name, color]) => {
 
 function renderLabels() {
   for (const [key, span] of Object.entries(labels)) span.textContent = t(VIEWS[key].label);
-  home.title = t('Home view: front right, from above. Keeps the zoom.');
+  home.title = t('Home view: front right, from above, zoomed to fit.');
   home.setAttribute('aria-label', home.title);
 }
 renderLabels();
@@ -134,7 +135,15 @@ stage.addEventListener('pointerup', release);
 stage.addEventListener('pointercancel', release);
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 stage.addEventListener('pointerleave', () => { if (!press) light(''); });
-home.addEventListener('click', () => glideTo(HOME_DIR));
+home.addEventListener('click', () => {
+  dropInertia();
+  const pos = camera.position.clone(), target = controls.target.clone();
+  framePlate();
+  const toPos = camera.position.clone(), toTarget = controls.target.clone();
+  camera.position.copy(pos);
+  controls.target.copy(target);
+  glideView(toPos, toTarget);
+});
 
 // ------------------------------------------------------------------ room to show
 

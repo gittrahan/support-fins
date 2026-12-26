@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './pick.js';     // every Mesh raycast through a BVH (pointer picks on dense parts)
 import { el } from './dom.js';
 import { guardedCanvas } from './glguard.js';
+import { HOME_DIR } from './viewpresets.js';
 import { showGlFail, watchGl } from './glfail.js';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -150,7 +151,7 @@ export function frame(size) {
   // back off until the part fits the width too. Any window wider than tall (every
   // desktop) keeps the old distance.
   const dist = reach * 2.1 * Math.max(1, 0.7 / camera.aspect);
-  camera.position.set(dist * 0.62, -dist * 0.72, dist * 0.55);
+  camera.position.set(...HOME_DIR.map((c) => c * dist));
   camera.near = Math.max(0.5, reach / 200);
   camera.far = dist * 12;
   camera.updateProjectionMatrix();

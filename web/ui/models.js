@@ -19,8 +19,8 @@
  */
 import * as THREE from 'three';
 import { el } from './dom.js';
-import { camera, controls } from './scene.js';
-import { part, clearPart, stashPart, unstashPart } from './part.js';
+import { camera, controls, frame } from './scene.js';
+import { part, lastResult, clearPart, stashPart, unstashPart } from './part.js';
 import { takeState, takeHistory, setHistory, restoreState, applySettings, settingsKey, VIEWER_IDS } from './history.js';
 import { scaleState, setScaleState } from './scale.js';
 import { importState, setImportState } from './io.js';
@@ -255,6 +255,30 @@ export function putBack(plate, slots) {
     if (clash) m.xy = spot(plate, grid, [m]);
     plate.models.push(m);
   }
+}
+
+/** Point the camera at the plate being edited as an import does at one part (scene.js
+ *  frame), backed off to take in every model on it. */
+export function framePlate() {
+  const plate = currentPlate(), [lx, ly] = liveXY(), box = new THREE.Box3();
+  if (part && lastResult) {
+    const { x, y, z } = lastResult.size;
+    box.set(new THREE.Vector3(-x / 2, -y / 2, 0), new THREE.Vector3(x / 2, y / 2, z));
+  }
+  plate.models.forEach((m, k) => {
+    if (k === plate.live || !m.stash) return;
+    const { mesh } = m.stash.part, b = new THREE.Box3();
+    mesh.updateMatrix();
+    b.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrix);
+    box.union(b.translate(new THREE.Vector3(m.xy[0] - lx, m.xy[1] - ly, 0)));
+  });
+  if (box.isEmpty()) return;
+  const mid = box.getCenter(new THREE.Vector3());
+  frame(box.getSize(new THREE.Vector3()));
+  camera.position.x += mid.x;
+  camera.position.y += mid.y;
+  controls.target.set(mid.x, mid.y, controls.target.z);
+  controls.update();
 }
 
 /** Does any parked model of the plate being edited have fins (Export fins only)? */

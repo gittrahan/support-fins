@@ -18,7 +18,7 @@ import { part, topology, setPart } from './part.js';
 import { applyUniformFactor } from './scale.js';
 import { partObjectOf, restoreSession } from './session.js';
 import { freePlate, currentPlate, returnTo, dropEmptyPlate, isBusy } from './plates.js';
-import { addSlot, dropAdded, joinPlate, othersHistory } from './models.js';
+import { addSlot, dropAdded, framePlate, joinPlate, othersHistory } from './models.js';
 import { setHistory } from './history.js';
 import { uiLocked } from './lock.js';
 import { seedBareFromBlockers } from './leavebare.js';
@@ -528,6 +528,7 @@ function afterLoad(geometry, name, beside = false) {
   importNote = renderImportNote();
   const noteEl = el('s-import-note');
   if (noteEl) noteEl.textContent = importNote;    // the load's report already ran
+  if (beside) framePlate();     // setPart framed the new model alone
   if (!restoredSession && !beside) enableFinsOnLoad();
   syncNudges();
 }
