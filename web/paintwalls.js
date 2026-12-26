@@ -20,7 +20,7 @@ export const PAINT = {
   maxDepth: 3,       // halvings of one stretch
   snapDeg: 12,       // a patch axis this close to X or Y is taken as X or Y
   roundRatio: 1.3,   // a patch no longer than this x its width has no axis of its own: along X
-  clearance: 3,      // mm in plan: a stretch this close to a wall already standing is left out (it would fuse)
+  clearance: 3,      // mm in plan: a stretch this close to a wall already standing under the same overhang is left out
   clearZ: 4,         // mm: ...when also within this much of its height
   sample: 1,         // mm between the points a stretch is checked against standing walls at
 };
@@ -165,6 +165,9 @@ function grow(run, whole, us, { minLen }) {
  * brush's footprint, and rows are placed through the dabs, not across the triangles.
  * `options.occupied(x, y, z)`: is a wall already standing at this point?
  * `options.slide(a, b)`: the line a refused stretch can stand on instead (`{ a, b }`), or null.
+ * `options.sameLedge(p, q)`, `options.clear(l, m)`: are two points under one overhang; do two
+ * lines' walls keep clear of each other? With them, a slid wall may stand within `clearance`
+ * of one of this stroke's under another overhang, when the two keep clear.
  */
 export function paintedLines(tris, faces, topo, build, options = {}) {
   const cfg = { ...PAINT, ...options };
@@ -184,8 +187,12 @@ export function paintedLines(tris, faces, topo, build, options = {}) {
     if (!line) return null;
     const mine = points(line);
     if (cfg.occupied && mine.some((p) => cfg.occupied(...p))) return null;
-    return lines.slice(0, own).some((l) => points(l).some((q) => mine.some((p) =>
-      Math.hypot(p[0] - q[0], p[1] - q[1]) <= cfg.clearance && Math.abs(p[2] - q[2]) <= cfg.clearZ))) ? null : line;
+    return lines.slice(0, own).some((l) => {
+      const close = points(l).flatMap((q) => mine.filter((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= cfg.clearance
+        && Math.abs(p[2] - q[2]) <= cfg.clearZ).map((p) => [p, q]));
+      if (!close.length) return false;
+      return !cfg.sameLedge || close.some(([p, q]) => cfg.sameLedge(p, q)) || !cfg.clear(line, l);
+    }) ? null : line;
   };
   const inPlace = (a, b) => (build(a, b) ? { a, b } : null);
   const offer = (a, b, depth, stand = inPlace) => {
