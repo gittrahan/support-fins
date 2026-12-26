@@ -223,9 +223,6 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
    logo stays left of them rather than floating mid-row */
 @media (max-width: 600px) {
   #topbar .brand { margin-right: auto; }
-  /* Export can land first on its wrapped row: drop its menu rightward, not off
-     the left edge */
-  #export-menu { right: auto; left: 0; }
 }
 /* A phone: one row -- logo, Import, Add fins, Export, the ☰ button (and the error
    badge). Everything marked .more folds behind ☰ (ui/topbar.js toggles
