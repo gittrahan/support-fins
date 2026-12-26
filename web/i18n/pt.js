@@ -460,6 +460,9 @@ export default {
   "Sure hold (small foot)": "Fixação firme (pé pequeno)",
   "No supports needed this way up.": "Nesta posição não precisa de suporte.",
   "Only small overhangs this way up.": "Nesta posição há apenas balanços pequenos.",
+  "No overhangs this way up.": "Nesta posição não há balanços.",
+  "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "Mas a peça tem pouco apoio na mesa, então precisa de uma base na mesa ou de aletas para segurá-la.",
+  "The fins here are optional.": "As aletas aqui são opcionais.",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Alta e fina, então pode balançar durante a impressão. Para mantê-la firme, adicione aletas e ative {sway} em {more}.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Deitada ela imprime limpa. Só precisa de aletas se você for incliná-la para ganhar resistência.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "Deitada ela imprime limpa. Só precisa de aletas se você for incliná-la para ganhar resistência.",
@@ -473,6 +476,7 @@ export default {
 
   // Status lines from ui/part.js, io.js, suggest.js and readout.js.
   "this part touches the plate at a single point, so it has nothing to stand on. Turn the bed pad on to seat it, or rotate until it sits down on a face or an edge": "esta peça toca a mesa num único ponto, então não tem onde se apoiar. Ligue a base na mesa para firmá-la, ou gire até ela assentar numa face ou numa aresta",
+  "none needed": "nenhuma necessária",
   "none possible": "nenhuma possível",
   "{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, held only by supports. Check the model is one piece (a hole or cut may go right through)": { one: "uma parte desta peça não está ligada ao resto: ela começa {drop} mm acima, presa só pelos suportes. Confira se o modelo é uma peça só (um furo ou corte pode atravessar de um lado a outro)", other: "{n} partes desta peça não estão ligadas ao resto: a primeira começa {drop} mm acima, presa só pelos suportes. Confira se o modelo é uma peça só (um furo ou corte pode atravessar de um lado a outro)" },
   "coverage is below the anti-sag guide, so a broad overhang may sag between supports — nudge the slider right if the surface bows": "a cobertura está abaixo do guia contra cedimento, então um balanço largo pode ceder entre os suportes — puxe o controle para a direita se a superfície empenar",

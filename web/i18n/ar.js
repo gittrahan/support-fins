@@ -495,6 +495,9 @@ export default {
   "Sure hold (small foot)": "تثبيت محكم (قدم صغيرة)",
   "No supports needed this way up.": "لا حاجة إلى دعامات بهذه الوضعية.",
   "Only small overhangs this way up.": "في هذه الوضعية توجد بروزات معلّقة صغيرة فقط.",
+  "No overhangs this way up.": "لا توجد بروزات معلّقة في هذه الوضعية.",
+  "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "لكن مساحة ارتكازها صغيرة، لذا تحتاج إلى قاعدة تثبيت أو زعانف لتثبيتها.",
+  "The fins here are optional.": "الزعانف هنا اختيارية.",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "القطعة طويلة ورفيعة، وقد تتمايل أثناء الطباعة. لتثبيتها، أضف الزعانف وفعّل {sway} ضمن {more}.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "تُطبع هذه القطعة بشكل نظيف وهي مسطحة. لا تحتاج إلى زعانف إلا إذا كنت ستميلها لزيادة القوة.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "تُطبع هذه القطعة بشكل نظيف وهي مسطحة. لا تحتاج إلى زعانف إلا إذا كنت ستميلها لزيادة القوة.",
@@ -508,6 +511,7 @@ export default {
 
   // Status lines from ui/part.js, io.js, suggest.js and readout.js.
   "this part touches the plate at a single point, so it has nothing to stand on. Turn the bed pad on to seat it, or rotate until it sits down on a face or an edge": "تلامس هذه القطعة سطح الطباعة عند نقطة واحدة فقط، فلا تجد ما تستند إليه. فعّل قاعدة التثبيت لإرسائها، أو دوّرها حتى تستقر على أحد أوجهها أو على حافة",
+  "none needed": "لا حاجة إليها",
   "none possible": "لا شيء ممكن",
   "{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, held only by supports. Check the model is one piece (a hole or cut may go right through)": { one: "جزء واحد من هذه القطعة غير متصل ببقيتها: يبدأ على ارتفاع {drop} mm، وتسنده الدعامات فقط. تأكد من أن النموذج قطعة واحدة (فقد يمرّ ثقب أو قطع عبره بالكامل)", other: "{n} أجزاء من هذه القطعة غير متصلة ببقيتها: يبدأ الأول على ارتفاع {drop} mm، وتسنده الدعامات فقط. تأكد من أن النموذج قطعة واحدة (فقد يمرّ ثقب أو قطع عبره بالكامل)" },
   "coverage is below the anti-sag guide, so a broad overhang may sag between supports — nudge the slider right if the surface bows": "التغطية أقل من الحد الموصى به لمنع الترهل، لذا قد يترهل بروز معلق عريض بين الدعامات — حرّك شريط التمرير قليلاً نحو اليمين إذا انحنى السطح",
