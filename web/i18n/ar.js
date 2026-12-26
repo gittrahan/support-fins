@@ -663,6 +663,7 @@ export default {
   "nothing there needs holding — paint the downward-facing surfaces (red)": "لا يحتاج شيء هناك إلى دعم — اطلِ الأسطح المواجهة للأسفل (الحمراء)",
   "couldn’t place a wall under that paint: {reason}": "تعذّر وضع جدار تحت هذا الطلاء: {reason}",
   "every stretch runs into the part or is too short": "كل مقطع يصطدم بالقطعة أو قصير جدًا",
+  "a wall there would touch one that already stands": "أي جدار هناك سيلامس جدارًا قائمًا بالفعل",
   "Brush over an overhang to lay walls under what you paint": "ارسم بالفرشاة فوق نتوء لوضع جدران تحت ما طليته",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "تم الطلاء: وُضع {n} جدار؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق", "other": "تم الطلاء: وُضع {n} جدران؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "تم الطلاء: وُضع {n} جدار؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق", "other": "تم الطلاء: وُضع {n} جدران؛ تم تخطي {skipped} مقاطع ضيقة جدًا أو في الطريق"},

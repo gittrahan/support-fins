@@ -14,6 +14,7 @@ const KEYS = {
     'nothing there needs holding — paint the downward-facing surfaces (red)',
     'couldn’t place a wall under that paint: {reason}',
     'every stretch runs into the part or is too short',
+    'a wall there would touch one that already stands',
     'painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped',
     'painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped',
   ],

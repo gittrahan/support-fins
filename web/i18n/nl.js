@@ -645,6 +645,7 @@ export default {
   "nothing there needs holding — paint the downward-facing surfaces (red)": "daar hoeft niets ondersteund te worden — verf de omlaag gerichte (rode) vlakken",
   "couldn’t place a wall under that paint: {reason}": "kon geen wand onder die verf plaatsen: {reason}",
   "every stretch runs into the part or is too short": "elk stuk loopt in het onderdeel of is te kort",
+  "a wall there would touch one that already stands": "een wand daar zou een bestaande wand raken",
   "Brush over an overhang to lay walls under what you paint": "Verf over een overhang om wanden onder het geverfde te plaatsen",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "geverfd: {n} wand geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen", "other": "geverfd: {n} wanden geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "geverfd: {n} wand geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen", "other": "geverfd: {n} wanden geplaatst; {skipped} stukken die te krap of in de weg zaten, overgeslagen"},

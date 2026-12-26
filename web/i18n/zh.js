@@ -753,6 +753,7 @@ export default {
   "nothing there needs holding — paint the downward-facing surfaces (red)": "那里不需要支撑——请涂抹朝下的（红色）表面",
   "couldn’t place a wall under that paint: {reason}": "无法在该涂抹处下方放置墙：{reason}",
   "every stretch runs into the part or is too short": "每一段都撞到零件或太短",
+  "a wall there would touch one that already stands": "那里的墙会碰到已有的墙",
   "Brush over an overhang to lay walls under what you paint": "在悬垂处涂抹，即可在涂抹处下方生成墙",
   "painted: {n} wall placed; {skipped} stretches too tight or in the way were skipped": {"one": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）", "other": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）"},
   "painted: {n} walls placed; {skipped} stretches too tight or in the way were skipped": {"one": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）", "other": "已涂抹：放置了 {n} 面墙；跳过 {skipped} 段（太窄或碍事）"},
