@@ -440,7 +440,8 @@ function updateDrawReadout(built, ms) {
  */
 function padStatus(built) {
   syncAutoLabel(built);
-  if (!built.pad) return t('not needed');
+  // switched off on a part that would get one isn't "not needed"
+  if (!built.pad) return built.seating?.bedArea < FIN.padMinArea ? t('off') : t('not needed');
   return built.pad.autoSure ? t('Sure hold (small foot)') : t('added');
 }
 // The Auto option names what it built, so the dropdown never claims Light while

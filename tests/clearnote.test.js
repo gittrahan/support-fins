@@ -4,7 +4,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { blockTopo, rotX } from './_util.js';
 import { analyze } from '../web/overhangs.js';
-import { buildFins } from '../web/fins.js';
+import { buildFins, FIN } from '../web/fins.js';
 import { clearNote, noFinsNeeded } from '../web/clearnote.js';
 
 const ALL_CLEAR = 'No supports needed this way up.';
@@ -39,6 +39,8 @@ Deno.test('clear note: a bar leaning on its edge gets only the pad; with the pad
   assert(noFinsNeeded(on.res, on.built));
   const off = build(bar(), 45, { bedPad: false });
   assert(!noFinsNeeded(off.res, off.built), 'nothing holds it, and the row says that is fine');
+  // the Bed pad row tells "off" from "not needed" by this
+  assert(off.built.seating.bedArea < FIN.padMinArea && !off.built.pad);
 });
 
 Deno.test('clear note: fins on a part that stands are called optional; small overhangs are named', () => {
@@ -54,6 +56,7 @@ Deno.test('clear note i18n: every sentence is in every locale', async () => {
   }
   const src = await Deno.readTextFile(new URL('../web/ui/readout.js', import.meta.url));
   assert(src.includes("t('none needed')"));
+  assert(src.includes("built.seating?.bedArea < FIN.padMinArea ? t('off') : t('not needed')"), 'a switched-off pad reads "not needed"');
   for (const lang of ['de', 'nl', 'pt', 'zh', 'ar']) {
     const { default: dict } = await import(`../web/i18n/${lang}.js`);
     for (const k of keys) assert(dict[k] && dict[k] !== k, `${lang} is missing: ${k}`);
