@@ -38,7 +38,8 @@ Deno.test('standing: the corners of two ledges that nearly touch each take a wal
     assert(lines.length === 1, `gap ${gap}, ${d} deep: ${lines.length} walls at the second corner`);
     assert(wallsClear(g.wall(first[0].a, first[0].b).tris, g.wall(lines[0].a, lines[0].b).tris, PROP.sideClear), `gap ${gap}: they touch`);
     // one stroke across both does the same
-    assert(g.paint([left, right]).lines.length === 2, `gap ${gap}, ${d} deep: one stroke lost a corner`);
+    const both = g.paint([left, right]).lines.map((l) => g.wall(l.a, l.b).tris);
+    assert(both.length === 2 && wallsClear(...both, PROP.sideClear), `gap ${gap}, ${d} deep: one stroke gave ${both.length}`);
   }
 });
 Deno.test('standing: painting beside a wall under the same ledge still adds nothing', () => {
@@ -47,6 +48,20 @@ Deno.test('standing: painting beside a wall under the same ledge still adds noth
   for (const x of [4, 5, 6]) {
     const r = g.paint([g.at(x, -1.2)], first);
     assert(r.lines.length === 0 && r.covered > 0, `x ${x}: ${r.lines.length} walls`);
+  }
+});
+Deno.test('standing: a wall under a curved overhang holds it, though the stretch between its ends is off it', () => {
+  // an arched underside, z = 8 + rise sin(pi x / 40), 6 mm wide, in 40 strips
+  for (const rise of [1, 3, 5]) {
+    const L = 40, z = (x) => 8 + rise * Math.sin((Math.PI * x) / L), tris = [];
+    for (let x = 0; x < L; x++) {
+      const [a, b, c, d] = [[x, 0, z(x)], [x, 6, z(x)], [x + 1, 6, z(x + 1)], [x + 1, 0, z(x + 1)]];
+      tris.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    const T = Float64Array.from(tris), top = Array.from({ length: L + 1 }, (_, x) => [x, 3, z(x) - 0.2]);
+    const standing = standingWalls([top], T);
+    for (let x = 1; x < L; x++) assert(standing.held(x, 3, 8), `rise ${rise}: x ${x} reads as another ledge`);
+    assert(standing.beside([0.5, 3, 8], [L - 0.5, 3, 8]), `rise ${rise}: not beside it`);
   }
 });
 Deno.test('standing: closer than PAINT.clearance, walls under two facing ledges never touch', () => {
@@ -70,4 +85,6 @@ Deno.test('standing: one ledge is followed up a slope, not across a gap or a ste
   assert(sameLedge(gap, at(1, 5), at(4, 5)) && !sameLedge(gap, at(4, 5), at(6, 5)), 'across a gap');
   const step = Float64Array.from([...quad(0, 5, 5, 5), ...quad(5, 10, 7, 7)]);
   assert(!sameLedge(step, at(4, 5), at(6, 7)), 'across a step');
+  const stacked = Float64Array.from([...quad(0, 10, 5, 5), ...quad(0, 10, 8, 8)]);
+  assert(!sameLedge(stacked, at(4, 5), at(6, 7.8)), 'to the ledge above');
 });

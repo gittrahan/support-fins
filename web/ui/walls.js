@@ -531,9 +531,14 @@ function updatePreview(hitPoint) {
 }
 
 /** The wall between two print-space points, slid out from the part if its foot won't fit
- *  and every support on screen stays clear (nudge.js); a curve is built where it was drawn. */
-const wallFor = (a, b, tris, opts) => (opts.through ? { r: drawnWall(a, b, tris, 0, opts), a, b, moved: 0 }
-  : nudgedWall(a, b, tris, (p, q) => drawnWall(p, q, tris, 0, opts), (w) => !supportsOnScreen().hits(w, PROP.sideClear)));
+ *  and every support on screen stays clear (nudge.js; `hit` is called for each place one
+ *  doesn't); a curve is built where it was drawn. */
+const wallFor = (a, b, tris, opts, hit = () => {}) => (opts.through ? { r: drawnWall(a, b, tris, 0, opts), a, b, moved: 0 }
+  : nudgedWall(a, b, tris, (p, q) => drawnWall(p, q, tris, 0, opts), (w) => {
+    const clear = !supportsOnScreen().hits(w, PROP.sideClear);
+    if (!clear) hit();
+    return clear;
+  }));
 
 /** Commit the wall from `drawStart` to `bWorld` (through `mWorld` for a curve), if it can build. */
 function placeWall(bWorld, mWorld = null) {
@@ -870,17 +875,24 @@ export function commitPaint(faces, dabs = null, radius = 0) {
   const standing = standingWalls(drawnWalls.filter((w) => w.ok && w.info?.top?.length).map((w) => w.info.top), tris);
   const wall = (a, b) => drawnWall(a, b, tris, 0, opts);
   // beside a wall under another ledge it may stand, but not touching it
-  const fits = (r, a, b) => r.ok && !(standing?.beside(a, b) && supportsOnScreen().hits(r.tris, PROP.sideClear));
+  let touches = false;
+  const fits = (r, a, b) => {
+    if (!r.ok) return false;
+    const hit = !!standing?.beside(a, b) && supportsOnScreen().hits(r.tris, PROP.sideClear);
+    touches ||= hit;
+    return !hit;
+  };
   const { lines, refused, held, covered } = paintedLines(tris, faces, topology,
     (a, b) => fits(wall(a, b), a, b),
     { occupied: standing?.held, sameLedge: (p, q) => sameLedge(tris, p, q),
       clear: (l, m) => wallsClear(wall(l.a, l.b).tris, wall(m.a, m.b).tris, PROP.sideClear),
-      slide: (a, b) => { const w = wallFor(a, b, tris, opts); return fits(w.r, w.a, w.b) ? w : null; }, ...(dabs ? { dabs, radius } : {}) });
+      slide: (a, b) => { const w = wallFor(a, b, tris, opts, () => { touches = true; }); return fits(w.r, w.a, w.b) ? w : null; }, ...(dabs ? { dabs, radius } : {}) });
   if (!lines.length) {
     drawMsg = covered && !refused
       ? t('walls already stand there — nothing new to add')
       : held
-      ? t('couldn’t place a wall under that paint: {reason}', { reason: t('every stretch runs into the part or is too short') })
+      ? t('couldn’t place a wall under that paint: {reason}', { reason: touches
+        ? t('a wall there would touch one that already stands') : t('every stretch runs into the part or is too short') })
       : t('nothing there needs holding — paint the downward-facing surfaces (red)');
     sayRefused(drawMsg);
     updateReadout(lastBuilt);

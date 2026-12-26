@@ -14,19 +14,27 @@ export const LEDGE = {
   step: 0.1,      // mm between looks at the underside on the way from one spot to the other
   sameZ: 0.75,    // mm it may rise or fall across one step (as NUDGE.sameZ): a jump is another surface
 };
-/** Does one underside run straight from `p` to `q` ([x, y, z], print space), with no gap or jump? */
+/** The height of the underside at (x, y) nearest `z`, or null over none. Points along a stretch
+ *  are on the straight line between its ends: under a curve, millimetres off the surface. */
+function undersideAt(tris, x, y, z) {
+  let best = null;
+  for (const [h, nz] of surfaceHitsAt(tris, x, y)) {
+    if (nz < 0 && (best === null || Math.abs(h - z) < Math.abs(best - z))) best = h;
+  }
+  return best;
+}
+/** Does one underside run straight from over `p` to over `q` ([x, y, z], print space), with no gap or jump? */
 export function sameLedge(tris, p, q) {
   const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / LEDGE.step));
-  let z = p[2];
-  for (let i = 0; i <= n; i++) {
-    let best = null;
-    for (const [h, nz] of surfaceHitsAt(tris, p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n)) {
-      if (nz < 0 && Math.abs(h - z) <= LEDGE.sameZ && (best === null || Math.abs(h - z) < Math.abs(best - z))) best = h;
-    }
-    if (best === null) return false;
-    z = best;
+  let z = undersideAt(tris, ...p);
+  if (z === null) return false;
+  for (let i = 1; i <= n; i++) {
+    const h = undersideAt(tris, p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n, z);
+    if (h === null || Math.abs(h - z) > LEDGE.sameZ) return false;
+    z = h;
   }
-  return true;
+  const end = undersideAt(tris, ...q);   // q's own: a ledge above this one is another
+  return end !== null && Math.abs(end - z) <= LEDGE.sameZ;
 }
 /**
  * `tops`: the contact line of each standing wall ([x, y, z] points, print space). Returns
@@ -50,7 +58,8 @@ export function standingWalls(tops, tris) {
     }
   }
   if (!grid.size) return null;
-  const around = (x, y, z) => {
+  const around = (x, y, chord) => {
+    const z = undersideAt(tris, x, y, chord) ?? chord;
     const ci = Math.floor(x / cell), cj = Math.floor(y / cell), out = [];
     for (let i = ci - 1; i <= ci + 1; i++) {
       for (let j = cj - 1; j <= cj + 1; j++) {
