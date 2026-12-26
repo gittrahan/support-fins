@@ -325,6 +325,9 @@ adds nothing: a part on an edge or a point has no overhang but still gets a bed 
 often fins, and the note says that instead. The Fins row says "none needed", not "none
 possible", only for a part that sits flat with nothing blocked. Checked against real builds, and translated in every locale.
 
+**`menuplace.test.js`** -- the Export, Calibrate and Plugins menus slide back on screen
+where a wrapped bar would hang them off the left of the window, on opening and on a resize.
+
 **`home_view_i18n.test.js`** -- Home on the view cube fits the plate's models: its tooltip
 says so in the code and in every locale.
 

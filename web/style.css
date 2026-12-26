@@ -265,7 +265,7 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
   /* menu rows */
   #topbar.more-open > .calibrate-wrap,
   #topbar.more-open > .plugins-wrap,
-  #topbar.more-open > .menu-wrap.more { flex: 1 0 100%; }
+  #topbar.more-open > .menu-wrap.more { flex: 1 0 100%; min-width: 0; }   /* never wider than the sheet */
   #topbar.more-open > .calibrate-wrap { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
   #topbar.more-open > .more > .btn {
     display: block; width: 100%; min-height: 44px;
@@ -425,10 +425,11 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
   .plugins-panel { position: fixed; top: var(--topbar-h); left: 16px; right: 16px; width: auto; min-width: 0; }
 }
 .plugins-computer { display: flex; align-items: center; gap: 8px; color: var(--dim); padding: 2px 0 6px; }
-.plugins-computer select { flex: 1; }
+.plugins-computer select { flex: 1; min-width: 0; }   /* else its longest option sets the panel's width */
 .plugin { border-top: 1px solid var(--line); }
 .plugin-head {
   display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap; justify-content: flex-end;   /* a second button drops under the first on a small phone */
   padding: 7px 4px; cursor: pointer; list-style: none; border-radius: 6px;
 }
 .plugin-head::-webkit-details-marker { display: none; }
