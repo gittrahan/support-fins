@@ -1,4 +1,4 @@
-import { t, tn } from './i18n.js';
+import { t, tn, currentLang } from './i18n.js';
 /**
  * The status readout: the Fins/Pad rows, the note under them and its (i), the
  * grams receipt, and why a part got no fins.
@@ -12,7 +12,8 @@ import { noFinsNeeded } from '../clearnote.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
 import { meshVolumeMM3 } from '../measurepose.js';
-import { openBadge } from './toolbar.js';
+import { orientChip, syncOrientChip } from './orientchip.js';
+import { sentences } from './sentences.js';
 
 // Vertical tines are resin pins (#309, prop/pins.js): count them as what they are.
 const pinsOn = () => PROP.tineDir === 'vertical';
@@ -237,6 +238,7 @@ function renderFinActions(built) {
   box.replaceChildren();
   if (!built) {
     box.hidden = true;
+    syncOrientChip();
     return;
   }
   const chips = [];
@@ -273,10 +275,11 @@ function renderFinActions(built) {
     });
   }
   if (built.unserved > 0 || (built.fill && built.fill.unservedArea >= 5)) {
-    add(t('Find better orientation'), () => openBadge('suggest-badge'));
+    chips.push(orientChip());
   }
   box.append(...chips);
   box.hidden = !chips.length;
+  syncOrientChip();
 }
 
 /** Route the readout to the active mode. */
@@ -329,9 +332,9 @@ function ifaceNote() {
  * can hover for it. Either can be empty.
  */
 function setFinNote(lead, detail) {
-  el('s-fin-note').textContent = lead.length ? lead.join('. ') + '.' : '';
+  el('s-fin-note').textContent = sentences(lead, currentLang);
   const info = el('s-fin-info');
-  const text = detail.filter(Boolean).join(' ');
+  const text = sentences(detail, currentLang);
   if (text) { info.title = text; info.hidden = false; }
   else { info.title = ''; info.hidden = true; }
 }
@@ -376,10 +379,10 @@ function updateDrawReadout(built, ms) {
   const help = [];
   const seatingSkipped = ok.reduce((n, w) => n + (w.info?.seatingSkipped ?? 0), 0);
   if (seatingSkipped) lead.push(tn("Landing unchanged on {n} wall; no verified correction. Inspect support starts in the slicer.",
-    "Landing unchanged on {n} walls; no verified correction. Inspect support starts in the slicer.", seatingSkipped).replace(/[.。]$/, ''));
+    "Landing unchanged on {n} walls; no verified correction. Inspect support starts in the slicer.", seatingSkipped));
   const skippedAnchors = ok.reduce((n, w) => n + (w.info?.anchorsSkipped ?? 0), 0);
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
-    'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors).replace(/[.。]$/, ''));
+    'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors));
   if (!drawnWalls.length && !drawMsg) {
     lead.push(drawShapeNow() === 'paint'
       ? t('Brush over an overhang to lay walls under what you paint')
@@ -539,19 +542,18 @@ function updateFinReadout(built, ms) {
   const lead = [];
   const help = [];
   if (built.inspectionPending) lead.push(t('Checking support sections…'));
-  else if (built.inspectionUnavailable) lead.push(t('Support-section checks are unavailable. Inspect supports in the slicer.').replace(/\.$/, ''));
+  else if (built.inspectionUnavailable) lead.push(t('Support-section checks are unavailable. Inspect supports in the slicer.'));
   if (built.printability) {
     const check = printabilityStats(built.printability);
     // The combined lead adds its own sentence separator below.
-    const note = (message) => lead.push(message.replace(/[.。]$/, ''));
     if (removedIds.size || drawnOk) {
-      note(t('Support-section checks describe the original generation. Inspect supports again after manual changes.'));
+      lead.push(t('Support-section checks describe the original generation. Inspect supports again after manual changes.'));
     } else if (check.supportCheck === 'incomplete') {
-      note(t('Support-section checks are incomplete. Inspect all supports in the slicer.'));
+      lead.push(t('Support-section checks are incomplete. Inspect all supports in the slicer.'));
     } else if (check.supportCheck === 'unavailable') {
-      note(t('Support-section checks are unavailable for these settings.'));
+      lead.push(t('Support-section checks are unavailable for these settings.'));
     } else if (check.supportFindings) {
-      note(tn('{n} support-section finding needs slicer inspection (first at {z} mm).',
+      lead.push(tn('{n} support-section finding needs slicer inspection (first at {z} mm).',
         '{n} support-section findings need slicer inspection (first at {z} mm).',
         check.supportFindings, { z: check.supportFirstZ.toFixed(1) }));
     }
@@ -561,11 +563,11 @@ function updateFinReadout(built, ms) {
   const seatingSkipped = built.fins.reduce((n, f) => n + (removedIds.has(f.id) ? 0 : f.seatingSkipped ?? 0), 0)
     + (drawShown() ? drawnWalls.reduce((n, w) => n + (w.ok ? w.info?.seatingSkipped ?? 0 : 0), 0) : 0);
   if (seatingSkipped) lead.push(tn("Landing unchanged on {n} wall; no verified correction. Inspect support starts in the slicer.",
-    "Landing unchanged on {n} walls; no verified correction. Inspect support starts in the slicer.", seatingSkipped).replace(/[.。]$/, ''));
+    "Landing unchanged on {n} walls; no verified correction. Inspect support starts in the slicer.", seatingSkipped));
   const skippedAnchors = built.fins.reduce((n, f) => n + (removedIds.has(f.id) ? 0 : f.anchorsSkipped ?? 0), 0)
     + (drawShown() ? drawnWalls.reduce((n, w) => n + (w.ok ? w.info?.anchorsSkipped ?? 0 : 0), 0) : 0);
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
-    'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors).replace(/[.。]$/, ''));
+    'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors));
   if (nothingToHold) {
     // (nothing went wrong: no reason to give)
   } else if (!n && !drawnOk) {
