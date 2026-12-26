@@ -122,7 +122,7 @@ export default {
   "Top": "علوي",
   "Bottom": "سفلي",
   "Camera view": "منظر الكاميرا",
-  "Home view: front right, from above. Keeps the zoom.": "المنظر الافتراضي: من الأمام يمينًا ومن الأعلى. يحتفظ بالتكبير.",
+  "Home view: front right, from above, zoomed to fit.": "المنظر الافتراضي: من الأمام يمينًا ومن الأعلى، مع تكبير ملائم.",
   "Look at the part from the front.": "عرض القطعة من الأمام.",
   "Look at the part from the back.": "عرض القطعة من الخلف.",
   "Look at the part from the left.": "عرض القطعة من اليسار.",

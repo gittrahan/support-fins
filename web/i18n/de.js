@@ -184,7 +184,7 @@ export default {
   "Top": "Oben",
   "Bottom": "Unten",
   "Camera view": "Kameraansicht",
-  "Home view: front right, from above. Keeps the zoom.": "Startansicht: von vorne rechts, von oben. Behält den Zoom.",
+  "Home view: front right, from above, zoomed to fit.": "Startansicht: von vorne rechts, von oben, passend gezoomt.",
   "Look at the part from the front.": "Das Bauteil von vorne ansehen.",
   "Look at the part from the back.": "Das Bauteil von hinten ansehen.",
   "Look at the part from the left.": "Das Bauteil von links ansehen.",

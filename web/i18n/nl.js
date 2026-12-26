@@ -105,7 +105,7 @@ export default {
   "Top": "Boven",
   "Bottom": "Onder",
   "Camera view": "Camerastandpunt",
-  "Home view: front right, from above. Keeps the zoom.": "Startweergave: rechtsvoor, van boven. Behoudt de zoom.",
+  "Home view: front right, from above, zoomed to fit.": "Startweergave: rechtsvoor, van boven, passend ingezoomd.",
   "Look at the part from the front.": "Bekijk het onderdeel van voren.",
   "Look at the part from the back.": "Bekijk het onderdeel van achteren.",
   "Look at the part from the left.": "Bekijk het onderdeel van links.",
