@@ -783,6 +783,30 @@
           "text": "The picture on the start page now shows the fins the tool really builds: a wall along the slope, with small tines crossing the gap to the part."
         }
       ]
+    },
+    {
+      "version": "1.0.28",
+      "date": "2026-12-26",
+      "entries": [
+        {
+          "pr": 582,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "Paint can put a fin at each corner of two ledges that nearly touch."
+        },
+        {
+          "pr": 582,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "The smallest Paint brush places a fin with every dab; before, many dabs did nothing."
+        },
+        {
+          "pr": 583,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "On phones and narrow windows, the Export menu now stays fully on screen."
+        }
+      ]
     }
   ],
   "unreleased": []
