@@ -545,7 +545,6 @@ function updateFinReadout(built, ms) {
   else if (built.inspectionUnavailable) lead.push(t('Support-section checks are unavailable. Inspect supports in the slicer.'));
   if (built.printability) {
     const check = printabilityStats(built.printability);
-    // The combined lead adds its own sentence separator below.
     if (removedIds.size || drawnOk) {
       lead.push(t('Support-section checks describe the original generation. Inspect supports again after manual changes.'));
     } else if (check.supportCheck === 'incomplete') {
