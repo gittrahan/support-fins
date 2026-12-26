@@ -824,4 +824,5 @@ export default {
   "Back one point": "退回一个点",
   "Draw a red cone under each spot whose first layer starts in midair. Off hides the cones; the readout and the card still count them.": "在每个首层从半空开始的位置下方画一个红色锥标。关闭后隐藏锥标；读数和提示卡片仍会计入它们。",
   "Show midair starts": "显示半空起点",
+  "no upright side is tall and flat enough to brace in this pose": "在此朝向下，没有足够高且平整的直立面可放置防晃撑",
 };

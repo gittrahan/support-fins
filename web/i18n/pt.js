@@ -791,4 +791,5 @@ export default {
   "Curve": "Curva",
   "Take back the last point of the wall you're drawing (Backspace also works).": "Desfaz o último ponto da parede que você está desenhando (Backspace também funciona).",
   "Back one point": "Voltar um ponto",
+  "no upright side is tall and flat enough to brace in this pose": "nenhum lado vertical é alto e plano o bastante para uma escora nesta posição",
 };

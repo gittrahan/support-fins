@@ -8,7 +8,7 @@ import { pageStrings } from './_i18n_strings.js';
 const LANGS = ['de', 'nl', 'pt', 'zh', 'ar'];
 // Names, the same in every language.
 const NAMES = new Set(['OrcaSlicer', 'Orca Cloud', 'PrusaSlicer', 'Cura', 'Fusion', 'Blender', 'FreeCAD',
-  'SolidWorks', 'SolidCraft', 'Rhino', 'Onshape', 'MCP server']);
+  'SolidWorks', 'SolidCraft', 'Rhino', 'Onshape', 'MCP server', 'Fusion 360']);
 
 const load = async (lang) => {
   const { default: dict } = await import(`../web/i18n/${lang}.js`);
@@ -23,7 +23,16 @@ const translated = (dict, { key, plural }) => (plural
   ? typeof (dict[norm(plural)] ?? dict[norm(key)]) === 'object' || (!!find(dict, key) && !!find(dict, plural))
   : !!find(dict, key));
 
-const strings = pageStrings();
+const { strings, unreadable } = pageStrings();
+
+// Said in English everywhere: their numbers are built in, so there is no key to translate.
+// gusset.js's refused() shows the way out (`why` with {placeholders}, and `params`).
+const ENGLISH_ONLY = ['wall too short — ', 'curve too tight — ', 'that face only reaches ', 'this side only starts ', 'the part is only '];
+
+Deno.test('i18n: no new message with ${values} built in', () => {
+  assertEquals(unreadable.filter((s) => !ENGLISH_ONLY.some((k) => s.includes(k))), [], 'use t("… {name}", { name }), so it can be translated');
+  assertEquals(ENGLISH_ONLY.filter((k) => !unreadable.some((s) => s.includes(k))), [], 'translatable now: take it off the list');
+});
 
 Deno.test('i18n: the strings are read off calls, lists, engine reasons and the page', () => {
   assert(strings.length > 650, `only ${strings.length} strings found: the reader has gone blind`);

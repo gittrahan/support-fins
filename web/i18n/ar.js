@@ -798,7 +798,7 @@ export default {
   "Curved walls: added {n} walls under overhang the curves left bare.": {"one": "الجدران المنحنية: أُضيف {n} جدار تحت بروز تركته المنحنيات بلا دعم.", "other": "الجدران المنحنية: أُضيف {n} من الجدران تحت بروز تركته المنحنيات بلا دعم."},
   "Curved walls: added {n} wall under overhang the curves left bare.": {"one": "الجدران المنحنية: أُضيف {n} جدار تحت بروز تركته المنحنيات بلا دعم.", "other": "الجدران المنحنية: أُضيف {n} من الجدران تحت بروز تركته المنحنيات بلا دعم."},
   "Curved walls stopped at the wall limit with {area} mm² of overhang still bare — untick it, or switch to Full coverage": "توقفت الجدران المنحنية عند حد عدد الجدران ولا يزال {area} mm² من البروز بلا دعم — ألغِ تحديدها، أو انتقل إلى التغطية الكاملة",
-  "The sway braces stand edge-on against the tall sides and are tied on by tines all the way up, so the top can’t drift or wobble as it prints.": "تقف دعامات منع التمايل بحافتها على الجوانب الطويلة وتثبّتها الأسنان على كامل الارتفاع، فلا ينزاح أعلى القطعة ولا يتمايل أثناء الطباعة.",
+  "The sway braces stand edge-on against the tall sides and are tied on by tines all the way up, so the top can’t drift or wobble as it prints.": "تقف دعامات منع التمايل بحافتها على الجوانب العالية وتثبّتها الأسنان على كامل الارتفاع، فلا ينزاح أعلى القطعة ولا يتمايل أثناء الطباعة.",
   "{n} brace spots were blocked by the part itself. Switch to Draw and click an upright side to place one by hand.": {"one": "{n} موضع لدعامة حجبته القطعة نفسها. انتقل إلى «رسم» وانقر على جانب رأسي لوضع دعامة يدويًا.", "other": "{n} من مواضع الدعامات حجبتها القطعة نفسها. انتقل إلى «رسم» وانقر على جانب رأسي لوضع دعامة يدويًا."},
   "{n} brace spot was blocked by the part itself. Switch to Draw and click an upright side to place one by hand.": {"one": "{n} موضع لدعامة حجبته القطعة نفسها. انتقل إلى «رسم» وانقر على جانب رأسي لوضع دعامة يدويًا.", "other": "{n} من مواضع الدعامات حجبتها القطعة نفسها. انتقل إلى «رسم» وانقر على جانب رأسي لوضع دعامة يدويًا."},
   "Full coverage supports every overhang a wall can reach, so this slider only applies in Auto.": "تدعم التغطية الكاملة كل بروز يمكن أن يصل إليه جدار، لذا لا يعمل شريط التمرير هذا إلا في الوضع التلقائي.",
@@ -845,4 +845,5 @@ export default {
   "Aim the cut at the current view again, through the part's centre.": "توجيه القطع نحو المشهد الحالي مجددًا، عبر مركز القطعة.",
   "Cut the view with a plane to see and draw inside the part. Drag the arrow or the sheet (or Shift + scroll) to push the cut, the rings to tilt it. Click again to turn it off. View only: the export is whole.": "اقطع المشهد بمستوٍ لترى داخل القطعة وترسم فيه. اسحب السهم أو المستوى (أو Shift + التمرير) لتحريك القطع، والحلقات لإمالته. انقر مجددًا لإيقافه. للعرض فقط: يُصدَّر النموذج كاملًا.",
   "Section": "مقطع",
+  "no upright side is tall and flat enough to brace in this pose": "لا يوجد في هذه الوضعية جانب رأسي عالٍ ومستوٍ بما يكفي لدعامة منع التمايل",
 };

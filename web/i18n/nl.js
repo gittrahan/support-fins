@@ -765,7 +765,7 @@ export default {
 	"under 1 mm": "minder dan 1 mm",
 	"this part meets the plate on a small foot ({mm} of first-layer edge), too little for a Light pad to grip, so Auto made it Sure hold, touching the part to hold it": "dit onderdeel staat op een kleine voet ({mm} rand op de eerste laag), te weinig grip voor een licht bedplaatje, dus Automatisch koos Stevige grip, dat het onderdeel raakt om het vast te houden",
 	"this part meets the plate on a small foot ({mm} of first-layer edge); a Light pad has almost nothing to grip. Auto or Sure hold holds it": "dit onderdeel staat op een kleine voet ({mm} rand op de eerste laag); een licht bedplaatje heeft bijna niets om op te grijpen. Automatisch of Stevige grip houdt het vast",
-	"this part meets the plate on a small foot ({mm} of first-layer edge); a pad with a gap has almost nothing to grip. Sure hold, or Pad gap 0, holds it": "dit onderdeel staat op een kleine voet ({mm} rand op de eerste laag); een bedplaatje met tussenruimte heeft bijna niets om op te grijpen. Stevige grip, of een afstand van 0, houdt het vast",
+	"this part meets the plate on a small foot ({mm} of first-layer edge); a pad with a gap has almost nothing to grip. Sure hold, or Pad gap 0, holds it": "dit onderdeel staat op een kleine voet ({mm} rand op de eerste laag); een bedplaatje met tussenruimte heeft bijna niets om op te grijpen. Stevige grip, of ‘Afstand van het hechtvlak’ 0, houdt het vast",
 	"{n} props": {"one": "{n} stut", "other": "{n} stutten"},
 	"{n} prop": {"one": "{n} stut", "other": "{n} stutten"},
 	"{n} drawn": "{n} getekend",
@@ -783,7 +783,7 @@ export default {
 	"this part balances on one point with nothing under it. Turn the bed pad on, or rotate until it sits down": "dit onderdeel balanceert op één punt met niets eronder. Zet het bedplaatje aan, of draai het tot het stevig ligt",
 	"Curved walls: added {n} walls under overhang the curves left bare.": {"one": "Gebogen wanden: {n} wand toegevoegd onder overhang die de bochten open lieten.", "other": "Gebogen wanden: {n} wanden toegevoegd onder overhang die de bochten open lieten."},
 	"Curved walls: added {n} wall under overhang the curves left bare.": {"one": "Gebogen wanden: {n} wand toegevoegd onder overhang die de bochten open lieten.", "other": "Gebogen wanden: {n} wanden toegevoegd onder overhang die de bochten open lieten."},
-	"Curved walls stopped at the wall limit with {area} mm² of overhang still bare — untick it, or switch to Full coverage": "Gebogen wanden bereikte het maximum aantal wanden en er is nog {area} mm² overhang onondersteund — vink het uit, of schakel over naar Volledig",
+	"Curved walls stopped at the wall limit with {area} mm² of overhang still bare — untick it, or switch to Full coverage": "‘Gebogen wanden’ bereikte het maximum aantal wanden en er is nog {area} mm² overhang onondersteund — vink die optie uit, of schakel over naar Volledig",
 	"The sway braces stand edge-on against the tall sides and are tied on by tines all the way up, so the top can’t drift or wobble as it prints.": "De verstevigingsribben staan haaks tegen de hoge zijden en zitten over de hele hoogte met tanden vast, zodat de bovenkant tijdens het printen niet kan verschuiven of wiebelen.",
 	"{n} brace spots were blocked by the part itself. Switch to Draw and click an upright side to place one by hand.": {"one": "{n} plek voor een verstevigingsrib werd door het onderdeel zelf geblokkeerd. Kies Getekend en klik op een rechtopstaande zijde om er zelf een te plaatsen.", "other": "{n} plekken voor een verstevigingsrib werden door het onderdeel zelf geblokkeerd. Kies Getekend en klik op een rechtopstaande zijde om er zelf een te plaatsen."},
 	"{n} brace spot was blocked by the part itself. Switch to Draw and click an upright side to place one by hand.": {"one": "{n} plek voor een verstevigingsrib werd door het onderdeel zelf geblokkeerd. Kies Getekend en klik op een rechtopstaande zijde om er zelf een te plaatsen.", "other": "{n} plekken voor een verstevigingsrib werden door het onderdeel zelf geblokkeerd. Kies Getekend en klik op een rechtopstaande zijde om er zelf een te plaatsen."},
@@ -830,4 +830,5 @@ export default {
 	"Import an STL, 3MF, STEP or OBJ.": "Importeer een STL, 3MF, STEP of OBJ.",
 	"This file has several objects": "Dit bestand bevat meerdere objecten",
 	"Pick the one to add fins to. Check more than one to merge them into a single part.": "Kies het object waaraan je vinnen wilt toevoegen. Vink er meer dan één aan om ze tot één onderdeel samen te voegen.",
+	"no upright side is tall and flat enough to brace in this pose": "geen rechtopstaande zijde is in deze positie hoog en vlak genoeg voor een verstevigingsrib",
 };
