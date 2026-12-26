@@ -189,6 +189,9 @@ first version added a squat wall 1.6 mm from the one main builds (review).
 - a **wedge foot** never runs under the part it braces (fails on the old foot,
   which crossed a cube's edge).
 
+**`suggest_note.test.js`** -- the line above the Suggest rows is about the row picked, or the
+best pose by name when none is; no weight before it is measured.
+
 **`suggest_worker.test.js`** -- Suggest orientation's Worker (`web/suggestworker.js`) ranks
 **exactly** as `suggestOrientations` does on this thread, on a torus with the default
 settings and with a changed Support gap sent as tunables -- and the two rankings

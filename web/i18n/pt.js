@@ -792,4 +792,6 @@ export default {
   "Take back the last point of the wall you're drawing (Backspace also works).": "Desfaz o último ponto da parede que você está desenhando (Backspace também funciona).",
   "Back one point": "Voltar um ponto",
   "no upright side is tall and flat enough to brace in this pose": "nenhum lado vertical é alto e plano o bastante para uma escora nesta posição",
+  "The best pose needs no fins, 0 g.": "Na melhor posição não precisa de aletas, 0 g.",
+  "In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "Na melhor posição os furos ficam para cima, então não há suporte para puxar de dentro de um furo ({grams} g de aletas, todas por fora).",
 };
