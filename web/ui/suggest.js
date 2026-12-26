@@ -291,6 +291,7 @@ function runSuggest(onBest = null) {
     suggestCurBore = curBore;
     if (!candidates.length || confidence === 'none') {
       el('suggest-list').hidden = true;
+      el('suggest-list').replaceChildren();     // no old row left picked: the message below stays
       el('suggest-note').textContent = confidence === 'none'
         ? t('No printable orientation: this part balances on a point at every angle.')
         : t('Nothing to suggest for this part.');

@@ -24,6 +24,7 @@ Deno.test('with nothing picked it names the best pose: the part is not that way 
   assertEquals(note([free, heavy], -1), { text: 'The best pose needs no fins, 0 g. Click a pose to turn the part.', good: true });
   assertEquals(note([heavy, free], -1), PLAIN);
   assert(note([clean], -1, 1).text.startsWith('In the best pose the bores point up'), 'bores, best');
+  assertEquals(note([{ ...clean, figure: { walls: 0, volume: 50 } }], 0, 1), PLAIN);     // no fins: those grams are the pad's
   assert(/^This way up the bores .*\(15 g of fins/.test(note([clean], 0, 1).text), 'bores, picked');
 });
 
