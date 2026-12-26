@@ -497,7 +497,7 @@ export default {
   "Only small overhangs this way up.": "في هذه الوضعية توجد بروزات معلّقة صغيرة فقط.",
   "No overhangs this way up.": "لا توجد بروزات معلّقة في هذه الوضعية.",
   "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "لكن مساحة ارتكازها صغيرة، لذا تحتاج إلى قاعدة تثبيت أو زعانف لتثبيتها.",
-  "The fins here are optional.": "الزعانف هنا اختيارية.",
+  "The fins here just steady the part.": "الزعانف هنا لتثبيت القطعة فقط.",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "القطعة طويلة ورفيعة، وقد تتمايل أثناء الطباعة. لتثبيتها، أضف الزعانف وفعّل {sway} ضمن {more}.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "تُطبع هذه القطعة بشكل نظيف وهي مسطحة. لا تحتاج إلى زعانف إلا إذا كنت ستميلها لزيادة القوة.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "تُطبع هذه القطعة بشكل نظيف وهي مسطحة. لا تحتاج إلى زعانف إلا إذا كنت ستميلها لزيادة القوة.",

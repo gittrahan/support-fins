@@ -322,8 +322,8 @@ use it; the site parses with three.js's `STLLoader`):
 
 **`clearnote.test.js`** -- "No supports needed this way up" shows only when the engine
 adds nothing: a part on an edge or a point has no overhang but still gets a bed pad and
-often fins, and the note says that instead. The Fins row says "none needed" there, not
-"none possible". Checked against real builds, and translated in every locale.
+often fins, and the note says that instead. The Fins row says "none needed", not "none
+possible", only for a part that sits flat with nothing blocked. Checked against real builds, and translated in every locale.
 
 **`home_view_i18n.test.js`** -- Home on the view cube fits the plate's models: its tooltip
 says so in the code and in every locale.

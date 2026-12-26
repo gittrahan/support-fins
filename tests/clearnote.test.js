@@ -2,7 +2,7 @@
 // only when the engine adds nothing. Checked against real builds, so the note can't
 // contradict the fins and grams shown under it.
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { blockTopo, rotX } from './_util.js';
+import { blockTopo, loadModel, rotX } from './_util.js';
 import { analyze } from '../web/overhangs.js';
 import { buildFins, FIN } from '../web/fins.js';
 import { clearNote, noFinsNeeded } from '../web/clearnote.js';
@@ -18,6 +18,9 @@ const build = (topo, deg, opts = {}) => {
 const cube = () => blockTopo(0, 40, 0, 40, 0, 40);
 const bar = () => blockTopo(0, 16, 0, 16, 0, 90);
 
+// the whole plate, in the part's own axes for a part turned 90 about X
+const KEEP = { corners: [[-200, 0, -200], [200, 0, -200], [200, 0, 200], [-200, 0, 200]], up: [0, 1, 0] };
+
 Deno.test('clear note: a cube on its face needs nothing, and says so', () => {
   const { res, built, note } = build(cube(), 0);
   assertEquals([built.fins.length, built.pad], [0, null]);
@@ -32,21 +35,36 @@ Deno.test('clear note: a cube on its edge gets fins and a pad, so not "no suppor
   assert(!noFinsNeeded(res, built));
 });
 
-Deno.test('clear note: a bar leaning on its edge gets only the pad; with the pad off, fins are not "not needed"', () => {
-  const on = build(bar(), 45);
-  assert(!on.built.fins.length && on.built.pad, 'not a pad-only build: not what this tests');
-  assert(!on.note.good);
-  assert(noFinsNeeded(on.res, on.built));
-  const off = build(bar(), 45, { bedPad: false });
-  assert(!noFinsNeeded(off.res, off.built), 'nothing holds it, and the row says that is fine');
-  // the Bed pad row tells "off" from "not needed" by this
-  assert(off.built.seating.bedArea < FIN.padMinArea && !off.built.pad);
+Deno.test('clear note: a bar on its edge is too narrow for fins: that is not "none needed", pad or no pad', () => {
+  for (const bedPad of [true, false]) {
+    const { res, built, note } = build(bar(), 45, { bedPad });
+    assertEquals([built.fins.length, !!built.pad], [0, bedPad]);
+    assert(!note.good);
+    assert(!noFinsNeeded(res, built), `bed pad ${bedPad}`);
+    // the Bed pad row tells "off" from "not needed" by this
+    assert(built.seating.bedArea < FIN.padMinArea);
+  }
 });
 
-Deno.test('clear note: fins on a part that stands are called optional; small overhangs are named', () => {
-  assertEquals(clearNote({ bedArea: 1000, fins: 2 }).keys, ['No overhangs this way up.', 'The fins here are optional.']);
+Deno.test('clear note: a hex prism flat on its side gets fins, not called an all-clear; a Keep out area that blocks them is not "none needed"', () => {
+  const free = build(loadModel('hexprism'), 90);
+  assert(free.built.fins.length && !free.built.pad, 'no fins on it: not what this tests');
+  assertEquals(free.note, { good: false, keys: ['No overhangs this way up.', 'The fins here just steady the part.'] });
+  const kept = build(loadModel('hexprism'), 90, { keepOut: [KEEP] });
+  assertEquals(kept.built.fins.length, 0, 'the area blocks nothing: not what this tests');
+  assert(!noFinsNeeded(kept.res, kept.built));
+});
+
+Deno.test('clear note: small overhangs are named', () => {
   assertEquals(clearNote({ bedArea: 1000, dropped: 1, fins: 2 }).keys, ['Only small overhangs this way up.']);
   assertEquals(clearNote({ bedArea: 0, dropped: 1 }).keys[0], 'Only small overhangs this way up.');
+});
+
+Deno.test('clear note: the panel uses it, and a language switch with the fins off counts none', async () => {
+  const src = await Deno.readTextFile(new URL('../web/ui/readout.js', import.meta.url));
+  assert(src.includes('noFinsNeeded(lastResult, built)'));
+  assert(src.includes('nothingToHold ? t('));
+  assert(/syncFlatNote\(\(built && finsVisible/.test(src));
 });
 
 Deno.test('clear note i18n: every sentence is in every locale', async () => {

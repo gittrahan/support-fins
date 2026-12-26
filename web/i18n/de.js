@@ -574,7 +574,7 @@ export default {
   "Only small overhangs this way up.": "In dieser Ausrichtung gibt es nur kleine Überhänge.",
   "No overhangs this way up.": "In dieser Ausrichtung gibt es keine Überhänge.",
   "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "Das Teil steht aber auf sehr wenig Fläche und braucht deshalb einen Stützfuß (Pad) oder Finnen, die es halten.",
-  "The fins here are optional.": "Die Finnen hier sind optional.",
+  "The fins here just steady the part.": "Die Finnen hier halten das Teil nur ruhig.",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Hoch und dünn: Das Teil kann beim Drucken wackeln. Damit es ruhig steht: Finnen hinzufügen und unter „{more}“ die Option „{sway}“ einschalten.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Druckt flach aufliegend sauber. Stützen werden nur benötigt, wenn das Teil für mehr Stabilität geneigt wird.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "Druckt flach aufliegend sauber. Stützen werden nur benötigt, wenn das Teil für mehr Stabilität geneigt wird.",

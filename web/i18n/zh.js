@@ -525,7 +525,7 @@ export default {
   "Only small overhangs this way up.": "当前朝向只有小型悬垂。",
   "No overhangs this way up.": "当前朝向没有悬垂。",
   "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "不过它与热床的接触很少，需要底板垫或鳍片来固定。",
-  "The fins here are optional.": "这里的鳍片是可选的。",
+  "The fins here just steady the part.": "这里的鳍片只是用来稳住零件。",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "零件又高又薄，打印时可能会晃动。请添加鳍片，并在“{more}”中开启“{sway}”来稳住它。",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "平放即可干净打印。只有在为了强度而倾斜摆放时才需要鳍片。",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "平放即可干净打印。只有在为了强度而倾斜摆放时才需要鳍片。",

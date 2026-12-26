@@ -485,7 +485,7 @@ export default {
 	"Only small overhangs this way up.": "Alleen kleine overhangen in deze oriëntatie.",
 	"No overhangs this way up.": "Geen overhangen in deze oriëntatie.",
 	"It has little to stand on, though, so it needs a bed pad or fins to hold it.": "Het onderdeel staat wel op heel weinig, dus het heeft een bedplaatje of vinnen nodig om te blijven staan.",
-	"The fins here are optional.": "De vinnen hier zijn optioneel.",
+	"The fins here just steady the part.": "De vinnen hier houden het onderdeel alleen stabiel.",
 	"Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Hoog en dun, dus het kan wiebelen tijdens het printen. Voeg vinnen toe en zet {sway} aan onder {more} om het stevig te houden.",
 	"This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Dit print netjes als het plat ligt. Steunvinnen zijn alleen nodig als je het kantelt voor extra stevigheid.",
 	"This prints clean lying flat. You only need fins if you're tilting it for strength.": "Dit print netjes als het plat ligt. Steunvinnen zijn alleen nodig als je het kantelt voor extra stevigheid.",

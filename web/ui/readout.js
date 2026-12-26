@@ -291,7 +291,7 @@ export function updateReadout(built, ms) {
   if (ms != null) lastMs = ms;
   syncSupportFindings(finsVisible && autoLike() && builtRequest()?.built === built
     && !removedIds.size && !(drawShown() && drawnWalls.some((w) => w.ok)) ? built?.printability : null);
-  syncFlatNote((built && finMode !== 'draw' ? built.fins.filter((f) => !removedIds.has(f.id)).length : 0)
+  syncFlatNote((built && finsVisible && finMode !== 'draw' ? built.fins.filter((f) => !removedIds.has(f.id)).length : 0)
     + (drawShown() ? drawnWalls.filter((w) => w.ok).length : 0));
   if (finMode === 'draw') updateDrawReadout(built, ms);
   else updateFinReadout(built, ms);
@@ -522,7 +522,7 @@ function updateFinReadout(built, ms) {
   const bridgedOnly = bridged > 0 && !n && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
     && lastResult?.regions.length === 0 && !built.unserved && !built.floating?.length
     && !(built.seating?.kind === 'point' && !built.pad);
-  // no overhang at all this way up, and the part stands (on its face or the pad)
+  // no overhang at all this way up, and the part sits flat
   const nothingToHold = !bridged && !islands.length && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
     && noFinsNeeded(lastResult, built);
   box.textContent = (autoTxt + ribTxt + wavyTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded

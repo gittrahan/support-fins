@@ -462,7 +462,7 @@ export default {
   "Only small overhangs this way up.": "Nesta posição há apenas balanços pequenos.",
   "No overhangs this way up.": "Nesta posição não há balanços.",
   "It has little to stand on, though, so it needs a bed pad or fins to hold it.": "Mas a peça tem pouco apoio na mesa, então precisa de uma base na mesa ou de aletas para segurá-la.",
-  "The fins here are optional.": "As aletas aqui são opcionais.",
+  "The fins here just steady the part.": "As aletas aqui só mantêm a peça firme.",
   "Tall and thin, so it may wobble as it prints. To hold it steady, add fins and turn on {sway} under {more}.": "Alta e fina, então pode balançar durante a impressão. Para mantê-la firme, adicione aletas e ative {sway} em {more}.",
   "This prints clean lying flat. You only need fins if you’re tilting it for strength.": "Deitada ela imprime limpa. Só precisa de aletas se você for incliná-la para ganhar resistência.",
   "This prints clean lying flat. You only need fins if you're tilting it for strength.": "Deitada ela imprime limpa. Só precisa de aletas se você for incliná-la para ganhar resistência.",
