@@ -871,4 +871,7 @@ export default {
   "Slice the project again": "Projekt neu slicen",
   "Slicer supports are off for this object. The others keep their settings.": "Die Slicer-Stützen sind für dieses Objekt aus. Die anderen behalten ihre Einstellungen.",
   "Don’t use Auto-Arrange: it moves the supports away from the part.": "Kein automatisches Anordnen: Es schiebt die Stützen vom Bauteil weg.",
+  "Hold tall overhangs with triangular fins off the part's upright sides instead of tall walls from the plate. Used only where that takes less plastic and holds as much, so on many parts nothing changes. Experimental: not print-tested yet.": "Hält hohe Überhänge mit dreieckigen Finnen an den aufrechten Seiten des Bauteils statt mit hohen Wänden von der Druckplatte. Nur dort, wo das weniger Material braucht und genauso gut hält, daher ändert sich bei vielen Bauteilen nichts. Experimentell: noch nicht im Druck getestet.",
+  "Auto gussets": "Auto-Seitenstützen",
+  "off upright sides, experimental": "an aufrechten Seiten, experimentell",
 };

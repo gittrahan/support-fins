@@ -845,4 +845,7 @@ export default {
   "Slice the project again": "重新切片此项目",
   "Slicer supports are off for this object. The others keep their settings.": "此对象的切片支撑已关闭。其他对象保持各自的设置。",
   "Don’t use Auto-Arrange: it moves the supports away from the part.": "不要使用自动排列：它会把支撑从零件旁移开。",
+  "Hold tall overhangs with triangular fins off the part's upright sides instead of tall walls from the plate. Used only where that takes less plastic and holds as much, so on many parts nothing changes. Experimental: not print-tested yet.": "用零件直立侧面伸出的三角形鳍片托住高悬垂，代替从打印板升起的高墙。仅在更省耗材且支撑效果不减时使用，因此许多零件不会有变化。实验性：尚未经过打印测试。",
+  "Auto gussets": "自动角撑",
+  "off upright sides, experimental": "从直立侧面伸出，实验性",
 };

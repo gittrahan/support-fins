@@ -328,8 +328,11 @@ body.live-shown [inert] { opacity: 0.45; transition: opacity 0.2s ease; }
   color: var(--accent);
 }
 /* A field that doesn't apply in this mode (Wide-face coverage in Full coverage). */
-.fld.disabled { opacity: 0.45; }
-.fld.disabled input { cursor: not-allowed; }
+.fld.disabled,
+.check.disabled { opacity: 0.45; }
+.fld.disabled input,
+.check.disabled,
+.check.disabled input { cursor: not-allowed; }
 /* A disabled Undo/Redo shouldn't look clickable. */
 .btn:disabled {
   opacity: 0.4;

@@ -812,4 +812,7 @@ export default {
   "Slice the project again": "Fatie o projeto de novo",
   "Slicer supports are off for this object. The others keep their settings.": "Os suportes do fatiador estão desligados para este objeto. Os outros mantêm seus ajustes.",
   "Don’t use Auto-Arrange: it moves the supports away from the part.": "Não use a organização automática: ela afasta os suportes da peça.",
+  "Hold tall overhangs with triangular fins off the part's upright sides instead of tall walls from the plate. Used only where that takes less plastic and holds as much, so on many parts nothing changes. Experimental: not print-tested yet.": "Segura balanços altos com aletas triangulares nas laterais verticais da peça em vez de paredes altas desde a mesa. Usado só onde isso gasta menos plástico e segura o mesmo, então em muitas peças nada muda. Experimental: ainda não testado em impressão.",
+  "Auto gussets": "Mãos-francesas automáticas",
+  "off upright sides, experimental": "em laterais verticais, experimental",
 };

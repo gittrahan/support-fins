@@ -851,4 +851,7 @@ export default {
 	"Slice the project again": "Slice het project opnieuw",
 	"Slicer supports are off for this object. The others keep their settings.": "De supports van de slicer staan uit voor dit object. De andere houden hun instellingen.",
 	"Don’t use Auto-Arrange: it moves the supports away from the part.": "Gebruik automatisch rangschikken niet: dat schuift de steunen bij het onderdeel vandaan.",
+	"Hold tall overhangs with triangular fins off the part's upright sides instead of tall walls from the plate. Used only where that takes less plastic and holds as much, so on many parts nothing changes. Experimental: not print-tested yet.": "Houdt hoge overhangs vast met driehoekige vinnen vanaf de rechtopstaande zijden van het onderdeel in plaats van hoge wanden vanaf de plaat. Alleen waar dat minder plastic kost en evenveel houdt, dus bij veel onderdelen verandert er niets. Experimenteel: nog niet met een print getest.",
+	"Auto gussets": "Auto-zijsteunen",
+	"off upright sides, experimental": "vanaf rechtopstaande zijden, experimenteel",
 };
