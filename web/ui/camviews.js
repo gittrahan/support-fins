@@ -13,7 +13,6 @@ const row = el('cam-views');
 
 function render() {
   row.innerHTML = '';
-  row.setAttribute('aria-label', t('Camera view'));
   for (const [key, v] of Object.entries(VIEWS)) {
     const b = document.createElement('button');
     b.type = 'button';

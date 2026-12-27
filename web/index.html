@@ -125,12 +125,12 @@
   </label>
   <label class="field more">
     <span class="lbl" data-i18n="Build volume">Build volume</span>
-    <select id="volume" aria-label="Build volume"></select>
+    <select id="volume" data-i18n-aria aria-label="Build volume"></select>
   </label>
   <span class="field custom-vol more" id="custom-vol" hidden>
-    <input type="number" id="vx" min="20" max="2000" step="1" aria-label="width">×<input
-           type="number" id="vy" min="20" max="2000" step="1" aria-label="depth">×<input
-           type="number" id="vz" min="20" max="2000" step="1" aria-label="height">mm
+    <input type="number" id="vx" min="20" max="2000" step="1" data-i18n-aria aria-label="width">×<input
+           type="number" id="vy" min="20" max="2000" step="1" data-i18n-aria aria-label="depth">×<input
+           type="number" id="vz" min="20" max="2000" step="1" data-i18n-aria aria-label="height">mm
   </span>
   <label class="field more" data-i18n-title title="Surface angle from the plate below which a face needs support.">
     <span data-i18n="Overhang">Overhang</span>
@@ -175,14 +175,14 @@
        row over the view instead of three (ui/topbar.js, style.css). -->
   <button class="btn more-btn" id="more-btn" aria-expanded="false"
           data-i18n-title title="Build volume, overhang, calibration, plugins, language and links."
-          aria-label="More">☰</button>
+          data-i18n-aria aria-label="More">☰</button>
   <!-- Calibration prints (web/ui/calibrate.js): one test print per setting, its
        print time and filament on the row, the files served from web/calibration/. -->
   <span class="calibrate-wrap more">
     <button class="btn" id="calibrate" aria-haspopup="dialog" aria-expanded="false"
             aria-controls="calibrate-menu"
             data-i18n-title="Test prints that tune the settings to your printer and filament." data-i18n="Calibrate ▾" title="Test prints that tune the settings to your printer and filament.">Calibrate&nbsp;▾</button>
-    <div class="menu plugins-panel" id="calibrate-menu" role="dialog" aria-label="Calibration prints" hidden>
+    <div class="menu plugins-panel" id="calibrate-menu" role="dialog" data-i18n-aria aria-label="Calibration prints" hidden>
       <p class="calibrate-intro" data-i18n="Print each with your usual profile and slicer supports off; the supports are in the file. Each sets one setting.">Print each with your usual profile and slicer supports off; the supports are in the file. Each sets one setting.</p>
       <div id="calibrate-list"></div>
       <!-- Results of the prints above, into the settings they set (ui/calresults.js).
@@ -251,7 +251,7 @@
   <span class="plugins-wrap more">
     <button class="btn" id="plugins" aria-haspopup="dialog" aria-expanded="false"
             aria-controls="plugins-menu" data-i18n="Plugins ▾">Plugins&nbsp;▾</button>
-    <div class="menu plugins-panel" id="plugins-menu" role="dialog" aria-label="Plugin downloads" hidden>
+    <div class="menu plugins-panel" id="plugins-menu" role="dialog" data-i18n-aria aria-label="Plugin downloads" hidden>
       <label class="plugins-computer"><span data-i18n="Your computer">Your computer</span>
         <select id="plugins-computer"></select>
       </label>
@@ -275,7 +275,7 @@
   </span>
   <a class="btn gh more" href="https://github.com/gittrahan/support-fins" target="_blank" rel="noopener"
      data-i18n-title title="Source code on GitHub. Runs entirely in your browser; no file ever leaves your machine."
-     aria-label="Support Fins on GitHub"><svg viewBox="0 0 16 16" width="16" height="16"
+     data-i18n-aria aria-label="Support Fins on GitHub"><svg viewBox="0 0 16 16" width="16" height="16"
      aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">&nbsp;GitHub</span></a>
   <a class="btn kofi more" href="https://ko-fi.com/matthewtrahan" target="_blank" rel="noopener" aria-label="Ko-fi"
      data-i18n-title title="Support Fins is free and open source — buy me a coffee on Ko-fi.">☕<span class="lbl">&nbsp;Ko-fi</span></a>
@@ -286,8 +286,8 @@
   <span class="menu-wrap" id="err-wrap" hidden>
     <button class="btn err-badge" id="err-btn" aria-haspopup="dialog" aria-expanded="false"
             aria-controls="err-panel" data-i18n-title title="Something went wrong on this page. Click for the details."
-            aria-label="Page error">!</button>
-    <div class="menu err-panel" id="err-panel" role="dialog" aria-label="Page errors" hidden>
+            data-i18n-aria aria-label="Page error">!</button>
+    <div class="menu err-panel" id="err-panel" role="dialog" data-i18n-aria aria-label="Page errors" hidden>
       <p class="err-head" data-i18n="Something went wrong on this page.">Something went wrong on this page.</p>
       <pre id="err-list"></pre>
       <p class="err-foot"><span data-i18n="A screenshot of this helps a bug report.">A screenshot of this helps a bug report.</span>
@@ -317,7 +317,7 @@
     <dt><i class="sw sw-bed"></i><span data-i18n="Bed contact">Bed&nbsp;contact</span></dt> <dd id="s-bed">—</dd>
     <dt><i class="sw sw-fin"></i><span data-i18n="Fins">Fins</span></dt>       <dd><span id="s-fins">—</span><button
         type="button" class="note-info" id="s-fin-info" hidden
-        aria-label="How these supports work, and what this pose leaves uncovered">i</button></dd>
+        data-i18n-aria aria-label="How these supports work, and what this pose leaves uncovered">i</button></dd>
     <dt><i class="sw sw-pad"></i><span data-i18n="Bed pad">Bed&nbsp;pad</span></dt> <dd id="s-pad">—</dd>
     <dt id="s-bores-dt" hidden><span data-i18n="Counterbores">Counterbores</span></dt> <dd id="s-bores" hidden></dd>
     <dt data-i18n="Analysis">Analysis</dt>                            <dd id="s-time">—</dd>
@@ -345,7 +345,7 @@
 
 <!-- Plate tabs (ui/plates.js): each plate with its models (ui/models.js), each model
      with its own pose, settings and walls. + adds an empty plate; × deletes one. -->
-<nav id="plates" aria-label="Plates"></nav>
+<nav id="plates" data-i18n-aria aria-label="Plates"></nav>
 <!-- A deleted plate or removed model, with Undo for a few seconds (ui/plates.js). -->
 <!-- Models of this plate collide (ui/arrange.js): red on the bed, and Arrange to hand. -->
 <div id="clash-banner" role="alert" hidden><span data-i18n="Models overlap: they would print into each other.">Models overlap: they would print into each other.</span><button type="button" class="btn sm" id="clash-arrange" data-i18n="Arrange">Arrange</button></div>
@@ -590,7 +590,7 @@
   <div id="draw-controls" hidden>
     <!-- Line or Curve (local issue 063, ui/walls.js): a curve is the two ends, then a
          point it runs through. Remembered per browser. -->
-    <div class="mode-seg" id="draw-shape" role="group" aria-label="Wall shape">
+    <div class="mode-seg" id="draw-shape" role="group" data-i18n-aria aria-label="Wall shape">
       <button type="button" class="btn sm" data-shape="line" aria-pressed="true" data-i18n="Line">Line</button>
       <button type="button" class="btn sm" data-shape="curve" aria-pressed="false" data-i18n="Curve">Curve</button>
       <button type="button" class="btn sm" data-shape="gusset" aria-pressed="false" data-i18n="Gusset" data-i18n-title title="A fin off a side of the part, up under an overhang: click the side, then the overhang">Gusset</button>
@@ -598,7 +598,7 @@
     </div>
     <label class="field" id="paint-size-fld" hidden>
       <span data-i18n="Brush size">Brush size</span>
-      <input type="range" id="paint-size" min="1" max="20" step="0.5" value="4" aria-label="Brush radius in millimetres">
+      <input type="range" id="paint-size" min="1" max="20" step="0.5" value="4" data-i18n-aria aria-label="Brush radius in millimetres">
     </label>
     <p class="draw-hint" id="draw-hint" data-i18n-html="Click two points across an overhang — straight onto the red faces — to lay a breakaway wall along that line. Hover an upright side to preview a sway brace: its top follows the cursor, and near the top of the side it runs full height. Click to stand it. Esc or right-click cancels.">Click two points across an overhang — straight onto the red faces — to lay a breakaway wall along that line. Hover an upright side to preview a sway brace: its top follows the cursor, and near the top of the side it runs full height. Click to stand it. Esc or right-click cancels.</p>
     <div class="draw-btns">
@@ -815,7 +815,7 @@
       <span class="r-unit" data-i18n="of support material added">of support material added</span>
       <span id="r-part-pct" class="r-sub" hidden></span>
       <span id="r-delta" class="r-delta" hidden></span>
-      <button type="button" class="r-info" id="r-info" aria-label="About this number"
+      <button type="button" class="r-info" id="r-info" data-i18n-aria aria-label="About this number"
          data-i18n-title title="Grams assume PLA and count only the fins + pad the tool adds, printed near-solid, cross-checked against the builder's fin volume. In test prints, breakaway fins used 20–45% less plastic and printed ~30% faster than slicer supports.">i</button>
     </div>
   </div>
@@ -843,27 +843,27 @@
   <div class="vb-pop" id="rotate-pop" hidden>
     <p class="hint" id="rings-hint" data-i18n="Drag the rings to turn it, or:">Drag the rings to turn it, or:</p>
     <!-- The pose in degrees (ui/rotatefields.js): typed, or stepped by the buttons. -->
-    <div id="pose-fields" role="group" aria-label="Rotation" data-i18n-title title="The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning.">
+    <div id="pose-fields" role="group" data-i18n-aria aria-label="Rotation" data-i18n-title title="The part's angle about the plate's X, Y and Z. Type a value, or click − and +; hold to keep turning.">
       <div class="pose-top">
-        <span class="pose-step" role="group" aria-label="Degrees per click"><span class="pose-head" data-i18n="Step">Step</span>
+        <span class="pose-step" role="group" data-i18n-aria aria-label="Degrees per click"><span class="pose-head" data-i18n="Step">Step</span>
           <button type="button" class="btn sm" data-step="1" aria-pressed="false">1°</button>
           <button type="button" class="btn sm" data-step="5" aria-pressed="true">5°</button>
           <button type="button" class="btn sm" data-step="45" aria-pressed="false">45°</button></span></div>
       <div class="pose-row"><label for="pose-x">X</label>
-        <button type="button" class="btn sm" data-axis="x" data-by="-1" aria-label="Turn back one step about X">−</button>
-        <input type="number" id="pose-x" step="any" value="0" autocomplete="off" aria-label="Rotation about X in degrees"><span class="unit">°</span>
-        <button type="button" class="btn sm" data-axis="x" data-by="1" aria-label="Turn one step about X">+</button>
-        <button type="button" class="btn sm quarter" data-quarter="x" aria-label="Turn 90 degrees about X">+90°</button></div>
+        <button type="button" class="btn sm" data-axis="x" data-by="-1" data-i18n-aria aria-label="Turn back one step about X">−</button>
+        <input type="number" id="pose-x" step="any" value="0" autocomplete="off" data-i18n-aria aria-label="Rotation about X in degrees"><span class="unit">°</span>
+        <button type="button" class="btn sm" data-axis="x" data-by="1" data-i18n-aria aria-label="Turn one step about X">+</button>
+        <button type="button" class="btn sm quarter" data-quarter="x" data-i18n-aria aria-label="Turn 90 degrees about X">+90°</button></div>
       <div class="pose-row"><label for="pose-y">Y</label>
-        <button type="button" class="btn sm" data-axis="y" data-by="-1" aria-label="Turn back one step about Y">−</button>
-        <input type="number" id="pose-y" step="any" value="0" autocomplete="off" aria-label="Rotation about Y in degrees"><span class="unit">°</span>
-        <button type="button" class="btn sm" data-axis="y" data-by="1" aria-label="Turn one step about Y">+</button>
-        <button type="button" class="btn sm quarter" data-quarter="y" aria-label="Turn 90 degrees about Y">+90°</button></div>
+        <button type="button" class="btn sm" data-axis="y" data-by="-1" data-i18n-aria aria-label="Turn back one step about Y">−</button>
+        <input type="number" id="pose-y" step="any" value="0" autocomplete="off" data-i18n-aria aria-label="Rotation about Y in degrees"><span class="unit">°</span>
+        <button type="button" class="btn sm" data-axis="y" data-by="1" data-i18n-aria aria-label="Turn one step about Y">+</button>
+        <button type="button" class="btn sm quarter" data-quarter="y" data-i18n-aria aria-label="Turn 90 degrees about Y">+90°</button></div>
       <div class="pose-row"><label for="pose-z">Z</label>
-        <button type="button" class="btn sm" data-axis="z" data-by="-1" aria-label="Turn back one step about Z">−</button>
-        <input type="number" id="pose-z" step="any" value="0" autocomplete="off" aria-label="Rotation about Z in degrees"><span class="unit">°</span>
-        <button type="button" class="btn sm" data-axis="z" data-by="1" aria-label="Turn one step about Z">+</button>
-        <button type="button" class="btn sm quarter" data-quarter="z" aria-label="Turn 90 degrees about Z">+90°</button></div>
+        <button type="button" class="btn sm" data-axis="z" data-by="-1" data-i18n-aria aria-label="Turn back one step about Z">−</button>
+        <input type="number" id="pose-z" step="any" value="0" autocomplete="off" data-i18n-aria aria-label="Rotation about Z in degrees"><span class="unit">°</span>
+        <button type="button" class="btn sm" data-axis="z" data-by="1" data-i18n-aria aria-label="Turn one step about Z">+</button>
+        <button type="button" class="btn sm quarter" data-quarter="z" data-i18n-aria aria-label="Turn 90 degrees about Z">+90°</button></div>
     </div>
     <p class="readout"><span id="rot-now">X 0° · Y 0° · Z 0°</span><span id="rot-delta"></span></p>
     <div class="vb-row"><button class="btn sm" id="lay-face"
@@ -910,13 +910,13 @@
        qualitative. The badge stays lit while a load is set. -->
   <div class="vb-pop loadfx" id="strength-pop" hidden>
     <p class="loadfx-lede"><strong data-i18n="Strength arrow">Strength arrow</strong>: <span data-i18n="which way is it loaded?">which way is it loaded?</span></p>
-    <div class="strength-pad" role="group" aria-label="Load direction">
-      <button class="btn sm" id="load-up"    aria-label="Load points up">↑</button>
-      <button class="btn sm" id="load-down"  aria-label="Load points down">↓</button>
-      <button class="btn sm" id="load-left"  aria-label="Load points left">←</button>
-      <button class="btn sm" id="load-right" aria-label="Load points right">→</button>
-      <button class="btn sm" id="load-front" aria-label="Load points toward you" data-i18n="⊙ front">⊙ front</button>
-      <button class="btn sm" id="load-back"  aria-label="Load points away from you" data-i18n="⊗ back">⊗ back</button>
+    <div class="strength-pad" role="group" data-i18n-aria aria-label="Load direction">
+      <button class="btn sm" id="load-up"    data-i18n-aria aria-label="Load points up">↑</button>
+      <button class="btn sm" id="load-down"  data-i18n-aria aria-label="Load points down">↓</button>
+      <button class="btn sm" id="load-left"  data-i18n-aria aria-label="Load points left">←</button>
+      <button class="btn sm" id="load-right" data-i18n-aria aria-label="Load points right">→</button>
+      <button class="btn sm" id="load-front" data-i18n-aria aria-label="Load points toward you" data-i18n="⊙ front">⊙ front</button>
+      <button class="btn sm" id="load-back"  data-i18n-aria aria-label="Load points away from you" data-i18n="⊗ back">⊗ back</button>
     </div>
     <button class="btn sm" id="load-clear" hidden data-i18n="Clear">Clear</button>
     <p class="load-verdict" id="load-note" hidden></p>
@@ -925,7 +925,7 @@
   <!-- View: the camera views (#350, ui/camviews.js), the Mouse preset (#53,
        ui/navigation.js) and the print layers around the part. -->
   <div class="vb-pop" id="view-pop" hidden>
-    <div class="vb-row" role="group" aria-label="Camera view" id="cam-views"></div>
+    <div class="vb-row" role="group" data-i18n-aria aria-label="Camera view" id="cam-views"></div>
     <div class="vb-row navview"><label class="nav-pick"><span data-i18n="Mouse">Mouse</span> <select id="nav-preset"
         aria-describedby="nav-hint"></select></label>
     <p class="hint" id="nav-hint"></p></div>
@@ -939,7 +939,7 @@
   <!-- Section view (#250): cut the part with a plane to see and draw inside a bore.
        ui/section.js. View only: never reaches the build or the export. -->
   <div class="vb-pop" id="section-pop" hidden>
-    <span class="seg" role="group" aria-label="What the cut does to the near half">
+    <span class="seg" role="group" data-i18n-aria aria-label="What the cut does to the near half">
       <button type="button" class="btn sm primary" id="section-ghost" aria-pressed="true" data-i18n-title data-i18n="Ghost"
               title="Show the cut-away half as faint glass. Clicks go through it.">Ghost</button><button
               type="button" class="btn sm" id="section-hide" aria-pressed="false" data-i18n-title data-i18n="Hide"
@@ -956,9 +956,9 @@
         <span class="layer-readout" id="section-layer-readout" hidden></span>
       </div>
       <div class="vb-row layer-scrub-row" id="section-layer-controls" hidden>
-        <button type="button" class="btn sm" id="section-layer-down" aria-label="Previous layer">−</button>
-        <input type="range" id="section-layer" min="1" max="1" step="1" value="1" aria-label="Print layer">
-        <button type="button" class="btn sm" id="section-layer-up" aria-label="Next layer">+</button>
+        <button type="button" class="btn sm" id="section-layer-down" data-i18n-aria aria-label="Previous layer">−</button>
+        <input type="range" id="section-layer" min="1" max="1" step="1" value="1" data-i18n-aria aria-label="Print layer">
+        <button type="button" class="btn sm" id="section-layer-up" data-i18n-aria aria-label="Next layer">+</button>
       </div>
     </div>
   </div>
@@ -972,7 +972,7 @@
       <svg class="vc-axes" viewBox="0 0 32 32" aria-hidden="true"></svg>
     </div>
   </div>
-  <div class="vb-badges" role="toolbar" aria-label="View tools">
+  <div class="vb-badges" role="toolbar" data-i18n-aria aria-label="View tools">
     <button type="button" class="vb-badge icon" id="undo" data-i18n-title title="Undo (⌘/Ctrl+Z)" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 1.5 6.5 5 10M2 6.5h7.5a4 4 0 0 1 0 8H7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
     <button type="button" class="vb-badge icon" id="redo" data-i18n-title title="Redo (⇧⌘/Ctrl+Shift+Z)" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3l3.5 3.5L11 10M14 6.5H6.5a4 4 0 0 0 0 8H9" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
     <span class="vb-sep" aria-hidden="true"></span>
@@ -1276,7 +1276,7 @@
 <div id="export-handoff" class="handoff" role="status" aria-live="polite" hidden>
   <div class="handoff-head">
     <strong id="handoff-title"></strong>
-    <button type="button" class="handoff-close" id="handoff-close" aria-label="Close">×</button>
+    <button type="button" class="handoff-close" id="handoff-close" data-i18n-aria aria-label="Close">×</button>
   </div>
   <ul id="handoff-list"></ul>
 </div>

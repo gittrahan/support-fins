@@ -224,6 +224,12 @@ export function updateDomTranslations() {
     node.setAttribute('aria-label', tr || orig);
   });
 
+  // A screen reader's name for a control. The label in the markup is the key.
+  document.querySelectorAll('[data-i18n-aria]').forEach((node) => {
+    const orig = (node.dataset.origAria ??= node.getAttribute('aria-label') || '');
+    node.setAttribute('aria-label', currentLang === 'en' ? orig : t(orig));
+  });
+
   document.querySelectorAll('select').forEach((sel) => {
     const val = sel.value;
     sel.value = val;
