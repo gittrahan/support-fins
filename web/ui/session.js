@@ -27,6 +27,7 @@ import { bareMarks } from './leavebare.js';
 import { keepAreas } from './keepout.js';
 import { sessionForm, restoreState, resetHistory, VIEWER_IDS } from './history.js';
 import { gapChoice } from '../gap.js';
+import { withTallRibs } from './oldform.js';
 
 const SIZE_TOL = 0.05;   // mm: the part read back must be the part saved (float32 round trip)
 
@@ -146,7 +147,7 @@ const formOf = (form) => (form && typeof form === 'object'
   // settings stay as this browser has them, even from a file saved before they were left out)
     ? { 'side-clearance': '0.35', 'bottom-gap': '0.2', 'bottom-anchors': false,
       'separate-tines': false, 'material-format': 'components', 'rounded-feet': false, 'wall-lines': '2', 'long-walls': false, 'tall-ribs': false, 'wavy-fins': false, 'curved-walls': false, 'separate-walls': false, 'step-bores': false,
-      'sway-cross-height': '50', 'tall-ribs-height': '10', anchor: false, ...Object.fromEntries(Object.entries(withGap(form))
+      'sway-cross-height': '50', 'tall-ribs-mm': '100', anchor: false, ...Object.fromEntries(Object.entries(withTallRibs(withGap(form)))
     .filter(([id, v]) => !VIEWER_IDS.has(id) && settable(id, v))) }
   : {});
 

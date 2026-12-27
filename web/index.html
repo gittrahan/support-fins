@@ -684,9 +684,9 @@
       <label data-tip-pic="tall-ribs" data-i18n-title class="check" title="Walls taller than the selected height are braced so they don't sway as they print: Auto ties its fins together with cross fins and ribs its arcs, and other walls get triangular ribs at the plate off both faces. Untick for plain walls.">
         <input type="checkbox" id="tall-ribs" checked><span data-i18n="Brace tall walls">Brace tall walls</span>
       </label>
-      <label data-tip-pic="tall-ribs-height" data-i18n-title class="fld row" id="tall-ribs-height-fld" title="Walls taller than this height get face ribs. 5 cm or more; default 10 cm.">
-        <span><span data-i18n="Brace walls above">Brace walls above</span> <span class="mut">cm</span></span>
-        <input type="number" id="tall-ribs-height" min="5" max="200" step="0.1" value="10">
+      <label data-tip-pic="tall-ribs-height" data-i18n-title class="fld row" id="tall-ribs-height-fld" title="Walls taller than this height get face ribs. 50 mm or more; default 100 mm.">
+        <span><span data-i18n="Brace walls above">Brace walls above</span> <span class="mut">mm</span></span>
+        <input type="number" id="tall-ribs-mm" min="50" max="2000" step="1" value="100">
       </label>
       <!-- Wavy fins (fins/wavy.js + draw.js wavy): bends the walls' bodies, contact unmoved. -->
       <label data-tip-pic="wavy-fins" data-i18n-title class="check" title="Bend straight fins into a gentle wave below the tip, like corrugated card, so tall ones sway less as they print, for about 5% more plastic. The top edge that holds the part stays straight. Fins that are short, low, already curved or in a tight spot stay flat.">

@@ -337,14 +337,14 @@ el('separate-walls').addEventListener('change', () => refreshFins());
 // Brace tall walls: Auto's in the Worker (fins/tall.js), drawn ones on the page.
 function syncTallRibs() {
   el('tall-ribs-height-fld').hidden = !el('tall-ribs').checked;
-  const input = el('tall-ribs-height'), v = input.valueAsNumber;
-  if (Number.isFinite(v)) BRACE.tallH = Math.min(+input.max, Math.max(+input.min, v)) * 10;
+  const input = el('tall-ribs-mm'), v = input.valueAsNumber;
+  if (Number.isFinite(v)) BRACE.tallH = Math.min(+input.max, Math.max(+input.min, v));
 }
 el('tall-ribs').addEventListener('change', () => { syncTallRibs(); refreshFins(); });
-el('tall-ribs-height').addEventListener('input', () => { syncTallRibs(); debouncedRefresh(); });
-el('tall-ribs-height').addEventListener('change', () => {
+el('tall-ribs-mm').addEventListener('input', () => { syncTallRibs(); debouncedRefresh(); });
+el('tall-ribs-mm').addEventListener('change', () => {
   syncTallRibs();
-  el('tall-ribs-height').value = String(BRACE.tallH / 10);
+  el('tall-ribs-mm').value = String(BRACE.tallH);
   debouncedRefresh();
 });
 // Wavy fins: Auto's in the Worker (fins/wavy.js), drawn ones on the page.

@@ -599,7 +599,7 @@ export default {
   "Round FDM support foot corners inside the existing clearance envelope. Off keeps the original feet. Rounding reduces plate contact area; check the first layers in your slicer and print-test before using it for tall parts.": "تدوير زوايا أقدام دعامات FDM داخل نطاق الخلوص الحالي. عند الإيقاف تبقى الأقدام الأصلية. يقلل التدوير مساحة التلامس مع سطح الطباعة؛ افحص الطبقات الأولى في برنامج التقطيع واطبع نموذجًا تجريبيًا قبل استخدامه للقطع الطويلة.",
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "تدعيم الجدران الأعلى من",
-  "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "تحصل الجدران الأعلى من هذا الارتفاع على أضلاع على الوجهين. 5 سم أو أكثر؛ الافتراضي 10 سم.",
+  "Walls taller than this height get face ribs. 50 mm or more; default 100 mm.": "تحصل الجدران الأعلى من هذا الارتفاع على أضلاع على الوجهين. 50 مم أو أكثر؛ الافتراضي 100 مم.",
   "Wavy fins": "زعانف متموجة",
   "{n} wavy": "{n} متموجة",
   "Bend straight fins into a gentle wave below the tip, like corrugated card, so tall ones sway less as they print, for about 5% more plastic. The top edge that holds the part stays straight. Fins that are short, low, already curved or in a tight spot stay flat.": "يثني الزعانف المستقيمة في موجة خفيفة أسفل الطرف، مثل الورق المقوى المموّج، كي تتمايل الزعانف العالية أقل أثناء الطباعة، مقابل نحو 5% بلاستيك إضافي. تبقى الحافة العلوية التي تحمل القطعة مستقيمة. وتبقى الزعانف القصيرة أو المنخفضة أو المنحنية أصلًا أو الموجودة في مكان ضيق مسطحة.",
