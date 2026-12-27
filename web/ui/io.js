@@ -357,7 +357,7 @@ async function parseModel(buffer) {
   }
 
   const rawBytes = new Uint8Array(buffer);
-  const { objects, unit, skipped, session, project } = await readThreeMF(rawBytes);
+  const { objects, unit, skipped, session, project } = await readThreeMF(rawBytes, { withBuildIndex: true });
 
   // One object loads straight in; a plate of several goes to the picker so the
   // user chooses which body to fin rather than us merging distinct models. A file

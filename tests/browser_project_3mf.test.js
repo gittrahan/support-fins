@@ -4,7 +4,8 @@
 import { analyze, assert, assertClose, block, buildTopology, fins, WEB } from './_util.js';
 
 const { floats, keepProject, projectTarget } = await import(`${WEB}threemf/project.js`);
-const { meshXML, readThreeMF, strandedFrom, writeThreeMF } = await import(`${WEB}threemf.js`);
+const { meshXML, strandedFrom, writeThreeMF, ...threemf } = await import(`${WEB}threemf.js`);
+const readThreeMF = (bytes) => threemf.readThreeMF(bytes, { withBuildIndex: true });   // as ui/io.js does
 const { ProjectZip } = await import(`${WEB}threemf/projectzip.js`);
 const { child, children, metadata, xmlTree } = await import(`${WEB}threemf/projectxml.js`);
 const { zipDeflate } = await import(`${WEB}zip.js`);
