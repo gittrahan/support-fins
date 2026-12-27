@@ -893,6 +893,6 @@ export default {
   "wall too short — {mm}mm, needs {min}mm": "墙太短 —— {mm} mm，至少需要 {min} mm",
   "curve too tight — {mm}mm radius, needs {min}mm": "曲线太急 —— 半径 {mm} mm，至少需要 {min} mm",
   "that face only reaches {mm}mm up — too short to need a brace": "那个面只到 {mm} mm 高 —— 太矮，不需要防晃撑",
-  "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "这一侧从 {mm} mm 高处才开始，防晃撑在咬住零件之前会有 {bare} mm 悬空无依（最多 {max} mm）—— 请旋转零件，让这一侧落到打印板上",
+  "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "这一侧从 {mm} mm 高处才开始，防晃撑在咬住零件之前会有 {bare} mm 悬空无依（最多 {max} mm）—— 请旋转零件，让这一侧落到热床上",
   "the part is only {mm}mm tall, too short to sway": "零件只有 {mm} mm 高，太矮，不会晃动",
 };

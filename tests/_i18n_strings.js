@@ -100,7 +100,7 @@ function fromScripts(add, unreadable) {
       else if (c === 'MODE_NOTES') for (const m of body.matchAll(/^\s*'?[\w-]+'?: */gm)) for (const s of valueAt(body, m.index + m[0].length)) add(s, where);
       else for (const s of valueAt(src, i + `const ${c} = `.length)) add(s, where);
     }
-    if (REASONS.includes(file)) for (const m of src.matchAll(/\b(?:reason|why): *|\b(?:refused|none)\((?=['"`])/g)) {
+    if (REASONS.includes(file)) for (const m of src.matchAll(/\b(?:reason|why): *|\b(?:refused|none|because)\((?=\s*['"`])/g)) {
       if (inComment(src, m.index)) continue;
       const { args, templates } = readArgs(src, m.index + m[0].length, true);
       for (const s of templates) unreadable.push(`${file}  ${s}`);
