@@ -3,7 +3,7 @@
 // plugins/cli/tests/project.test.js; this pins what the page gives it.
 import { analyze, assert, assertClose, block, buildTopology, fins, WEB } from './_util.js';
 
-const { floats, keepProject, projectTarget } = await import(`${WEB}threemf/project.js`);
+const { keepProject, offPlate, projectTarget } = await import(`${WEB}threemf/project.js`);
 const { meshXML, strandedFrom, writeThreeMF, ...threemf } = await import(`${WEB}threemf.js`);
 const readThreeMF = (bytes) => threemf.readThreeMF(bytes, { withBuildIndex: true });   // as ui/io.js does
 const { ProjectZip } = await import(`${WEB}threemf/projectzip.js`);
@@ -18,7 +18,7 @@ const table = join(block(0, 30, 0, 8, 0, 50), block(0, 30, 8, 23, 44, 50));     
 const shelf = join(block(0, 30, 0, 30, 0, 5), block(0, 30, 0, 6, 5, 40), block(0, 30, 6, 30, 35, 40));  // over its own base
 
 /** A Bambu project of two objects (ids 10 and 20, on a plate each), both with supports on. */
-async function project({ shape = table, sequence = 'by layer', z = 0, copies = 1, negative = null, items = null } = {}) {
+async function project({ shape = table, sequence = 'by layer', z = 0, copies = 1, negative = null, turn = '1 0 0 0 1 0 0 0 1', printable = 1 } = {}) {
   const obj = (id, extra = '') => `<object id="${id}" type="model"><components><component objectid="1" p:path="/3D/Objects/o${id}.model"/>${extra}</components></object>`;
   const mesh = (id, tris) => `<object id="${id}" type="model">${meshXML(triples(tris))}</object>`;
   const model = (objects) => `<model unit="millimeter" xmlns="${CORE}" xmlns:p="${PROD}"><resources>${objects}</resources><build/></model>`;
@@ -26,11 +26,11 @@ async function project({ shape = table, sequence = 'by layer', z = 0, copies = 1
     + `<metadata key="enable_support" value="1"/><part id="1" subtype="normal_part"><metadata key="name" value="body"/></part>${extra}</object>`;
   const plate = (n, id, k = 1) => `<plate><metadata key="plater_id" value="${n}"/>` + Array.from({ length: k }, (_, i) =>
     `<model_instance><metadata key="object_id" value="${id}"/><metadata key="instance_id" value="${i}"/></model_instance>`).join('') + '</plate>';
-  const at = (id, x) => `<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${x} 60 ${z}" printable="1"/>`;
+  const at = (id, x) => `<item objectid="${id}" transform="${turn} ${x} 60 ${z}" printable="${printable}"/>`;
   return new Uint8Array(await (await zipDeflate([
     { name: '3D/3dmodel.model', data: `<model unit="millimeter" xmlns="${CORE}" xmlns:p="${PROD}"><resources>`
       + `${obj(10, negative ? '<component objectid="2" p:path="/3D/Objects/o10.model"/>' : '')}${obj(20)}</resources><build>`
-      + (items ?? `${at(20, 300)}${Array.from({ length: copies }, (_, i) => at(10, 50 + 60 * i)).join('')}`) + '</build></model>' },
+      + `${at(20, 300)}${Array.from({ length: copies }, (_, i) => at(10, 50 + 60 * i)).join('')}` + '</build></model>' },
     { name: '3D/Objects/o10.model', data: model(mesh(1, shape) + (negative ? mesh(2, negative) : '')) },
     { name: '3D/Objects/o20.model', data: model(mesh(1, block(0, 10, 0, 10, 0, 10))) },
     { name: 'Metadata/model_settings.config', data: `<config>${cfg(10, negative ? '<part id="2" subtype="negative_part"><metadata key="name" value="cut"/></part>' : '')}${cfg(20)}${plate(1, 10, copies)}${plate(2, 20)}</config>` },
@@ -74,6 +74,7 @@ Deno.test('keep project: offered only where it can work, with the reason when no
   assert(await why({ copies: 2 }) === 'copies', 'one object placed twice');
   assert(await why({ sequence: 'by object', negative: block(5, 10, 0, 8, 5, 10) }) === 'cutters', 'by object with a negative part');
   assert(await why({ negative: block(5, 10, 0, 8, 5, 10) }) === null, 'a negative part, all at once');
+  assert(await why({ printable: 0 }) === 'hidden', 'set not to print');
   assert(await why({}, 7) === 'other', 'no such object');
   const plain = new Uint8Array(await (await writeThreeMF(triples(table), [], 'p')).arrayBuffer());
   assert(await projectTarget(plain, 0) === null, 'a plain 3MF is no project');
@@ -128,9 +129,19 @@ Deno.test('keep project: fins a negative part would cut stay apart, and it says 
   assert(joined === null && apart, `joined ${joined}, apart ${apart}`);
 });
 
-Deno.test('keep project: an object that floats in its file is told from one on the plate', async () => {
-  for (const [z, want] of [[0, false], [12, true]]) {
+Deno.test('keep project: an object off the plate in its file, over or under it, is told from one on it', async () => {
+  for (const [z, want] of [[0, false], [12, true], [-3, true]]) {
     const { objects } = await readThreeMF(await project({ z })), page = onPage(objects[1]);
-    assert(floats(page.offset, page.centre) === want, `z ${z}`);
+    assert(offPlate(page.offset, page.centre) === want, `z ${z}`);
   }
+});
+
+Deno.test('keep project: fins line up with an object turned and sized in the project', async () => {
+  // a quarter turn about Z at 1.5 times the size, on the plate
+  const { page, named, zip } = await kept({ turn: '0 1.5 0 -1.5 0 0 0 0 1.5' });
+  assert(named('Part 10 supports'), 'no supports object');
+  const back = (await readThreeMF(zip.bytes)).objects, part = back.find((o) => o.name === 'Part 10'), sup = back.find((o) => o.name === 'Part 10 supports');
+  assertClose(part.bbox.size[2], 75, 1e-3, 'the part is not sized');
+  const lo = [0, 1, 2].map((k) => page.tris.reduce((m, p) => Math.min(m, p[k]), 1e9) - page.offset[['x', 'y', 'z'][k]] + page.centre[k]);
+  lo.forEach((v, k) => assertClose(sup.bbox.lo[k], v, 1e-3, `side ${k}`));
 });

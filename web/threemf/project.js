@@ -18,7 +18,7 @@ import { strandProject } from './projectstranded.js';
  * Can the object at build position `index` (readThreeMF's buildIndex) of this file
  * take fins in place? null when the file is no slicer project; else { why }, null
  * when it can or: 'several' (no index: objects merged into one part), 'finned' (it has our fins already), 'copies' (one object placed
- * several times), 'cutters' (prints by object, where the fins join the model and its
+ * several times), 'hidden' (set not to print), 'cutters' (prints by object, where the fins join the model and its
  * negative parts would cut them), 'other' (a layout this can't edit).
  */
 export async function projectTarget(bytes, index) {
@@ -31,6 +31,7 @@ export async function projectTarget(bytes, index) {
     const project = await readProject(zip), o = project.items[index];
     if (project.occurrences.get(o.id) > 1) return { why: 'copies' };
     checkItem(project, o);
+    if (!o.printable) return { why: 'hidden' };
     inverse(matrix(o.item.attrs.transform));
     new ProjectEdit(zip, project);              // ids and namespaces it can add to
     const cutters = children(o.config, 'part').some((p) => p.attrs.subtype === 'negative_part');
@@ -38,9 +39,9 @@ export async function projectTarget(bytes, index) {
   } catch { return { why: 'other' }; }
 }
 
-/** Does the object start above the plate in its file? The page seats it, so its fins
- *  would stand on a plate that is further down. */
-export const floats = (offset, centre) => centre[2] - offset.z > PLATE_Z;
+/** Does the object float over the plate in its file, or sink into it? The page seats it
+ *  by its lowest point, so its fins and pad would be for a plate at another height. */
+export const offPlate = (offset, centre) => Math.abs(centre[2] - offset.z) > PLATE_Z;
 
 /** The project's own filament slot for the object, or its first part's. */
 function slotOf(project, o) {

@@ -259,7 +259,7 @@ function setOpen(open) {
     // parked models' fins count too
     const noFins = activeAdded().length === 0 && !parkedFins();
     el('export-fins').disabled = !ready || activeAdded().length === 0;
-    syncKeepProject(ready && activeAdded().length > 0);
+    syncKeepProject(ready, activeAdded().length > 0);
     // the landing promises fins baked in: say so when the file would have none --
     // with fins off, the button to click; with them on (Draw with nothing drawn yet,
     // or a part with no overhang), just that the file is the part alone
@@ -429,7 +429,7 @@ el('export-project').addEventListener('click', () => runExport(async () => {
     parts: parts ?? [], negatives: (userData.slicer?.extras ?? []).filter((e) => e.kind === 'negative').map((e) => e.positions),
   });
   if (joined === 'all') exportWarnings.push(t('This project prints by object, so the supports are part of the model and their tines fuse to it.'));
-  if (apart) exportWarnings.push(t('Some supports start in mid-air inside a negative part. Slice the project and check them before printing.'));
+  if (apart) exportWarnings.push(t('A negative part of this object reaches some supports, so the slicer may refuse them. Slice the project and check them before printing.'));
   const filename = g.name('fins-project', '.3mf');
   download(blob, filename);
   showHandoff({ title: t('Exported {name} — Next in your slicer', { name: filename }), format: 'export-project',
