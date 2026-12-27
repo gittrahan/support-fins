@@ -19,8 +19,10 @@ function meshVolume(tris) {
   return Math.abs(v) / 6;
 }
 
-/** All the plastic a build adds: walls, fill, ribs, braces, gussets and pad. */
-export const plasticOf = (built) => meshVolume(built.triangles) + meshVolume(built.padTriangles ?? []);
+/** The plastic a build's supports take: walls, fill, ribs, gussets and pad. Not the sway
+ *  braces: gussets leave room for more of those, which the user asked for. */
+export const plasticOf = (built) => meshVolume(built.triangles) + meshVolume(built.padTriangles ?? [])
+  - built.fins.reduce((n, f) => n + (f.kind === 'sway' ? f.triRanges.reduce((m, [a, b]) => m + meshVolume(built.triangles.slice(a, b)), 0) : 0), 0);
 
 /** Is every gusset at least "Side clearance" from every other support, as the walls are
  *  from each other? Exact, triangle to triangle. */

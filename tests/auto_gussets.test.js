@@ -105,12 +105,16 @@ Deno.test('autoGussets: a wall through a gusset is caught, one beside it is not'
   assert(gussetsStandClear(pair(at(1.5, 3, 0, 20, 0, 30))), 'a wall 0.5 mm away');
 });
 
-Deno.test('autoGussets: the plastic compared is the whole mesh, braces and pad included', () => {
-  const { topo, res } = bracket();
-  const opts = { mode: 'auto', bedPad: true, layerHeight: 0.2 };
-  const braced = buildFins(topo, res, IDENTITY, { ...opts, sway: { on: true } });
-  assert(braced.fins.some((f) => f.kind === 'sway'), 'no brace to count');
-  assert(plasticOf(braced) > braced.volume + 100, `braces not counted: ${plasticOf(braced).toFixed(0)} mm³, walls alone ${braced.volume.toFixed(0)}`);
+Deno.test('autoGussets: sway braces are not held against the gussets that leave them room', () => {
+  // the gussets hold it all and leave room for four braces, the ordinary fins for two
+  const pos = new Float32Array([...block(0, 9, 0, 22, 0, 133), ...block(9, 32, 5, 14, 91, 95), ...block(1, 8, 22, 35, 24, 28)]);
+  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
+  const res = analyze(topo, 45, IDENTITY), opts = { mode: 'auto', bedPad: true, layerHeight: 0.2, autoGussets: true };
+  const off = buildFins(topo, res, IDENTITY, opts), on = buildFins(topo, res, IDENTITY, { ...opts, sway: { on: true } });
+  assert(on.sway.count > 0 && on.fins.some((f) => f.kind === 'gusset'), `${on.sway.count} braces, gussets turned down`);
+  assert(on.bare.area <= off.bare.area + 1, `${off.bare.area.toFixed(0)} mm2 bare without Sway, ${on.bare.area.toFixed(0)} with it`);
+  const walls = { ...on, fins: on.fins.filter((f) => f.kind !== 'sway') };
+  assert(plasticOf(walls) > plasticOf(on) + 100, 'braces counted as the supports\' plastic');
 });
 
 Deno.test('autoGussets: the setting is undoable and saved with the part, off in older files', () => {
