@@ -1,4 +1,4 @@
-import { t, tn, currentLang } from './i18n.js';
+import { t, tn, whyText, currentLang } from './i18n.js';
 /**
  * The status readout: the Fins/Pad rows, the note under them and its (i), the
  * grams receipt, and why a part got no fins.
@@ -416,7 +416,7 @@ function updateDrawReadout(built, ms) {
   }
   if (bad) {
     const one = drawnWalls.find((w) => !w.ok);
-    const reason = one?.info?.reason ? ` (${t(one.info.why ?? one.info.reason, one.info.params)})` : '';
+    const reason = one?.info?.reason ? ` (${whyText(one.info)})` : '';
     lead.push(tn('{n} wall couldn’t build here{reason}. Undo, or redraw',
                  '{n} walls couldn’t build here{reason}. Undo, or redraw', bad, { reason }));
   }
@@ -605,7 +605,7 @@ function updateFinReadout(built, ms) {
     const bad = drawnWalls.length - drawnOk;
     if (bad) {
       const one = drawnWalls.find((w) => !w.ok);
-      const reason = one?.info?.reason ? ` (${t(one.info.why ?? one.info.reason, one.info.params)})` : '';
+      const reason = one?.info?.reason ? ` (${whyText(one.info)})` : '';
       lead.push(tn('{n} drawn wall couldn’t attach here{reason}', '{n} drawn walls couldn’t attach here{reason}', bad, { reason }));
     }
     if (drawMsg) lead.push(drawMsg);
@@ -742,7 +742,7 @@ function updateFinReadout(built, ms) {
   }
   // Sway braces were asked for, so say what they did -- and why, if nothing.
   if (sw) {
-    if (!sw.count) lead.push(`${t('no sway braces')}: ${t(sw.reason)}`);
+    if (!sw.count) lead.push(`${t('no sway braces')}: ${whyText(sw)}`);
     else {
       help.push(t('The sway braces stand edge-on against the tall sides and are tied on '
         + 'by tines all the way up, so the top can’t drift or wobble as it prints.'));

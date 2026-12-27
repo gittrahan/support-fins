@@ -1,4 +1,4 @@
-import { t, tn } from './i18n.js';
+import { t, tn, whyText } from './i18n.js';
 /**
  * Hand-placed supports: the breakaway walls drawn in Draw mode (or the Suggest
  * "+ Add" augment) and sway braces stood with one click, their preview markers,
@@ -193,9 +193,6 @@ export function undoDrawPoint() {
   return true;
 }
 
-/** A refused gusset's reason in the page's language (its numbers kept out of the key). */
-const gussetWhy = (r) => t(r.why ?? r.reason, r.params);
-
 /** The band's points: the straight line, or a curve's arc ending at the cursor. */
 function setBand(pts) {
   const pos = bandGeom.attributes.position, n = Math.min(pts.length, BAND_MAX);
@@ -214,15 +211,16 @@ function arcPoints(a, b, m) {
 }
 
 // A curve the ghost can't build says why in the readout, as soon as it can't
-// (a placed wall's refusal already does): changed only when the reason does.
+// (a placed wall's refusal already does): changed only when the reason does. `msg` is
+// the reason in the page's language (whyText).
 let ghostMsg = '';
 function showGhostMsg(msg, what = 'curve') {
   drawBand.material.color.setHex(msg ? BAND_BAD : BAND_OK);
   if (msg === ghostMsg) return;
   ghostMsg = msg;
   drawMsg = !msg ? ''
-    : what === 'gusset' ? t('can’t place this gusset: {reason}', { reason: t(msg) })
-    : t('can’t place this curve: {reason}', { reason: t(msg) });
+    : what === 'gusset' ? t('can’t place this gusset: {reason}', { reason: msg })
+    : t('can’t place this curve: {reason}', { reason: msg });
   updateReadout(lastBuilt);
 }
 
@@ -516,7 +514,7 @@ function updatePreview(hitPoint) {
                          { topo: topology, rot: rotM3.elements, offset: lastResult.offset,
                            supports: supportsOnScreen() });
       if (r.ok) { ghostMesh = meshFrom(r.tris, ghostMaterial); ghostMesh?.layers.disable(MODEL); }
-      showGhostMsg(r.ok ? '' : gussetWhy(r), 'gusset');
+      showGhostMsg(r.ok ? '' : whyText(r), 'gusset');
       return;
     }
     const ghostOpts = { braceTall: el('tall-ribs').checked,   // the ghost shows its ribs
@@ -526,7 +524,7 @@ function updatePreview(hitPoint) {
     if (r.ok) { ghostMesh = meshFrom(r.tris, ghostMaterial); ghostMesh?.layers.disable(MODEL); }
     // a curve says at once why it can't bend that tight; a straight wall in progress
     // keeps today's quiet ghost (its end is not chosen yet)
-    showGhostMsg(gm && !r.ok && /too tight/.test(r.reason) ? r.reason : '');
+    showGhostMsg(gm && !r.ok && /too tight/.test(r.reason) ? whyText(r) : '');
   });
 }
 
@@ -553,9 +551,9 @@ function placeWall(bWorld, mWorld = null) {
                         ...(mWorld ? { through: [mWorld.x, mWorld.y, mWorld.z] } : {}) });
   if (!r.ok) {
     // a curve too tight keeps its ends: the next click tries a wider bend
-    if (mWorld && /too tight/.test(r.reason)) { showGhostMsg(r.reason); return; }
+    if (mWorld && /too tight/.test(r.reason)) { showGhostMsg(whyText(r)); return; }
     clearPreview();   // (clears a curve's live message first)
-    drawMsg = t('couldn’t place that wall: {reason}', { reason: t(r.reason) });
+    drawMsg = t('couldn’t place that wall: {reason}', { reason: whyText(r) });
     sayRefused(drawMsg);
     updateReadout(lastBuilt);
     return;
@@ -580,7 +578,7 @@ function placeGusset(bWorld) {
                                              supports: supportsOnScreen() });
   if (!r.ok) {
     // keep the side: the next click tries another reach
-    showGhostMsg(gussetWhy(r), 'gusset');
+    showGhostMsg(whyText(r), 'gusset');
     return;
   }
   drawMsg = '';
@@ -714,7 +712,7 @@ const braceRest = onRest((q) => {
   braceShown = b.key;
   const mm = Math.round(b.r.height ?? 0), anchor = anchorAt(q.face);
   showBrace(b.r.ok ? b.r.tris : null, b.r.height ?? 0,
-            !b.r.ok ? t(b.r.reason)
+            !b.r.ok ? whyText(b.r)
             : b.full ? t(anchor ? 'Anchor · full height {mm} mm' : 'Brace · full height {mm} mm', { mm })
             : t(anchor ? 'Anchor · {mm} mm · move up for full height' : 'Brace · {mm} mm · move up for full height', { mm }),
             !b.r.ok);
@@ -745,7 +743,7 @@ function placeSway(hit) {
   const anchor = anchorAt(hit.faceIndex);
   dropGhost();
   if (!r.ok) {
-    drawMsg = t(anchor ? 'couldn’t place that anchor: {reason}' : 'couldn’t place that brace: {reason}', { reason: t(r.reason) });
+    drawMsg = t(anchor ? 'couldn’t place that anchor: {reason}' : 'couldn’t place that brace: {reason}', { reason: whyText(r) });
     updateReadout(lastBuilt);
     return;
   }

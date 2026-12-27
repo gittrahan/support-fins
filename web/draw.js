@@ -22,6 +22,7 @@ import { arcStations, arcThrough, DRAW_MIN_RADIUS } from './drawarc.js';
 import { waveWall } from './prop/wave.js';
 import { PROP, PART_BAND, footFor, surfaceZsAt as gridZsAt, surfaceHitsAt as gridHitsAt, sweep, sweepSquat, braceWall, floorLine, moldLine, contourTop, lowerSag, settleTop, emitTines, tineStepFor, crestOn, crestPart, trimmedEnds } from './prop.js';
 import { withLevels } from './prop/levels.js';
+import { refused } from './refused.js';
 
 /**
  * A hand-drawn wall may be much shorter than an auto wall (PROP.minSpan, 7 mm): the user
@@ -211,13 +212,13 @@ function drawnWallOn(a, b, tris, zBed, opts) {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const chord = Math.hypot(dx, dy);
   if (chord < DRAW_MIN_LEN) {
-    return { ok: false, reason: `wall too short — ${chord.toFixed(1)}mm, needs ${DRAW_MIN_LEN}mm` };
+    return refused('wall too short — {mm}mm, needs {min}mm', { mm: chord.toFixed(1), min: DRAW_MIN_LEN });
   }
   // `opts.through`: a curved wall (drawarc.js), refused when it bends tighter than
   // its foot can follow. In line with the ends it is the straight wall.
   const bend = opts.through ? arcThrough(a, b, opts.through) : null;
   if (bend && bend.r < DRAW_MIN_RADIUS) {
-    return { ok: false, reason: `curve too tight — ${bend.r.toFixed(1)}mm radius, needs ${DRAW_MIN_RADIUS}mm` };
+    return refused('curve too tight — {mm}mm radius, needs {min}mm', { mm: bend.r.toFixed(1), min: DRAW_MIN_RADIUS });
   }
   const through = bend ? opts.through : null;
   const len = bend ? Math.abs(bend.sweep) * bend.r : chord;

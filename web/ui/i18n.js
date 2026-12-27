@@ -129,6 +129,9 @@ export function t(key, params = {}) {
   return text;
 }
 
+/** Why something couldn't be built, in the page's language (`why` and `params`: refused.js). */
+export const whyText = (r) => t(r.why ?? r.reason, r.params);
+
 export function tn(singular, plural, n, params = {}) {
   const allParams = { n, ...params };
   if (currentLang === 'en') {

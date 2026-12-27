@@ -896,4 +896,9 @@ export default {
 	"Turn one step about Z": "Eén stap draaien om Z",
 	"Turn 90 degrees about Z": "90 graden draaien om Z",
 	"Interactive 3D preview of the loaded part. Orientation and support stats are reported as text in the panel on the left.": "Interactieve 3D-weergave van het geladen onderdeel. Gegevens over oriëntatie en steunen staan als tekst in het paneel links.",
+	"wall too short — {mm}mm, needs {min}mm": "wand te kort — {mm} mm, nodig is {min} mm",
+	"curve too tight — {mm}mm radius, needs {min}mm": "curve te krap — straal {mm} mm, nodig is {min} mm",
+	"that face only reaches {mm}mm up — too short to need a brace": "dat vlak reikt maar {mm} mm hoog — te laag om een verstevigingsrib nodig te hebben",
+	"this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "deze zijde begint pas op {mm} mm hoogte, dus de verstevigingsrib zou {bare} mm los staan voordat hij grijpt (maximaal {max} mm) — draai het onderdeel zodat deze zijde tot de plaat reikt",
+	"the part is only {mm}mm tall, too short to sway": "het onderdeel is maar {mm} mm hoog, te laag om te wiebelen",
 };

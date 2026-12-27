@@ -25,13 +25,8 @@ const translated = (dict, { key, plural }) => (plural
 
 const { strings, unreadable } = pageStrings();
 
-// Said in English everywhere: their numbers are built in, so there is no key to translate.
-// gusset.js's refused() shows the way out (`why` with {placeholders}, and `params`).
-const ENGLISH_ONLY = ['wall too short — ', 'curve too tight — ', 'that face only reaches ', 'this side only starts ', 'the part is only '];
-
 Deno.test('i18n: no new message with ${values} built in', () => {
-  assertEquals(unreadable.filter((s) => !ENGLISH_ONLY.some((k) => s.includes(k))), [], 'use t("… {name}", { name }), so it can be translated');
-  assertEquals(ENGLISH_ONLY.filter((k) => !unreadable.some((s) => s.includes(k))), [], 'translatable now: take it off the list');
+  assertEquals(unreadable, [], 'use t("… {name}", { name }), or refused.js for a reason, so it can be translated');
 });
 
 Deno.test('i18n: the strings are read off calls, lists, engine reasons and the page', () => {

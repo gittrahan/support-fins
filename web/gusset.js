@@ -38,6 +38,7 @@ import { clearBetween, trimmedEnds } from './prop/attached.js';
 import { welds } from './prop/clearance.js';
 import { surfaceHitsAt } from './prop/surface.js';
 import { sweepBetween } from './prop/sweep.js';
+import { refused } from './refused.js';
 import { loftExtrude } from './solids.js';
 import { markSupportRole, separateSupportRoles } from './support-roles.js';
 import { SWAY } from './sway.js';
@@ -249,12 +250,6 @@ export function sideTineLevels(zLo, zHi, layerH) {
   const cells = new Set();
   for (let i = 0; i <= gaps; i++) cells.add(Math.round(first + ((last - first) * i) / gaps));
   return [...cells].sort((a, b) => a - b).map((c) => c * layerH);
-}
-
-/** A refusal whose reason carries numbers: `why` with them filled in as `reason`. */
-function refused(why, params) {
-  const reason = why.replace(/{(\w+)}/g, (_, k) => String(params[k]));
-  return { ok: false, reason, why, params };
 }
 
 /** Append a closed solid wound outward (positive volume), flipping it if not. */

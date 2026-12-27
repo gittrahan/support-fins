@@ -890,4 +890,9 @@ export default {
   "Turn one step about Z": "绕 Z 轴转动一步",
   "Turn 90 degrees about Z": "绕 Z 轴转动 90 度",
   "Interactive 3D preview of the loaded part. Orientation and support stats are reported as text in the panel on the left.": "已加载零件的交互式 3D 预览。朝向和支撑数据以文字形式显示在左侧面板中。",
+  "wall too short — {mm}mm, needs {min}mm": "墙太短 —— {mm} mm，至少需要 {min} mm",
+  "curve too tight — {mm}mm radius, needs {min}mm": "曲线太急 —— 半径 {mm} mm，至少需要 {min} mm",
+  "that face only reaches {mm}mm up — too short to need a brace": "那个面只到 {mm} mm 高 —— 太矮，不需要防晃撑",
+  "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "这一侧从 {mm} mm 高处才开始，防晃撑在咬住零件之前会有 {bare} mm 悬空无依（最多 {max} mm）—— 请旋转零件，让这一侧落到打印板上",
+  "the part is only {mm}mm tall, too short to sway": "零件只有 {mm} mm 高，太矮，不会晃动",
 };
