@@ -189,6 +189,9 @@ first version added a squat wall 1.6 mm from the one main builds (review).
 - a **wedge foot** never runs under the part it braces (fails on the old foot,
   which crossed a cube's edge).
 
+**`sway_room.test.js`** -- Sway on: braces never take the place of fins the overhang needs, still go in where
+they fit, and the panel says why when none does.
+
 **`auto_gussets.test.js`** -- opt-in side gussets: off by default, used only where the finished mesh is
 smaller, no more overhang is bare and no other support touches a gusset; undoable and saved.
 

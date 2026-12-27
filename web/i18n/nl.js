@@ -661,6 +661,7 @@ export default {
   "tilting the part cleared your Keep out areas — Undo brings both back": "door het onderdeel te kantelen zijn je Vrijhouden-gebieden gewist — Ongedaan maken zet beide terug",
   "your Keep out areas cover the overhangs here — remove one, or draw it smaller": "je Vrijhouden-gebieden bedekken de overhangen hier — verwijder er een of teken hem kleiner",
   "your Keep out areas cover every spot a brace could stand": "je Vrijhouden-gebieden bedekken elke plek waar een schoor kan staan",
+  "the supports under the overhangs take every spot a brace could stand": "de steunen onder de overhangen nemen elke plek in waar een schoor kan staan",
   "Leave bare": "Onondersteund laten",
   "Click an overhang — Esc done": "Klik op een overhang — Esc klaar",
   "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "Klik op een overhang die zonder steun goed print: Auto plaatst er niets onder en bouwt de rest eromheen. Klik er opnieuw op om hem toch te ondersteunen. Esc of rechtsklik annuleert.",

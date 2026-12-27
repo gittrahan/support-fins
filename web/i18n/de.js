@@ -752,6 +752,7 @@ export default {
   "tilting the part cleared your Keep out areas — Undo brings both back": "durch das Kippen des Teils wurden Ihre Freihalten-Bereiche gelöscht — Rückgängig stellt beides wieder her",
   "your Keep out areas cover the overhangs here — remove one, or draw it smaller": "Ihre Freihalten-Bereiche bedecken die Überhänge hier — einen entfernen oder kleiner zeichnen",
   "your Keep out areas cover every spot a brace could stand": "Ihre Freihalten-Bereiche bedecken jede Stelle, an der eine Strebe stehen könnte",
+  "the supports under the overhangs take every spot a brace could stand": "die Stützen unter den Überhängen belegen jede Stelle, an der eine Strebe stehen könnte",
   "Leave bare": "Ungestützt lassen",
   "Click an overhang — Esc done": "Überhang anklicken — Esc fertig",
   "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "Einen Überhang anklicken, der ohne Stütze gut druckt: Auto setzt nichts darunter und baut den Rest drumherum. Erneut anklicken, um ihn doch zu stützen. Esc oder Rechtsklick bricht ab.",

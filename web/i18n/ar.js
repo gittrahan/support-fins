@@ -679,6 +679,7 @@ export default {
   "tilting the part cleared your Keep out areas — Undo brings both back": "أدت إمالة القطعة إلى مسح مناطقك الخالية — التراجع يعيد الاثنين",
   "your Keep out areas cover the overhangs here — remove one, or draw it smaller": "مناطقك الخالية تغطي البروزات هنا — أزل واحدة أو ارسمها أصغر",
   "your Keep out areas cover every spot a brace could stand": "مناطقك الخالية تغطي كل موضع يمكن أن تقف فيه دعامة",
+  "the supports under the overhangs take every spot a brace could stand": "الدعامات تحت الأجزاء المتدلية تشغل كل موضع يمكن أن تقف فيه دعامة منع التمايل",
   "Leave bare": "اتركه بلا دعم",
   "Click an overhang — Esc done": "انقر على بروز — Esc للإنهاء",
   "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "انقر على بروز يُطبع جيدًا بلا دعم: لن يضع الوضع التلقائي شيئًا تحته وسيبني الباقي حوله. انقر عليه مجددًا لدعمه. Esc أو النقر بالزر الأيمن للإلغاء.",

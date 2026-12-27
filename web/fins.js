@@ -32,6 +32,7 @@
  *   keepout.js    Keep out: areas of the plate (opts.keepOut) no support stands in
  *   heldtines.js a built wall's tines held out of the tine capture until the pass keeps it
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
+ *   swayroom.js   Sway on: which brace feet the traced fins stop short of, and which give way
  *   gussetpick.js Auto gussets: with or without them, whichever is better on the finished mesh
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
  *   downhill.js   downhill walls kept only if the whole build is no worse (#25)

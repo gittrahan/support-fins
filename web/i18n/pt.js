@@ -747,6 +747,7 @@ export default {
   "tilting the part cleared your Keep out areas — Undo brings both back": "inclinar a peça apagou as suas áreas Manter livre — Desfazer traz as duas coisas de volta",
   "your Keep out areas cover the overhangs here — remove one, or draw it smaller": "as suas áreas Manter livre cobrem as saliências aqui — remova uma ou desenhe-a menor",
   "your Keep out areas cover every spot a brace could stand": "as suas áreas Manter livre cobrem todos os pontos onde um reforço poderia ficar",
+  "the supports under the overhangs take every spot a brace could stand": "os suportes sob as saliências ocupam todos os pontos onde uma escora poderia ficar",
   "Leave bare": "Deixar sem suporte",
   "Click an overhang — Esc done": "Clique numa saliência — Esc conclui",
   "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "Clique numa saliência que imprime bem sem suporte: o Auto não coloca nada por baixo dela e constrói o resto à volta. Clique de novo para a suportar. Esc ou clique direito cancela.",

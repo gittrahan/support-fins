@@ -769,6 +769,7 @@ export default {
   "tilting the part cleared your Keep out areas — Undo brings both back": "倾斜零件清除了你的禁止区域 — 撤销可将两者都恢复",
   "your Keep out areas cover the overhangs here — remove one, or draw it smaller": "禁止区域盖住了这里的悬垂 — 删除一个，或画小一些",
   "your Keep out areas cover every spot a brace could stand": "禁止区域盖住了所有可以立支柱的位置",
+  "the supports under the overhangs take every spot a brace could stand": "悬垂下方的支撑占用了所有可以立支柱的位置",
   "Leave bare": "不加支撑",
   "Click an overhang — Esc done": "点击悬垂 — Esc 完成",
   "Click an overhang that prints fine without support: Auto places nothing under it and builds the rest around it. Click it again to support it. Esc or right-click cancels.": "点击一个无需支撑也能打印好的悬垂：Auto 不会在其下方放置任何东西，并围绕它构建其余支撑。再次点击即可重新为它添加支撑。按 Esc 或右键取消。",
