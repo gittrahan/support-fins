@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './pick.js';     // every Mesh raycast through a BVH (pointer picks on dense parts)
 import { el } from './dom.js';
+import { t } from './i18n.js';
 import { guardedCanvas } from './glguard.js';
 import { HOME_DIR } from './viewpresets.js';
 import { showGlFail, watchGl } from './glfail.js';
@@ -28,9 +29,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 // itself isn't reachable non-visually, but the live stats panel carries the same
 // state as text, so this points there.
 renderer.domElement.setAttribute('role', 'img');
-renderer.domElement.setAttribute(
-  'aria-label', 'Interactive 3D preview of the loaded part. Orientation and support '
-  + 'stats are reported as text in the panel on the left.');
+const labelCanvas = () => renderer.domElement.setAttribute('aria-label', t('Interactive 3D preview of the loaded part. '
+  + 'Orientation and support stats are reported as text in the panel on the left.'));
+labelCanvas();
+window.addEventListener('languagechange', labelCanvas);
 viewport.appendChild(renderer.domElement);
 // Section view (section.js): the model materials share this array as their
 // clippingPlanes, so the cut is one push / clear. Guides and the plate never clip.

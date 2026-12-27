@@ -115,19 +115,59 @@ function fromScripts(add, unreadable) {
 const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
 const decode = (s) => s.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (e) => ENT[e]);
 
-function fromPage(add) {
+/** Every tag of index.html: `attr(name)` (null when it isn't there), and `inner()`. */
+function* tags() {
   const html = Deno.readTextFileSync(new URL('index.html', WEB)).replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '));
   for (const m of html.matchAll(/<([a-z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
-    if (!m[2].includes('data-i18n')) continue;
     const attr = (n) => { const a = m[2].match(new RegExp(`(?:^|\\s)${n}(?:="([^"]*)")?(?=[\\s/]|$)`)); return a && decode(a[1] ?? ''); };
     const where = `index.html:${line(html, m.index)}`;
     const inner = () => html.slice(m.index + m[0].length, html.indexOf(`</${m[1]}>`, m.index)).trim();
+    yield { attr, inner, where };
+  }
+}
+
+function fromPage(add) {
+  for (const { attr, inner, where } of tags()) {
     const text = attr('data-i18n'), rich = attr('data-i18n-html'), title = attr('data-i18n-title');
     if (text !== null) add(text || decode(inner()), where);
     if (rich !== null) add(rich || inner(), where);
     if (title !== null && attr('title')) add(title || attr('title'), where);
     if (attr('data-i18n-placeholder') !== null) add(attr('placeholder'), where);
+    if (attr('data-i18n-aria') !== null) add(attr('aria-label'), where);
   }
+}
+
+const WORDS = /\p{L}{2}/u;
+
+/** `src` with its t() and tn() calls blanked. */
+function withoutT(src) {
+  for (let m; (m = /(?<![\w$.])tn?\(/.exec(src));) src = src.slice(0, m.index) + src.slice(readArgs(src, m.index + m[0].length).i + 1);
+  return src;
+}
+
+/** The aria-labels a script sets to words of its own, not through t(): [the expression, its index]. */
+export function* bareLabels(src) {
+  for (const m of src.matchAll(/setAttribute\(\s*['"]aria-label['"]\s*,|\.ariaLabel\s*=(?!=)/g)) {
+    const i = m.index + m[0].length, expr = src.slice(i, readArgs(src, i, true).i).trim();
+    if (withoutT(expr).match(/'[^']*'|"[^"]*"|`[^`]*`/g)?.some((s) => WORDS.test(s.replace(/\$\{[^}]*}/g, '')))) yield [expr, m.index];
+  }
+  for (const m of src.matchAll(/aria-label="([^"]*)"/g)) if (WORDS.test(m[1].replace(/\$\{[^}]*}/g, ''))) yield [m[1], m.index];
+}
+
+/** The aria-labels that stay English in every language: [{ label, where }]. */
+export function untranslatedLabels() {
+  const out = [];
+  for (const { attr, where } of tags()) {
+    const label = attr('aria-label');
+    // the search box takes its placeholder's text as its label (ui/i18n.js)
+    if (WORDS.test(label ?? '') && attr('data-i18n-aria') === null && attr('data-i18n-placeholder') === null) out.push({ label, where });
+  }
+  for (const url of jsFiles(WEB)) {
+    const src = Deno.readTextFileSync(url), file = url.pathname.slice(WEB.pathname.length);
+    if (file === 'ui/i18n.js') continue;
+    for (const [label, i] of bareLabels(src)) if (!inComment(src, i)) out.push({ label, where: `${file}:${line(src, i)}` });
+  }
+  return out;
 }
 
 /** { strings: [{ key, plural, where }], unreadable }: `plural` set for a tn() pair, one
@@ -135,7 +175,7 @@ function fromPage(add) {
 export function pageStrings() {
   const seen = new Map(), unreadable = [];
   const add = (key, where, plural = null) => {
-    if (!/\p{L}{2}/u.test(key ?? '')) return;                  // '', '×', '°'
+    if (!WORDS.test(key ?? '')) return;                        // '', '×', '°'
     const id = `${key} ${plural ?? ''}`;
     if (!seen.has(id)) seen.set(id, { key, plural, where });
   };
