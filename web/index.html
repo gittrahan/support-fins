@@ -153,6 +153,12 @@
         <span class="menu-row"><strong>3MF</strong> <span class="menu-badge" data-i18n="Recommended">Recommended</span></span>
         <span class="menu-sub" data-i18n="Separate supports — cleanest snap-off in Bambu / Orca / Prusa">Separate supports — cleanest snap-off in Bambu / Orca / Prusa</span>
       </button>
+      <!-- only for a part opened from a slicer project (ui/keepproject.js) -->
+      <button role="menuitem" id="export-project" hidden
+              data-i18n-title title="Put the supports into the Bambu Studio, OrcaSlicer or MakerWorld project you opened. The slicer's own supports are turned off for this object only.">
+        <span class="menu-row"><strong data-i18n="3MF (Keep project)">3MF (Keep project)</strong></span>
+        <span class="menu-sub" id="export-project-sub"></span>
+      </button>
       <button role="menuitem" id="export-stl"
               data-i18n-title title="Part and fins merged into one solid.">
         <span class="menu-row"><strong>STL</strong></span>

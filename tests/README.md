@@ -189,6 +189,10 @@ first version added a squat wall 1.6 mm from the one main builds (review).
 - a **wedge foot** never runs under the part it braces (fails on the old foot,
   which crossed a cube's edge).
 
+**`browser_project_3mf.test.js`** -- "3MF (Keep project)": when it is offered and why not,
+slicer supports off for the finned object alone, fins on the part's own plate and in its
+frame, fins a slicer refuses as their own object joined to the part, the rest untouched.
+
 **`sentences.test.js`** -- the panel's notes join as sentences: a capital first, one full stop
 last, whichever way each message was written, in every language.
 

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { readThreeMF, mergeColors } from '../threemf.js';
 import { syncProjectNudge } from './projectnudge.js';
+import { projectTarget } from '../threemf/project.js';
 import { cutNegatives } from '../cut.js';
 import { isStep, readStep, warmStep } from '../step.js';
 import { isObj, readOBJ } from '../obj.js';
@@ -355,7 +356,8 @@ async function parseModel(buffer) {
     return geometry;
   }
 
-  const { objects, unit, skipped, session, project } = await readThreeMF(new Uint8Array(buffer));
+  const rawBytes = new Uint8Array(buffer);
+  const { objects, unit, skipped, session, project } = await readThreeMF(rawBytes, { withBuildIndex: true });
 
   // One object loads straight in; a plate of several goes to the picker so the
   // user chooses which body to fin rather than us merging distinct models. A file
@@ -370,6 +372,9 @@ async function parseModel(buffer) {
 
   const cuts = await cutChosen(chosen);
   const geometry = geometryFromPositions(mergeObjectPositions(cuts.objects));
+  // the slicer project it came from, for "3MF (Keep project)" (ui/keepproject.js)
+  const target = own ? null : await projectTarget(rawBytes, chosen.length === 1 ? chosen[0].buildIndex : null);
+  if (target) geometry.userData.project = { bytes: rawBytes, index: chosen[0].buildIndex, ...target };
   // the part's painted/material colours, by triangle, for the 3MF export (#236);
   // the triangles keep their order all the way there
   geometry.userData.colors = mergeColors(cuts.objects);

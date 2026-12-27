@@ -407,9 +407,11 @@ export async function readThreeMF(bytes, options = {}) {
  * withMaterials also retains components and adds an optional categorical material
  * field. It leaves legacy colours/raw paint untouched, reporting unresolved
  * source assignments instead of replacing them with a guessed colour.
+ * withBuildIndex adds each object's place in <build>, as a kept project finds it again
+ * (project.js).
  */
 export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = false, outwardWinding = false,
-  withComponents = false, withMaterials = false } = {}) {
+  withComponents = false, withMaterials = false, withBuildIndex = false } = {}) {
 
   const rootName = findRootPart(parts);
   if (!rootName || !parts.has(rootName)) throw new Error('no 3D model part found in this 3MF');
@@ -498,6 +500,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
     const { col } = main;
     const rootObj = root.objects.get(item.objectid);
     objects.push({
+      ...(withBuildIndex ? { buildIndex: index } : {}),
       name: names.get(item.objectid) || (rootObj && rootObj.name) || `Object ${objects.length + 1}`,
       positions,
       tris: positions.length / 9,

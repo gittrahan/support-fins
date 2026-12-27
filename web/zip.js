@@ -207,7 +207,7 @@ function findExtra(view, start, len, id) {
   return -1;
 }
 
-async function inflateRaw(bytes) {
+export async function inflateRaw(bytes) {
   const stream = new Blob([bytes]).stream()
     .pipeThrough(new DecompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(stream).arrayBuffer());

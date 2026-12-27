@@ -192,6 +192,16 @@ default settings. The angle, gap and tine spacing are the starting values, not t
 from prints yet. The numbers and reasoning are in `docs/FIN-SPEC.md` ("Gussets"), the
 code is `web/gusset.js`, and `tests/gusset.test.js` pins its behaviour.
 
+### Keeping a slicer project
+
+Open one object from a Bambu Studio, OrcaSlicer or MakerWorld project and Export also has
+**3MF (Keep project)**: the project itself with the fins added, so its plates, other
+objects, colors and printer settings stay. The slicer's own supports are turned off for
+that object only. Slice it again before printing; old toolpaths and plate pictures are
+dropped. The part has to be as the project has it (not turned or resized), and when an
+object can't be kept, the menu says why. It is the command line's `--preserve-project`
+writer (`web/threemf/projectwrite.js`), with the fins that are on screen.
+
 ### The "no config, geometry only" notice
 
 Opening the 3MF, **Bambu Studio** ("invalid config, load geometry data only") and

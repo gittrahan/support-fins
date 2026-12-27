@@ -7,6 +7,8 @@ import { stepCutters } from './counterbores.js';
 import * as THREE from 'three';
 import { writeBinarySTL, download } from '../stl.js';
 import { writePlate3MF } from '../threemf.js';
+import { keepProject } from '../threemf/project.js';
+import { syncKeepProject } from './keepproject.js';
 import { splitInterface } from '../prop.js';
 import { hasSupportRoles } from '../support-materials.js';
 import { partitionSupportExport } from '../material-worker-client.js';
@@ -166,6 +168,34 @@ async function plateGeometryLive() {
 const plateName = (gs, stem, ext) =>
   gs[0].name(gs.length === 1 ? stem : `and-${gs.length - 1}-more-${stem}`, ext);
 
+/** Let the progress text paint before a support material partition (WASM). */
+async function materialProgress(gs) {
+  materialExport = gs.some((g) => hasSupportRoles(g.finTris));
+  el('export-progress').hidden = !materialExport;
+  if (materialExport) {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+}
+
+/** `g`'s fins as separate material parts (Separate tine material), or undefined. */
+async function partitionFins(g) {
+  if (!hasSupportRoles(g.finTris)) return undefined;
+  const { parts, warnings } = await partitionSupportExport(g.finTris, { nozzle: g.nozzle, layerHeight: g.layerHeight });
+  if (warnings?.narrowTines) exportWarnings.push(`${g.base}: ${t('Some tine sections are narrower than the selected nozzle or fall between layers. The slicer may omit grip contacts. Check every tine material in preview before printing.')}`);
+  else if (warnings?.status === 'incomplete') exportWarnings.push(`${g.base}: ${t('Tine printability could not be checked. Inspect every tine material in slicer preview before printing.')}`);
+  return parts;
+}
+
+/** `g`'s fins as a kept project takes them: its material parts, or the body and the
+ *  interface crest. */
+async function supportParts(g) {
+  await materialProgress([g]);
+  const parts = await partitionFins(g);
+  if (parts) return parts;
+  const { body, iface } = splitInterface(g.finTris);
+  return iface.length ? [{ role: 'body', triangles: body }, { role: 'interface', triangles: iface }] : [{ triangles: body }];
+}
+
 // The three formats, each given the plate's models (plateGeometry). All share the
 // print-space geometry, so a fins-only STL lines up with the part when both are
 // imported into one plate.
@@ -193,20 +223,12 @@ const FORMATS = {
     const session = gs.length === 1 ? gs[0].session() : null, bed = { ...currentVolume() };
     // Let the progress text paint before WASM initialization or inline fallback.
     // Geometry, session, placement and bed above already belong to this export.
-    materialExport = gs.some(g => hasSupportRoles(g.finTris));
-    el('export-progress').hidden = !materialExport;
-    if (materialExport) {
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }
+    await materialProgress(gs);
     const models = [];
     for (const g of gs) {
       const { body, iface } = splitInterface(g.finTris);
       const own = g.slicer ?? g;
-      const partition = hasSupportRoles(g.finTris)
-        ? await partitionSupportExport(g.finTris, { nozzle: g.nozzle, layerHeight: g.layerHeight }) : null;
-      const materialParts = partition?.parts;
-      if (partition?.warnings?.narrowTines) exportWarnings.push(`${g.base}: ${t('Some tine sections are narrower than the selected nozzle or fall between layers. The slicer may omit grip contacts. Check every tine material in preview before printing.')}`);
-      else if (partition?.warnings?.status === 'incomplete') exportWarnings.push(`${g.base}: ${t('Tine printability could not be checked. Inspect every tine material in slicer preview before printing.')}`);
+      const materialParts = await partitionFins(g);
       models.push({ partTris: own.partTris, finTris: materialParts ? [] : body, name: g.base,
         iface: materialParts ? [] : iface, materialParts, materialFormat: g.materialFormat, colors: own.colors, extras: g.slicer?.extras ?? [] });
     }
@@ -237,6 +259,7 @@ function setOpen(open) {
     // parked models' fins count too
     const noFins = activeAdded().length === 0 && !parkedFins();
     el('export-fins').disabled = !ready || activeAdded().length === 0;
+    syncKeepProject(ready, activeAdded().length > 0);
     // the landing promises fins baked in: say so when the file would have none --
     // with fins off, the button to click; with them on (Draw with nothing drawn yet,
     // or a part with no overhang), just that the file is the part alone
@@ -285,7 +308,10 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
     s.textContent = txt;
     return s;
   };
-  addItem(bold(t('Turn slicer supports OFF')), ...(hasPad ? [` ${t('Turn auto-brim off too.')}`] : []));
+  const kept = format === 'export-project';
+  addItem(bold(kept ? t('Slice the project again') : t('Turn slicer supports OFF')),
+    ...(kept ? [` — ${t('Slicer supports are off for this object. The others keep their settings.')}`] : []),
+    ...(hasPad ? [` ${t('Turn auto-brim off too.')}`] : []));
 
   const layerReliant = format !== 'export-fins' || !el('layerh-fld')?.hidden;
   // Export all gives a list, one per plate: name every height a file was made for
@@ -303,6 +329,10 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
   if (format === 'export-3mf' || format === 'all') {
     addItem(bold(t('Keep objects together')),
       ` — ${t('Don’t use Auto-Arrange. “No config, geometry only” and, in Bambu Studio, “G-code path conflict” messages are expected.')}`);
+  }
+
+  if (kept) {
+    addItem(bold(t('Keep objects together')), ` — ${t('Don’t use Auto-Arrange: it moves the supports away from the part.')}`);
   }
 
   if (materialParts) {
@@ -391,6 +421,21 @@ el('export-arrange').addEventListener('click', () => {
   setOpen(false);
   arrange();
 });
+el('export-project').addEventListener('click', () => runExport(async () => {
+  const g = buildExportGeometry(), { userData } = part.geometry, offset = { ...lastResult.offset };
+  const parts = await supportParts(g);
+  const { blob, joined, apart } = await keepProject(userData.project.bytes, {
+    index: userData.project.index, offset, centre: userData.centre,
+    parts: parts ?? [], negatives: (userData.slicer?.extras ?? []).filter((e) => e.kind === 'negative').map((e) => e.positions),
+  });
+  if (joined === 'all') exportWarnings.push(t('This project prints by object, so the supports are part of the model and their tines fuse to it.'));
+  if (apart) exportWarnings.push(t('A negative part of this object reaches some supports, so the slicer may refuse them. Slice the project and check them before printing.'));
+  const filename = g.name('fins-project', '.3mf');
+  download(blob, filename);
+  showHandoff({ title: t('Exported {name} — Next in your slicer', { name: filename }), format: 'export-project',
+    nozzle: g.nozzle, layerHeight: g.layerHeight, firstLayer: g.firstLayer, hasPad: g.hasPad, materialParts: materialExport });
+}));
+
 // Every plate, one 3MF each (ui/plates.js); shown only with more than one plate.
 el('export-all').addEventListener('click', () => runExport(async () => {
   exportedPlates = 0;

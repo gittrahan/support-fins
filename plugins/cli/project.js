@@ -2,67 +2,26 @@
 // sequential negative-bearing objects, derived painted bodies replace active
 // references so cutters cannot remove the fins attached to the same object.
 import { computeFins, optionsFromDialog } from '../shared/engine/fins_entry.js';
-import { meshXML } from '../../web/threemf.js';
+import { checkItem, CONFIG, filament, inverse, MARKER, matrix, printsByObject, ProjectEdit, readProject, ROOT, SETTINGS, SUPPORTS } from '../../web/threemf/projectwrite.js';
 import { ProjectZip } from './project-zip.js';
 import { ProjectReport, formatProjectReport } from './project-report.js';
 import { projectNozzle } from './project-nozzle.js';
 import { projectPrintability } from './project-printability.js';
 import { supportDiagnosticLine } from '../shared/engine/report.js';
 import { negativeComponents, projectPositions, projectModel } from './project-analysis.js';
-import { printSpaceParts, startsAboveBed, strandProject } from './project-stranded.js';
+import { printSpaceParts, startsAboveBed, strandProject } from '../../web/threemf/projectstranded.js';
 import { turningSettings, projectBridgeAngle } from './project-turning-settings.js';
 import { turnProjectFins, plateFinCache, turningBounds, turningBoundsOverlap, validateTurningNeighbor } from './project-turning.js';
 import { bakeProjectObject } from './project-bake-input.js';
 import { sequentialEdits } from './project-sequential.js';
 import { runtimeIdentity } from './project-cache.js';
 import { projectMaterialSlots, projectMaterialParts, validateProjectMaterialParts, projectMaterialWarnings } from './project-materials.js';
-import { xmlTree, child, children, metadata, meta, escapeXML as esc, insert, editXML } from './project-xml.js';
+import { xmlTree, child, children, metadata, insert, editXML } from './project-xml.js';
 
-const ROOT = '3D/3dmodel.model', CONFIG = 'Metadata/model_settings.config';
-const SETTINGS = 'Metadata/project_settings.config', MARKER = 'Metadata/support_fins_project.json';
 const CUTS = 'Metadata/cut_information.xml';
-const SUPPORTS = '3D/SupportFins/supports.model';
-const CORE = 'http://schemas.microsoft.com/3dmanufacturing/core/2015/02';
-const PROD = 'http://schemas.microsoft.com/3dmanufacturing/production/2015/06';
-const REL = 'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel';
 const enc = new TextEncoder();
-const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 const enabled = (v) => v === true || v === 1 || v === '1' || v === 'true';
 const positive = (v) => typeof v !== 'boolean' && v != null && String(v).trim() !== '' && Number.isFinite(+v) && +v > 0;
-
-function matrix(text) {
-  const m = text ? text.trim().split(/\s+/).map(Number) : identity;
-  if (m.length !== 12 || m.some((v) => !Number.isFinite(v))) throw new Error('invalid build transform');
-  return m;
-}
-
-// Row-vector inverse: convert the engine's world-mm supports into the original
-// build object's local frame. Its existing build transform is left untouched.
-function inverse(m) {
-  const [a, b, c, d, e, f, g, h, i] = m;
-  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) throw new Error('singular build transform');
-  return [(e * i - f * h), (c * h - b * i), (b * f - c * e),
-    (f * g - d * i), (a * i - c * g), (c * d - a * f),
-    (d * h - e * g), (b * g - a * h), (a * e - b * d)].map((v) => v / det);
-}
-
-function supportMesh({ triangles, vertexIds }, m) {
-  const inv = inverse(m), ids = vertexIds && Array.from(vertexIds);
-  const points = triangles.map(([px, py, pz]) => {
-    const x = px - m[9], y = py - m[10], z = pz - m[11];
-    return [x * inv[0] + y * inv[3] + z * inv[6],
-      x * inv[1] + y * inv[4] + z * inv[7], x * inv[2] + y * inv[5] + z * inv[8]];
-  });
-  // A mirrored parent must also mirror the local winding to stay outward in world space.
-  const determinant = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6])
-    + m[2] * (m[3] * m[7] - m[4] * m[6]);
-  if (determinant < 0) for (let j = 0; j < points.length; j += 3) {
-    [points[j + 1], points[j + 2]] = [points[j + 2], points[j + 1]];
-    if (ids) [ids[j + 1], ids[j + 2]] = [ids[j + 2], ids[j + 1]];
-  }
-  return meshXML(points, null, null, ids ? { precise: true, vertexIds: ids } : undefined);
-}
 
 function pick(items, selectors) {
   if (!selectors.length) return items.filter((o) => o.printable);
@@ -88,32 +47,6 @@ function regularHeight(settings, config, explicit, variable) {
     throw new Error('missing or conflicting regular layer heights; supply --layer-height');
   }
   return +heights[0];
-}
-
-function filament(settings, config, explicit) {
-  const count = Array.isArray(settings.filament_colour) ? settings.filament_colour.length : 0;
-  const own = metadata(config);
-  let n = explicit;
-  if (n == null) {
-    // Zero means inherited. Prefer the object's base, not a painted triangle.
-    n = +own.extruder > 0 ? +own.extruder : null;
-    if (n == null) {
-      const slots = children(config, 'part').filter((p) => p.attrs.subtype === 'normal_part' || !p.attrs.subtype)
-        .map((p) => +metadata(p).extruder).filter((v) => v > 0);
-      const unique = [...new Set(slots)];
-      if (unique.length === 1) n = unique[0];
-      else if (unique.length === 0 && count === 1) n = 1;
-    }
-  }
-  if (!Number.isInteger(n) || n < 1 || n > count) throw new Error(`cannot resolve an existing filament slot (1..${count}); supply --fin-extruder`);
-  return n;
-}
-
-function setMetadata(node, key, value, edits, appended) {
-  const existing = children(node, 'metadata').filter((m) => m.attrs.key === key);
-  if (existing.length > 1) throw new Error(`duplicate ${key} setting`);
-  if (existing.length) edits.push([existing[0].start, existing[0].end, meta(key, value)]);
-  else appended.push(meta(key, value));
 }
 
 export async function finProject(input, args, io) {
@@ -148,47 +81,8 @@ async function processProject(input, args, io, report) {
     throw new Error('--preserve-project needs a Bambu Studio-style project (Bambu Studio, OrcaSlicer, QIDI Studio): '
       + `${[CONFIG, SETTINGS].filter((n) => !zip.entries.has(n)).join(', ') || ROOT} missing`);
   }
-  const [rootXML, configXML, settingsText] = await Promise.all([zip.text(ROOT), zip.text(CONFIG), zip.text(SETTINGS)]);
-  const root = xmlTree(rootXML), config = xmlTree(configXML);
-  if (root.attrs.unit !== 'millimeter') throw new Error('project mode currently requires millimeter units');
-  const settings = JSON.parse(settingsText);
-  const resources = child(root, 'resources'), build = child(root, 'build');
-  if (!resources || !build) throw new Error('missing project resources/build');
-  const objects = new Map(children(resources, 'object').map((o) => [o.attrs.id, o]));
-  const configs = new Map(children(config, 'object').map((o) => [o.attrs.id, o]));
-  if (objects.size !== children(resources, 'object').length || configs.size !== children(config, 'object').length) {
-    throw new Error('duplicate project object IDs');
-  }
-  const plates = children(config, 'plate');
-  if (!plates.length) throw new Error('no plates in the project settings; save it from Bambu Studio, OrcaSlicer or QIDI Studio');
-  const membership = new Map(), plateCounts = new Map();
-  plates.forEach((p, i) => {
-    const id = metadata(p).plater_id ?? String(i + 1);
-    // An empty or repeated ID only matters where plates are picked or listed by it;
-    // plain generation ran on such projects before --plate and still does.
-    if (!id.trim() || plateCounts.has(id)) {
-      if (listing || args.plates.length) throw new Error(`empty or duplicate plate ID ${JSON.stringify(id)}; save distinct plates in the slicer`);
-    } else plateCounts.set(id, { id, objects: 0, printableObjects: 0 });
-    for (const instance of children(p, 'model_instance')) {
-      const md = metadata(instance), key = `${md.object_id}:${md.instance_id}`;
-      if (membership.has(key)) throw new Error('ambiguous plate membership');
-      membership.set(key, { plate: id, node: p });
-    }
-  });
-  const occurrences = new Map();
-  const items = children(build, 'item').map((item, index) => {
-    const id = item.attrs.objectid, instance = occurrences.get(id) ?? 0;
-    occurrences.set(id, instance + 1);
-    const cfg = configs.get(id), object = objects.get(id);
-    return { number: index + 1, id, item, config: cfg, object, instance,
-      name: cfg ? metadata(cfg).name || object?.attrs.name || `Object ${index + 1}` : `Object ${index + 1}`,
-      printable: item.attrs.printable !== '0' && item.attrs.printable !== 'false',
-      plate: membership.get(`${id}:${instance}`)?.plate ?? null };
-  });
-  for (const item of items) {
-    const plate = plateCounts.get(item.plate);
-    if (plate) { plate.objects++; if (item.printable) plate.printableObjects++; }
-  }
+  const project = await readProject(zip, { strictPlates: listing || args.plates.length > 0 });
+  const { rootXML, configXML, settings, config, resources, plateCounts, items } = project;
   const requestedPlates = new Set(args.plates);
   for (const id of requestedPlates) {
     const plate = plateCounts.get(id);
@@ -237,9 +131,7 @@ async function processProject(input, args, io, report) {
   const order = new Map(children(resources, 'object').map((o, i) => [o.attrs.id, i + 1]));
   const plans = selected.map((o) => {
     try {
-      if (!o.object || !o.config || !o.plate) throw new Error('missing object settings or plate assignment');
-      if (occurrences.get(o.id) !== 1) throw new Error('shared build instances are not supported yet; make each instance independent in the slicer');
-      if (!child(o.object, 'components') || child(o.object, 'mesh')) throw new Error('expected a Bambu component assembly');
+      checkItem(project, o);
       const negativeCount = negativeComponents(o.object, o.config);
       const transform = matrix(o.item.attrs.transform); inverse(transform);
       const variable = variableIDs.has(order.get(o.id));
@@ -256,10 +148,8 @@ async function processProject(input, args, io, report) {
       const native = enabled(own.enable_support ?? settings.enable_support)
         || children(o.config, 'part').some((p) => enabled(metadata(p).enable_support));
       // By-object printing finishes one object before the next starts, so the fins
-      // can't be their own object there: they become a part of the model. A plate
-      // can override the project's print sequence.
-      const sequence = metadata(membership.get(`${o.id}:${o.instance}`).node).print_sequence ?? settings.print_sequence;
-      const byObject = /object/i.test(String(sequence ?? ''));
+      // can't be their own object there: they become a part of the model.
+      const byObject = printsByObject(project, o);
       let turning = null, turningWarning = null;
       if (args.turnFins) {
         try {
@@ -294,32 +184,15 @@ async function processProject(input, args, io, report) {
       ...(plans.some((p) => p.materialSlots) ? { tineExtruder: args.tineExtruder, interfaceExtruder: args.interfaceExtruder,
         interfaceMode: args.interfaceMode } : {}) },
     cacheDir: args.cacheDir, warn }) : null;
-  const rootEdits = [], configEdits = [], supportObjects = [], results = [];
+  const edit = new ProjectEdit(zip, project), { allocate, prefix } = edit, results = [];
   // Bambu's cut-editing records use first-occurrence object ordinals, not
   // resource IDs or build-item numbers (unselected shared instances can exist).
   const cutOrder = new Map([...new Set(items.map((o) => o.id))].map((id, i) => [id, String(i + 1)]));
   const cutXML = plans.some((p) => p.bake) && zip.entries.has(CUTS) ? await zip.text(CUTS) : null;
   const cutRecords = cutXML === null ? [] : children(xmlTree(cutXML), 'object'), cutEdits = [];
-  const newResources = [], newItems = [], plateInstances = new Map(), derived = new Map(), conversions = [];
+  const derived = new Map(), conversions = [];
   let buildIdentity;
   const identityForBake = () => buildIdentity ??= runtimeIdentity();
-  let nextIdentify = 1 + Math.max(0, ...plates.flatMap((p) => children(p, 'model_instance'))
-    .map((i) => +metadata(i).identify_id).filter(Number.isFinite));
-  let nextID = Math.max(0, ...[...objects.keys(), ...children(config, 'object')
-    .flatMap((o) => children(o, 'part').map((p) => p.attrs.id))].map((id) => {
-      if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(+id)) throw new Error('invalid resource ID');
-      return +id;
-    })) + 1;
-  const allocate = () => {
-    if (!Number.isSafeInteger(nextID)) throw new Error('project resource IDs are exhausted');
-    return String(nextID++);
-  };
-  let prefix = Object.entries(root.attrs).find(([k, v]) => k.startsWith('xmlns:') && v === PROD)?.[0].slice(6);
-  if (!prefix) {
-    if (root.attrs['xmlns:p']) throw new Error('unsupported production namespace');
-    prefix = 'p';
-    rootEdits.push([root.open - 1, root.open - 1, ` xmlns:p="${PROD}"`]);
-  }
   const rootBytes = enc.encode(rootXML), configBytes = enc.encode(configXML);
   const neighbors = plateFinCache();
   // Stable plate groups bound neighbor storage and avoid recomputation when
@@ -407,7 +280,7 @@ async function processProject(input, args, io, report) {
       const { triangles, offset, stats } = generated;
       // Gather this object's edits and commit them only once nothing can throw, so a
       // skipped object leaves the project exactly as it was.
-      const appended = [], own = { root: [], config: [], supports: [], resources: [], items: [], instances: [], members: new Map() };
+      const own = edit.begin(), members = new Map(), { appended } = own;
       let replacedParts = new Set();
       let conversionMapping = null;
       let supportID = null;
@@ -417,27 +290,8 @@ async function processProject(input, args, io, report) {
         const supports = printSpaceParts(generated, p.slot);
         const split = p.byObject ? null : await strandProject(supports, offset, async () => !p.negativeCount ? []
           : (await projectModel(zip, rootBytes, configBytes, p)).extras.filter((e) => e.kind === 'negative').map((e) => e.positions));
-        const name = `${p.name} supports`;
-        const solids = (materials, onPart = false) => {
-          const components = [], parts = [];
-          for (const material of materials) {
-            const { role, filament } = material;
-            const id = allocate(), suffix = role ? ` ${{ body: 'bodies', tine: 'tines', interface: 'top interfaces' }[role]}` : '';
-            // The ON_PART suffix keeps joined supports out of the model on reimport.
-            const label = onPart ? `${p.name}${suffix} supports on part` : name + suffix;
-            own.supports.push(`<object id="${id}" type="model" name="${esc(label)}" p:UUID="${crypto.randomUUID()}">`
-              + `${supportMesh(material, p.transform)}</object>`);
-            components.push(`<component objectid="${id}" ${prefix}:path="/${SUPPORTS}" ${prefix}:UUID="${crypto.randomUUID()}" transform="${identity.join(' ')}"/>`);
-            parts.push(`<part id="${id}" subtype="normal_part">${meta('name', label)}${meta('extruder', filament)}`
-              // Saved feature filaments can otherwise override the part's extruder.
-              + (role ? ['wall_filament', 'sparse_infill_filament', 'solid_infill_filament']
-                .map((key) => meta(key, filament)).join('') : '')
-              + `${meta('matrix', '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1')}</part>`);
-          }
-          return { component: components.join(''), part: parts.join('') };
-        };
         if (p.byObject) {
-          const { component, part } = solids(supports);
+          const { component, part } = edit.solids(own, p, supports);
           warn(`object ${p.number} (${p.name}) prints by object: its fins are a part of it, so their tines weld to it`);
           if (startsAboveBed(offset)) {
             refused = 'floating';
@@ -449,7 +303,8 @@ async function processProject(input, args, io, report) {
               exists: (n) => zip.entries.has(n) || derived.has(n), prefix, support: component,
               disableNativeSupports: args.disableNativeSupports });
             own.root.push(...edits.root); own.config.push(...edits.config);
-            own.members = edits.members; replacedParts = edits.replacedParts;
+            for (const [name, xml] of edits.members) members.set(name, xml);
+            replacedParts = edits.replacedParts;
             conversionMapping = { number: p.number, fingerprint: generated.baked.fingerprint,
               materialPolicy: generated.baked.materialPolicy, parts: edits.mappings, removed: generated.baked.removed };
             appended.push(edits.partsXML);
@@ -457,25 +312,12 @@ async function processProject(input, args, io, report) {
           appended.push(part);
         } else {
           if (split.own.length) {
-            // Their own object, as the site's 3MF does: its own perimeters, so a tine only
-            // touches the part. Same build transform and plate, so it opens in register.
-            const { component, part } = solids(split.own);
-            supportID = allocate();
-            own.resources.push(`<object id="${supportID}" ${prefix}:UUID="${crypto.randomUUID()}" type="model">`
-              + `<components>${component}</components></object>`);
-            own.items.push(`<item objectid="${supportID}" ${prefix}:UUID="${crypto.randomUUID()}"`
-              + ` transform="${esc(p.item.attrs.transform ?? identity.join(' '))}" printable="1"/>`);
-            own.config.push([p.config.end, p.config.end, `<object id="${supportID}">${meta('name', name)}`
-              + `${meta('extruder', p.slot)}${meta('enable_support', '0')}${part}</object>`]);
-            own.instances.push(`<model_instance>${meta('object_id', supportID)}${meta('instance_id', '0')}`
-              + `${meta('identify_id', nextIdentify++)}</model_instance>`);
+            supportID = edit.standAlone(own, p, split.own);
           }
           if (split.onPart.length) {
             // " supports on part" (common.js ON_PART): reading this file back leaves them
             // out of the model
-            const { component, part } = solids(split.onPart, true);
-            own.root.push(insert(child(p.object, 'components'), component));
-            appended.push(part);
+            edit.joinPart(own, p, split.onPart, { onPart: true });
             notes.push(split.own.length
               ? 'some fins can\'t stand in the supports object (it would have empty layers), so they are a part of the model and their tines weld to it; check them in the slicer preview'
               : 'no fin can stand as a supports object (none reaches the bed), so all are a part of the model and their tines weld to it; check in the slicer preview that each one stands on the model');
@@ -491,20 +333,9 @@ async function processProject(input, args, io, report) {
           }
         }
       }
-      if (args.disableNativeSupports) {
-        setMetadata(p.config, 'enable_support', '0', own.config, appended);
-        for (const part of children(p.config, 'part')) {
-          if (replacedParts.has(part)) continue;
-          const set = children(part, 'metadata').filter((m) => m.attrs.key === 'enable_support');
-          for (const m of set) own.config.push([m.start, m.end, meta('enable_support', '0')]);
-        }
-      }
-      if (appended.length) own.config.push(insert(p.config, appended.join('')));
-      // Detect overlapping edits while this object can still be skipped without
-      // affecting earlier completed objects or publishing a partial conversion.
-      editXML(rootXML, [...own.root]); editXML(configXML, [...own.config]);
-      rootEdits.push(...own.root); configEdits.push(...own.config); supportObjects.push(...own.supports);
-      for (const [name, xml] of own.members) derived.set(name, xml);
+      if (args.disableNativeSupports) edit.nativeSupportsOff(own, p, replacedParts);
+      edit.commit(own, p);
+      for (const [name, xml] of members) derived.set(name, xml);
       if (conversionMapping) {
         conversions.push(conversionMapping);
         // Connector volume indices and editable cut identities no longer refer
@@ -512,11 +343,6 @@ async function processProject(input, args, io, report) {
         for (const node of cutRecords.filter((n) => n.attrs.id === cutOrder.get(p.id))) {
           cutEdits.push([node.start, node.end, '']);
         }
-      }
-      newResources.push(...own.resources); newItems.push(...own.items);
-      if (own.instances.length) {
-        const plate = membership.get(`${p.id}:${p.instance}`).node;
-        plateInstances.set(plate, [...(plateInstances.get(plate) ?? []), ...own.instances]);
       }
       results.push({ number: p.number, id: p.id, name: p.name, plate: p.plate, supportObject: supportID,
         nozzle: p.nozzle, nozzleSource: p.nozzleSource,
@@ -562,69 +388,16 @@ async function processProject(input, args, io, report) {
     return { input, output: null, objects: [], report: 'Project compatibility check; generation and slicing have not been tested.' };
   }
   if (!results.length) throw new Error('no objects could be finned (see the warnings above)');
-  if (newResources.length) {
-    rootEdits.push(insert(resources, newResources.join('')), insert(build, newItems.join('')));
-  }
-  for (const [plate, instances] of plateInstances) configEdits.push(insert(plate, instances.join('')));
-  const changes = new Map(derived);
+  const changes = await edit.changes({ version: 1, objects: results, needsReslice: true,
+    ...(conversions.length ? { bakedObjects: conversions } : {}) }, derived);
   if (cutEdits.length) changes.set(CUTS, editXML(cutXML, cutEdits));
-  // Slicing caches cannot describe the augmented model. Keep custom_gcode_per_layer.xml:
-  // it contains user-authored pauses/filament changes, not the generated toolpath.
-  const stale = new Set([...zip.entries.keys()].filter((n) =>
-    /\.(?:gcode|bgcode)$/i.test(n) || /^Metadata\/(?:slice_info\.config|plate_\d+\.json)$/i.test(n)));
-  for (const plate of plates) {
-    for (const m of children(plate, 'metadata')) {
-      if (/^(?:gcode_file|thumbnail_file|thumbnail_no_light_file|top_file|pick_file|slice_prediction|slice_weight)$/.test(m.attrs.key)) {
-        if (m.attrs.value && zip.entries.has(m.attrs.value)) stale.add(m.attrs.value);
-        configEdits.push([m.start, m.end, '']);
-      }
-    }
-  }
-  for (const name of stale) changes.set(name, null);
-  changes.set(ROOT, editXML(rootXML, rootEdits));
-  changes.set(CONFIG, editXML(configXML, configEdits));
-  changes.set(MARKER, JSON.stringify({ version: 1, objects: results, needsReslice: true,
-    ...(conversions.length ? { bakedObjects: conversions } : {}) }));
-  if (supportObjects.length) {
-    changes.set(SUPPORTS, `<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="${CORE}" xmlns:p="${PROD}"><resources>${supportObjects.join('')}</resources></model>`);
-    const name = '3D/_rels/3dmodel.model.rels';
-    const text = zip.entries.has(name) ? await zip.text(name)
-      : '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
-    const node = xmlTree(text), used = new Set(children(node, 'Relationship').map((r) => r.attrs.Id));
-    let id = 'support-fins'; while (used.has(id)) id += '-1';
-    const relationships = [`<Relationship Id="${id}" Type="${REL}" Target="/${SUPPORTS}"/>`];
-    used.add(id);
-    for (const target of derived.keys()) {
-      let name = 'support-fins-converted'; while (used.has(name)) name += '-1';
-      used.add(name);
-      relationships.push(`<Relationship Id="${name}" Type="${REL}" Target="/${target}"/>`);
-    }
-    changes.set(name, editXML(text, [insert(node, relationships.join(''))]));
-  }
-  const typesText = await zip.text('[Content_Types].xml'), types = xmlTree(typesText), typeEdits = [];
-  if (!children(types, 'Default').some((n) => n.attrs.Extension === 'json')) {
-    typeEdits.push(insert(types, '<Default Extension="json" ContentType="application/json"/>'));
-  }
-  for (const node of children(types, 'Override')) if (stale.has(node.attrs.PartName?.replace(/^\//, ''))) typeEdits.push([node.start, node.end, '']);
-  if (typeEdits.length) changes.set('[Content_Types].xml', editXML(typesText, typeEdits));
-  // Remove relationships to discarded preview/toolpath members.
-  for (const name of zip.entries.keys()) {
-    if (!name.endsWith('.rels')) continue;
-    const text = changes.get(name) ?? await zip.text(name), node = xmlTree(text);
-    const base = name.includes('/_rels/') ? name.slice(0, name.lastIndexOf('/_rels/') + 1) : '';
-    const edits = children(node, 'Relationship').filter((n) => {
-      const target = n.attrs.Target ?? '';
-      return stale.has(target.startsWith('/') ? target.slice(1) : base + target);
-    }).map((n) => [n.start, n.end, '']);
-    if (edits.length) changes.set(name, editXML(text, edits));
-  }
   const blob = await zip.patch(changes);
   await io.writeProject(input, output, new Uint8Array(await blob.arrayBuffer()), args.overwrite);
   report.outputWritten = true;
   if (cache) await cache.finish();
   warn('project preserved; slice it again in Bambu Studio before printing.');
   const refused = report.data().summary.unprintable;
-  const count = results.some((r) => r.materials) ? supportObjects.length : results.filter((r) => r.triangles).length;
+  const count = results.some((r) => r.materials) ? edit.supports.length : results.filter((r) => r.triangles).length;
   return { input, output, objects: results, report: `${results.length - refused} objects processed, `
     + (refused ? `${refused} with supports the slicer may refuse or print in mid-air, ` : '')
     + `${count} support parts added; re-slice in Bambu Studio` };
