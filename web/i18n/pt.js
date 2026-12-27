@@ -792,11 +792,6 @@ export default {
   "Take back the last point of the wall you're drawing (Backspace also works).": "Desfaz o último ponto da parede que você está desenhando (Backspace também funciona).",
   "Back one point": "Voltar um ponto",
   "no upright side is tall and flat enough to brace in this pose": "nenhum lado vertical é alto e plano o bastante para uma escora nesta posição",
-  "Reset rotation to keep the original project, or export standard 3MF to keep your new orientation.": "Redefina a rotação para manter o projeto original ou exporte um 3MF padrão para manter a nova orientação.",
-  "Write supports directly back into your Bambu Studio / OrcaSlicer / MakerWorld project 3MF, keeping plates, AMS colors and printer profile with native supports turned off.": "Grava os suportes diretamente de volta no seu 3MF de projeto do Bambu Studio / OrcaSlicer / MakerWorld, mantendo mesas, cores AMS e perfil da impressora com os suportes nativos desligados.",
-  "3MF (Keep project)": "3MF (Manter projeto)",
-  "Preserves plates, colors & printer profile with slicer supports off": "Preserva mesas, cores e perfil da impressora com suportes do fatiador desligados",
-  "Stand triangular side gussets off upright faces under tall overhangs instead of tall walls from the plate. Saves 60–85% plastic on brackets and flanges (experimental).": "Apoia mãos-francesas triangulares em faces verticais sob balanços altos em vez de paredes altas desde a mesa. Economiza 60–85% de plástico em suportes e flanges (experimental).",
-  "Auto gussets": "Mãos-francesas automáticas",
-  "off upright sides, experimental": "em laterais verticais, experimental",
+  "The best pose needs no fins, 0 g.": "Na melhor posição não precisa de aletas, 0 g.",
+  "In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "Na melhor posição os furos ficam para cima, então não há suporte para puxar de dentro de um furo ({grams} g de aletas, todas por fora).",
 };

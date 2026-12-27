@@ -58,8 +58,6 @@ export function syncCoverageUI() {
   el('separate-walls-fld').hidden = !full;
   // Full coverage's only: Auto's traced fins follow curves themselves, Draw lays its own lines
   el('curved-walls-fld').hidden = !full;
-  const agFld = el('auto-gussets-fld');
-  if (agFld) agFld.hidden = !autoLike();
   syncMore();   // coverage counts as changed only while the build reads it
 }
 // Suggest + Draw mix: when true, the pointer places hand-drawn walls ON TOP of the
@@ -331,17 +329,8 @@ el('cutout').addEventListener('change', () => {
   CUT.pattern = el('cutout').value;
   refreshFins();
 });
-function syncAutoGussets() {
-  const box = el('auto-gussets');
-  if (!box) return;
-  const plateOnly = !!el('plate-only')?.checked;
-  box.disabled = plateOnly;
-  el('auto-gussets-fld')?.classList.toggle('disabled', plateOnly);
-  syncMore();
-}
 // Plate only (#218): read by every build, auto in the Worker and drawn on the page.
-el('plate-only').addEventListener('change', () => { syncAutoGussets(); refreshFins(); });
-el('auto-gussets')?.addEventListener('change', () => refreshFins());
+el('plate-only').addEventListener('change', () => refreshFins());
 // Long walls: Full coverage's rows (fins/rows.js), read by the build in the Worker.
 el('long-walls').addEventListener('change', () => refreshFins());
 el('separate-walls').addEventListener('change', () => refreshFins());
@@ -661,7 +650,6 @@ export function initSettings() {
   syncPadStyle();
   syncSway();
   syncTallRibs();
-  syncAutoGussets();
   CUT.pattern = el('cutout').value;   // a reload can keep the browser's last pick
   applyTunables(tineDirTunables());   // ...and its last tine direction and pin depth (#309)
   syncMaterialParts();

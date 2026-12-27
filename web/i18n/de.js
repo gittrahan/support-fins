@@ -851,11 +851,6 @@ export default {
   "How far each pin sinks into the part, like a resin slicer's contact depth. Resin slicers sink a tip 0-0.2 mm; deeper leaves a bigger mark and is harder to snap off. Default 0.1 mm.": "Wie tief jeder Stift ins Bauteil ragt, wie die Kontakttiefe eines Harz-Slicers. Harz-Slicer versenken eine Spitze 0-0,2 mm; tiefer hinterlässt eine größere Spur und bricht schwerer ab. Standard 0,1 mm.",
   "Take back the last point of the wall you're drawing (Backspace also works).": "Den letzten Punkt der Wand, die Sie zeichnen, zurücknehmen (Rücktaste geht auch).",
   "no upright side is tall and flat enough to brace in this pose": "keine aufrechte Seite ist in dieser Lage hoch und eben genug für eine Stützrippe",
-  "Reset rotation to keep the original project, or export standard 3MF to keep your new orientation.": "Setzen Sie die Drehung zurück, um das ursprüngliche Projekt beizubehalten, oder exportieren Sie ein Standard-3MF für Ihre neue Ausrichtung.",
-  "Write supports directly back into your Bambu Studio / OrcaSlicer / MakerWorld project 3MF, keeping plates, AMS colors and printer profile with native supports turned off.": "Schreibt die Stützen direkt zurück in Ihr Bambu-Studio-/OrcaSlicer-/MakerWorld-Projekt-3MF und behält Druckplatten, AMS-Farben und Druckerprofil mit ausgeschalteten Slicer-Stützen bei.",
-  "3MF (Keep project)": "3MF (Projekt beibehalten)",
-  "Preserves plates, colors & printer profile with slicer supports off": "Behält Druckplatten, Farben & Druckerprofil mit ausgeschalteten Slicer-Stützen bei",
-  "Stand triangular side gussets off upright faces under tall overhangs instead of tall walls from the plate. Saves 60–85% plastic on brackets and flanges (experimental).": "Stellt dreieckige Seitenstützen an aufrechte Flächen unter hohen Überhängen statt hoher Wände von der Druckplatte. Spart 60–85 % Filament bei Winkeln und Flanschen (experimentell).",
-  "Auto gussets": "Auto-Seitenstützen",
-  "off upright sides, experimental": "an aufrechten Seiten, experimentell",
+  "The best pose needs no fins, 0 g.": "In der besten Lage werden keine Finnen benötigt, 0 g.",
+  "In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "In der besten Lage zeigen die Bohrungen nach oben, es muss also keine Stütze aus einem Loch gezogen werden ({grams} g Finnen, alle außen).",
 };

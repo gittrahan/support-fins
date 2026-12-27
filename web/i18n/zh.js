@@ -825,11 +825,6 @@ export default {
   "Draw a red cone under each spot whose first layer starts in midair. Off hides the cones; the readout and the card still count them.": "在每个首层从半空开始的位置下方画一个红色锥标。关闭后隐藏锥标；读数和提示卡片仍会计入它们。",
   "Show midair starts": "显示半空起点",
   "no upright side is tall and flat enough to brace in this pose": "在此朝向下，没有足够高且平整的直立面可放置防晃撑",
-  "Reset rotation to keep the original project, or export standard 3MF to keep your new orientation.": "重置旋转以保留原始项目，或导出标准 3MF 以保留当前的新朝向。",
-  "Write supports directly back into your Bambu Studio / OrcaSlicer / MakerWorld project 3MF, keeping plates, AMS colors and printer profile with native supports turned off.": "将支撑直接写回 Bambu Studio / OrcaSlicer / MakerWorld 项目 3MF，保留打印板、AMS 配色和打印机配置，并自动关闭切片软件自带支撑。",
-  "3MF (Keep project)": "3MF（保留项目）",
-  "Preserves plates, colors & printer profile with slicer supports off": "保留打印板、配色与打印机配置，并关闭切片支撑",
-  "Stand triangular side gussets off upright faces under tall overhangs instead of tall walls from the plate. Saves 60–85% plastic on brackets and flanges (experimental).": "在高悬垂下方的直立侧面伸出三角形角撑，代替从热床升起的高支撑墙。在支架和法兰上可节省 60–85% 耗材（实验性）。",
-  "Auto gussets": "自动角撑",
-  "off upright sides, experimental": "从直立侧面伸出，实验性",
+  "The best pose needs no fins, 0 g.": "最佳姿态不需要鳍片，0 g。",
+  "In the best pose the bores point up, so there's no support to pull out of a hole ({grams} g of fins, all on the outside).": "最佳姿态使孔朝上，无需从孔内拆除支撑（鳍片共 {grams} g，全部位于外侧）。",
 };
