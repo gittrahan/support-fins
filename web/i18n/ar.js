@@ -866,4 +866,7 @@ export default {
   "Slice the project again": "أعد تقطيع المشروع",
   "Slicer supports are off for this object. The others keep their settings.": "دعامات برنامج التقطيع متوقفة لهذا الكائن. وتحتفظ الكائنات الأخرى بإعداداتها.",
   "Don’t use Auto-Arrange: it moves the supports away from the part.": "لا تستخدم الترتيب التلقائي: فهو يبعد الدعامات عن القطعة.",
+  "Hold tall overhangs with triangular fins off the part's upright sides instead of tall walls from the plate. Used only where that takes less plastic and holds as much, so on many parts nothing changes. Experimental: not print-tested yet.": "يحمل البروزات العالية بزعانف مثلثة من جوانب القطعة الرأسية بدلًا من جدران طويلة من لوح الطباعة. يُستخدم فقط حيث يستهلك بلاستيكًا أقل ويحمل القدر نفسه، لذا لا يتغير شيء في قطع كثيرة. تجريبي: لم يُختبر بالطباعة بعد.",
+  "Auto gussets": "دعامات ركنية تلقائية",
+  "off upright sides, experimental": "من الجوانب الرأسية، تجريبي",
 };

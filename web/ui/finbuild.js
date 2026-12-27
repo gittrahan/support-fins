@@ -145,6 +145,7 @@ export function finOpts(isl = islands) {
   return { mode: finMode,
            bedPad: el('bed-pad').value !== 'off',
            plateOnly: el('plate-only').checked,
+           autoGussets: (el('auto-gussets')?.checked && !el('plate-only')?.checked) || undefined,
            longWalls: el('long-walls').checked,   // Full coverage only (fins/rows.js)
            // Full coverage's (#309); in Auto only resin's (Vertical tines tick it), the box hidden there
            separateWalls: el('separate-walls').checked && (finMode === 'full' || el('tine-dir').value === 'vertical'),

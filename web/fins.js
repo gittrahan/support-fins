@@ -51,12 +51,13 @@ import { bedContact, forgetSeated, seatedPartTris, seatingOf } from './fins/seat
 import { braceTallWalls } from './fins/tall.js';
 import { waveWalls } from './fins/wavy.js';
 import { lastResortWalls } from './fins/shortwalls.js';
-import { bareArea, fillCoverage, heldRegions } from './fins/fill.js';
+import { bareArea, boxGrid, fillCoverage, heldRegions } from './fins/fill.js';
 import { findIslands } from './islands.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch, unservedAfterWedges, wedgeVeto } from './fins/wedges.js';
 import { judgeDownhill } from './fins/downhill.js';
 import { tracedBuild } from './fins/traced.js';
-import { automaticTargets, HOLE } from './fins/coverage.js';
+import { automaticTargets, BARE, HOLE } from './fins/coverage.js';
+import { autoGussets } from './gusset.js';
 import { bareMask, maskArea } from './fins/leavebare.js';
 import { dropInside, nearArea, seatedAreas } from './fins/keepout.js';
 import { bends, CURVED } from './prop/curved.js';
@@ -178,7 +179,19 @@ export function buildFins(topo, result, rot, opts = {}) {
   return withLevels(opts.levels, () => buildFinsLevelled(topo, result, rot, opts));
 }
 
+// Auto gussets (gusset.js autoGussets) only where they pay: the pose is built without
+// them too, and theirs is used when it takes less plastic and leaves no more bare. On a
+// bracket that is most of the plastic; on many shapes gussets add to the walls instead.
 function buildFinsLevelled(topo, result, rot, opts) {
+  if (!opts.autoGussets) return buildLevelled(topo, result, rot, opts);
+  const plain = buildLevelled(topo, result, rot, { ...opts, autoGussets: false });
+  if (opts.plateOnly || opts.mode === 'draw') return plain;
+  const gussets = buildLevelled(topo, result, rot, opts);
+  return gussets.fins.some((f) => f.kind === 'gusset') && gussets.volume < plain.volume
+    && (gussets.bare?.area ?? 0) <= (plain.bare?.area ?? 0) + 0.5 ? gussets : plain;
+}
+
+function buildLevelled(topo, result, rot, opts) {
   // Keep the original analysis for rendering/export callers. Every automatic
   // pass below shares this view; Draw remains an explicit placement decision.
   // Leave bare (fins/leavebare.js): the overhangs the user marked, as a face mask
@@ -222,7 +235,7 @@ function buildFinsLevelled(topo, result, rot, opts) {
       ? { area: pre.area, total: pre.total } : bareArea(topo, result, rot, opts, built)), coverage };
   } else if (opts.mode === 'full' && built.fill) {
     // (a wall dropInside took held some of what the fill counted as held)
-    if (built.keptOut) built.fill.unservedArea = bareArea(topo, result, rot, opts, built).area;
+    if (built.keptOut || opts.autoGussets) built.fill.unservedArea = bareArea(topo, result, rot, opts, built).area;
     built.bare = { area: built.fill.unservedArea,
                    total: bareArea(topo, result, rot, opts, { fins: [] }).total, coverage };
   }
@@ -287,13 +300,74 @@ export function inspectFins(topo, result, rot, built, opts) {
   } finally { forgetSeated(topo); }
 }
 
+function meshVolume(tris) {
+  let v = 0;
+  for (let i = 0; i + 2 < tris.length; i += 3) {
+    const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+    v += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+  }
+  return Math.abs(v) / 6;
+}
+
 function buildFinsAndBraces(topo, result, rot, opts = {}) {
   // A complete build must explicitly opt into role capture. Partial page patches
   // preserve it, but an independent ordinary caller must not inherit it.
   applyTunables({ separateTines: false, ...(PROP.iface === 'tines' ? { iface: false } : {}), ...opts.tunables });
   // the interface crest's 'flat' test reads the underside off the seated part
   crestPart(crestOn() ? seatedPartTris(topo, rot, result.offset) : null, opts.layerHeight);
-  const built = buildFinsCore(topo, result, rot, opts);
+  const mode = opts.mode ?? 'prop';
+  let gus = null;
+  let coreResult = result;
+  if (opts.autoGussets && !opts.plateOnly && (mode === 'auto' || mode === 'stabilize' || mode === 'full')) {
+    const partTris = seatedPartTris(topo, rot, result.offset);
+    gus = autoGussets(topo, result, rot, partTris, {
+      ...opts, supports: boxGrid(opts.areas), leaveBareMask: result.excludedSupportFaces,
+    });
+    if (gus.fins.length) {
+      const combinedExcluded = new Uint8Array(topo.nFaces);
+      if (result.excludedSupportFaces) combinedExcluded.set(result.excludedSupportFaces);
+      for (let f = 0; f < topo.nFaces; f++) if (gus.heldMask[f]) combinedExcluded[f] = 1;
+      const combinedCoverage = result.coverageClasses ? Uint8Array.from(result.coverageClasses) : null;
+      if (combinedCoverage) {
+        for (let f = 0; f < topo.nFaces; f++) if (gus.heldMask[f]) combinedCoverage[f] = BARE;
+      }
+      const keptRegions = result.regions.filter((r) => !r.faces.every((f) => combinedExcluded[f]));
+      const excludedSupportVolumes = [...(result.excludedSupportVolumes ?? []), ...gus.triangles];
+      coreResult = {
+        ...result,
+        regions: keptRegions,
+        excludedSupportFaces: combinedExcluded,
+        ...(combinedCoverage ? { coverageClasses: combinedCoverage } : {}),
+        excludedSupportVolumes,
+      };
+    }
+  }
+  let built = buildFinsCore(topo, coreResult, rot, opts);
+  if (gus?.fins.length && !(built.seating?.kind === 'point' && !built.pad)) {
+    const base = built.triangles.length;
+    const fins = built.fins ?? [];
+    let nextId = fins.reduce((m, f) => Math.max(m, (f.id ?? -1) + 1), fins.length);
+    const gusFins = gus.fins.map((g) => ({
+      ...g,
+      id: nextId++,
+      triRanges: g.triRanges.map(([a, b]) => [a + base, b + base]),
+    }));
+    const withTines = opts.tines ?? true;
+    let gusVol = 0;
+    for (const g of gus.fins) {
+      for (const [a, b] of g.triRanges) gusVol += meshVolume(gus.triangles.slice(a, b));
+    }
+    built = {
+      ...built,
+      triangles: [...built.triangles, ...gus.triangles],
+      fins: [...fins, ...gusFins],
+      tines: (built.tines ?? 0) + gus.tines + gus.sideTines,
+      braceCount: (built.braceCount ?? 0) + (withTines ? gusFins.length : 0),
+      propCount: (built.propCount ?? 0) + (withTines ? 0 : gusFins.length),
+      volume: (built.volume ?? 0) + gusVol,
+      bareMeasured: undefined,
+    };
+  }
   // Sway braces are an optional ADD-ON to whatever the mode placed (sway.js): a
   // tall part still needs its overhangs held, and bracing its sides is a
   // separate job on separate faces.

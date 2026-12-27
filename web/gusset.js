@@ -30,6 +30,7 @@
  * overhang it should reach. The fin runs square off the side (the clicked face's
  * normal, which the placed gusset keeps); the second click only sets how far it reaches.
  */
+import { reachOf } from './fins/coverage.js';
 import { insidePart, solidClearance } from './inside.js';
 import { kissEnds } from './kiss.js';
 import { PROP, emitTines, tineStepFor, crestOn, crestPart } from './prop.js';
@@ -266,4 +267,259 @@ function pushOutward(local, out) {
   }
   if (V < 0) for (let i = 0; i < local.length; i += 3) out.push(local[i], local[i + 2], local[i + 1]);
   else for (const v of local) out.push(v);
+}
+
+/** Tiny local 3D AABB clearance grid fallback when opts.supports (boxGrid) is not passed. */
+function localSupportsGrid() {
+  const pieces = [];
+  const boundsOf = (tris) => {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const v of tris) {
+      if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0];
+      if (v[1] < y0) y0 = v[1]; if (v[1] > y1) y1 = v[1];
+      if (v[2] < z0) z0 = v[2]; if (v[2] > z1) z1 = v[2];
+    }
+    return [x0, y0, z0, x1, y1, z1];
+  };
+  return {
+    add(tris) {
+      if (!tris?.length) return;
+      const box = boundsOf(tris);
+      const tboxes = [];
+      for (let i = 0; i + 2 < tris.length; i += 3) {
+        const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+        tboxes.push(
+          Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.min(a[2], b[2], c[2]),
+          Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), Math.max(a[2], b[2], c[2]),
+        );
+      }
+      pieces.push({ box, tboxes });
+    },
+    hits(tris, pad) {
+      if (!pieces.length || !tris?.length) return false;
+      const nb = boundsOf(tris);
+      for (const p of pieces) {
+        const pb = p.box;
+        if (nb[0] - pad > pb[3] || pb[0] > nb[3] + pad || nb[1] - pad > pb[4] || pb[1] > nb[4] + pad
+            || nb[2] - pad > pb[5] || pb[2] > nb[5] + pad) continue;
+        const tb = p.tboxes;
+        for (let i = 0; i + 2 < tris.length; i += 3) {
+          const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+          const x0 = Math.min(a[0], b[0], c[0]) - pad, x1 = Math.max(a[0], b[0], c[0]) + pad;
+          const y0 = Math.min(a[1], b[1], c[1]) - pad, y1 = Math.max(a[1], b[1], c[1]) + pad;
+          const z0 = Math.min(a[2], b[2], c[2]) - pad, z1 = Math.max(a[2], b[2], c[2]) + pad;
+          for (let j = 0; j < tb.length; j += 6) {
+            if (x0 <= tb[j + 3] && tb[j] <= x1 && y0 <= tb[j + 4] && tb[j + 1] <= y1
+                && z0 <= tb[j + 5] && tb[j + 2] <= z1) return true;
+          }
+        }
+      }
+      return false;
+    },
+  };
+}
+
+/**
+ * Opt-in automatic side gussets for tall overhangs beside upright side walls.
+ * Places triangular gussets off coplanar upright faces so Auto/Full does not stack
+ * redundant tall plate walls underneath already-supported cantilevers and flanges.
+ *
+ * Returns { triangles, fins, tines, sideTines, heldMask }.
+ */
+export function autoGussets(topo, result, rot, partTris, opts = {}) {
+  const supports = opts.supports ?? localSupportsGrid();
+  const triangles = [];
+  const fins = [];
+  const allGussetTops = [];
+  let tines = 0;
+  let sideTines = 0;
+
+  // 1. Collect upright side faces in print space (area >= 1 mm^2).
+  const sideFaces = [];
+  for (let f = 0; f < topo.nFaces; f++) {
+    if (topo.area[f] < 1) continue;
+    const dir = gussetDir(topo, rot, f);
+    if (!dir) continue;
+    const [nx, ny] = dir;
+    const tx = -ny, ty = nx;
+    const o = f * 9;
+    let s0 = Infinity, s1 = -Infinity, u0 = Infinity, u1 = -Infinity, fz0 = Infinity, fz1 = -Infinity;
+    let cx = 0, cy = 0;
+    for (let k = 0; k < 9; k += 3) {
+      const vx = partTris[o + k], vy = partTris[o + k + 1], vz = partTris[o + k + 2];
+      const s = vx * nx + vy * ny;
+      const u = vx * tx + vy * ty;
+      if (s < s0) s0 = s; if (s > s1) s1 = s;
+      if (u < u0) u0 = u; if (u > u1) u1 = u;
+      if (vz < fz0) fz0 = vz; if (vz > fz1) fz1 = vz;
+      cx += vx; cy += vy;
+    }
+    sideFaces.push({
+      f, area: topo.area[f], nx, ny, tx, ty,
+      s0, s1, sMid: (s0 + s1) / 2, u0, u1, fz0, fz1,
+      cx: cx / 3, cy: cy / 3,
+    });
+  }
+
+  const projectRegion = (faces, nx, ny, tx, ty) => {
+    let sMin = Infinity, sMax = -Infinity, uMin = Infinity, uMax = -Infinity;
+    for (const f of faces) {
+      const o = f * 9;
+      for (let k = 0; k < 9; k += 3) {
+        const vx = partTris[o + k], vy = partTris[o + k + 1];
+        const s = vx * nx + vy * ny;
+        const u = vx * tx + vy * ty;
+        if (s < sMin) sMin = s; if (s > sMax) sMax = s;
+        if (u < uMin) uMin = u; if (u > uMax) uMax = u;
+      }
+    }
+    return { sMin, sMax, uMin, uMax };
+  };
+
+  // 2. For each tall overhang region, find coplanar upright side strips right beside it.
+  for (const reg of result.regions ?? []) {
+    if (!reg.faces?.length || reg.area < 8) continue;
+    if (opts.leaveBareMask?.[reg.faces[0]] || result.excludedSupportFaces?.[reg.faces[0]]) continue;
+
+    let rx0 = Infinity, rx1 = -Infinity, ry0 = Infinity, ry1 = -Infinity, rz0 = Infinity, rz1 = -Infinity;
+    for (const f of reg.faces) {
+      const o = f * 9;
+      for (let k = 0; k < 9; k += 3) {
+        const vx = partTris[o + k], vy = partTris[o + k + 1], vz = partTris[o + k + 2];
+        if (vx < rx0) rx0 = vx; if (vx > rx1) rx1 = vx;
+        if (vy < ry0) ry0 = vy; if (vy > ry1) ry1 = vy;
+        if (vz < rz0) rz0 = vz; if (vz > rz1) rz1 = vz;
+      }
+    }
+    // Skip low overhangs: a plate wall there is already short; gussets shine >= 12 mm up.
+    if (rz0 < 12) continue;
+
+    const matches = [];
+    for (const sf of sideFaces) {
+      if (sf.fz1 < rz0 - 1.5 || sf.fz0 > rz0 - 4) continue;
+      // Fast AABB reject in the side face's (normal, tangent) frame
+      const boxSMax = (sf.nx >= 0 ? rx1 : rx0) * sf.nx + (sf.ny >= 0 ? ry1 : ry0) * sf.ny;
+      const boxSMin = (sf.nx >= 0 ? rx0 : rx1) * sf.nx + (sf.ny >= 0 ? ry0 : ry1) * sf.ny;
+      if (boxSMax - sf.sMid < GUSSET.minReach || boxSMin > sf.s1 + 2.0) continue;
+      const boxUMax = (sf.tx >= 0 ? rx1 : rx0) * sf.tx + (sf.ty >= 0 ? ry1 : ry0) * sf.ty;
+      const boxUMin = (sf.tx >= 0 ? rx0 : rx1) * sf.tx + (sf.ty >= 0 ? ry0 : ry1) * sf.ty;
+      if (Math.min(sf.u1, boxUMax) - Math.max(sf.u0, boxUMin) < 0.5) continue;
+
+      const proj = projectRegion(reg.faces, sf.nx, sf.ny, sf.tx, sf.ty);
+      if (proj.sMin < sf.s0 - 2.0 || proj.sMin > sf.s1 + 2.0) continue;
+      const reach = proj.sMax - sf.sMid;
+      if (reach < GUSSET.minReach || reach > GUSSET.maxReach) continue;
+      if (Math.min(sf.u1, proj.uMax) - Math.max(sf.u0, proj.uMin) < 0.5) continue;
+      matches.push(sf);
+    }
+    if (!matches.length) continue;
+
+    // Group matching coplanar side faces (dot > 0.96, |s - s0| < 0.8 mm) into continuous strips.
+    const strips = [];
+    for (const sf of matches) {
+      let grp = null;
+      for (const g of strips) {
+        if (g.nx * sf.nx + g.ny * sf.ny <= 0.96) continue;
+        const sInGrp = sf.cx * g.nx + sf.cy * g.ny;
+        if (Math.abs(sInGrp - g.s0) < 0.8) { grp = g; break; }
+      }
+      if (!grp) {
+        strips.push({
+          nx: sf.nx, ny: sf.ny, tx: sf.tx, ty: sf.ty, s0: sf.sMid,
+          uMin: sf.u0, uMax: sf.u1, repFace: sf.f, repArea: sf.area,
+        });
+      } else {
+        const o = sf.f * 9;
+        for (let k = 0; k < 9; k += 3) {
+          const u = partTris[o + k] * grp.tx + partTris[o + k + 1] * grp.ty;
+          if (u < grp.uMin) grp.uMin = u;
+          if (u > grp.uMax) grp.uMax = u;
+        }
+        if (sf.area > grp.repArea) { grp.repFace = sf.f; grp.repArea = sf.area; }
+      }
+    }
+
+    // Clip each strip to the overhang's tangent span and sort longest first.
+    for (const g of strips) {
+      const proj = projectRegion(reg.faces, g.nx, g.ny, g.tx, g.ty);
+      g.uStart = Math.max(g.uMin, proj.uMin);
+      g.uEnd = Math.min(g.uMax, proj.uMax);
+      g.reach = Math.min(GUSSET.maxReach, proj.sMax - g.s0);
+    }
+    strips.sort((a, b) => (b.uEnd - b.uStart) - (a.uEnd - a.uStart));
+
+    // 3. Place gusset stations along each qualifying strip every 9.0 mm (~2 mm inset from ends).
+    const spacing = 9.0;
+    for (const g of strips) {
+      const span = g.uEnd - g.uStart;
+      if (span < 1.0 || g.reach < GUSSET.minReach) continue;
+      const inset = Math.min(2.0, span * 0.25);
+      const a = g.uStart + inset, b = g.uEnd - inset;
+      const inner = b - a;
+      const stations = [];
+      if (inner < spacing * 0.55) {
+        stations.push((g.uStart + g.uEnd) / 2);
+      } else {
+        const count = Math.ceil(inner / spacing) + 1;
+        for (let i = 0; i < count; i++) stations.push(a + (inner * i) / (count - 1));
+      }
+      const insetOut = g.reach > GUSSET.minReach + 0.5 ? 0.4 : Math.max(0.1, (g.reach - GUSSET.minReach) * 0.5);
+      const rEff = Math.max(GUSSET.minReach, g.reach - insetOut);
+      const wz = Math.max(0.5, rz0 - 1.0);
+      for (const u of stations) {
+        const wx = g.nx * g.s0 + g.tx * u;
+        const wy = g.ny * g.s0 + g.ty * u;
+        const w = [wx, wy, wz];
+        const o = [wx + g.nx * rEff, wy + g.ny * rEff, rz0];
+        const res = gussetAt(w, o, g.repFace, partTris, {
+          topo, rot, offset: result.offset,
+          tines: opts.tines ?? true,
+          tineDensity: opts.tineDensity,
+          layerHeight: opts.layerHeight,
+          supports,
+        });
+        if (!res.ok) continue;
+        supports.add(res.tris);
+        const start = triangles.length;
+        for (const v of res.tris) triangles.push(v);
+        const end = triangles.length;
+        fins.push({
+          id: fins.length,
+          kind: 'gusset',
+          triRanges: [[start, end]],
+          line: res.top,
+          height: res.height,
+          length: res.reach,
+          span: res.reach,
+          reach: res.reach,
+          tines: res.tines,
+          sideTines: res.sideTines,
+          rows: 0, stilt: 0, lean: 0, bearing: 0, site: null,
+          anchorsSkipped: res.anchorsSkipped ?? 0,
+        });
+        tines += res.tines;
+        sideTines += res.sideTines;
+        for (const p of res.top) allGussetTops.push(p);
+      }
+    }
+  }
+
+  // 4. Mark overhang faces already held by gussets within fillReach(coverage).
+  const heldMask = new Uint8Array(topo.nFaces);
+  if (allGussetTops.length) {
+    const cov = Math.max(0, Math.min(1, opts.coverage ?? 0.5));
+    const r0 = PROP.maxUnsupportedSpan / 2;
+    const reach = cov <= 0.5 ? r0 : r0 + (4.0 - r0) * Math.min(1, (cov - 0.5) / 0.5);
+    const near = reachOf(allGussetTops, reach);
+    for (let f = 0; f < topo.nFaces; f++) {
+      if (!result.kept[f]) continue;
+      const o = f * 9;
+      const cx = (partTris[o] + partTris[o + 3] + partTris[o + 6]) / 3;
+      const cy = (partTris[o + 1] + partTris[o + 4] + partTris[o + 7]) / 3;
+      const cz = (partTris[o + 2] + partTris[o + 5] + partTris[o + 8]) / 3;
+      if (near(cx, cy, cz)) heldMask[f] = 1;
+    }
+  }
+
+  return { triangles, fins, tines, sideTines, heldMask };
 }
