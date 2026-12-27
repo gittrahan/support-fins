@@ -434,6 +434,7 @@ Deno.test('pad (multi-foot): Auto evaluates smallFoot per foot and buildFins emi
   assert(tinyPad && tinyPad.clusters === 2, `tiny feet: expected 2 clusters, got ${tinyPad?.clusters}`);
   assert(tinyPad.style === 'sure' && tinyPad.autoSure && tinyPad.smallFoot,
     `tiny feet: expected per-foot Auto->Sure hold, got ${JSON.stringify({ style: tinyPad.style, autoSure: tinyPad.autoSure, smallFoot: tinyPad.smallFoot })}`);
+  assert(tinyPad.outline > 11 && tinyPad.outline < 13, `the readout should quote one foot's outline, 12 mm, not both: ${tinyPad.outline}`);
   assert(isClosed(tinyOut) && isOriented(tinyOut), 'tiny multi-foot pad is not closed and outward-oriented');
 
   // End-to-end buildFins on a bridged two-foot part under FIN.padMinArea (60 mm^2):

@@ -93,7 +93,8 @@ function firstLayerOutline(partTris, zc) {
 /**
  * Partition 2D contact points into single-linkage clusters: any two points
  * within `linkDist` in XY belong to the same cluster. Uses a spatial hash
- * grid of cell size `max(linkDist, 1e-6)` so even dense meshes run in O(N).
+ * grid of cell size `max(linkDist, 1e-6)`; a point leaves its cell once taken, so a
+ * dense foot doesn't compare every pair.
  */
 export function clusterContacts(contact, linkDist) {
   const n = contact.length;
@@ -124,14 +125,16 @@ export function clusterContacts(contact, linkDist) {
         for (let dj = -1; dj <= 1; dj++) {
           const cell = grid.get(`${bi + di},${bj + dj}`);
           if (!cell) continue;
+          let left = 0;
           for (let k = 0; k < cell.length; k++) {
             const v = cell[k];
             if (visited[v]) continue;
             if (Math.hypot(ux - contact[v][0], uy - contact[v][1]) <= linkDist) {
               visited[v] = 1;
               queue.push(v);
-            }
+            } else cell[left++] = v;
           }
+          cell.length = left;
         }
       }
     }
@@ -293,6 +296,8 @@ export function buildPad(contact, partTris, out, layerH = FIN.tineH) {
   if (!pads.length) return null;
 
   let maxR1 = 0, maxR2 = 0, totalCells = 0, maxHeight = 0;
+  // the readout says why Auto chose Sure hold, so it quotes the smallest foot's outline
+  const smallest = pads.reduce((m, p) => Math.min(m, p.outline), Infinity);
   let anySure = false, anyAutoSure = false, anySmallFoot = false;
   for (const p of pads) {
     if (p.r1 > maxR1) maxR1 = p.r1;
@@ -308,7 +313,7 @@ export function buildPad(contact, partTris, out, layerH = FIN.tineH) {
     points: contact.length, oval: true,
     style: PAD.style === 'custom' ? 'custom' : (anySure ? 'sure' : 'light'),
     autoSure: anyAutoSure, smallFoot: anySmallFoot,
-    outline: outline.length, clusters: pads.length,
+    outline: smallest, clusters: pads.length,
   };
 }
 
