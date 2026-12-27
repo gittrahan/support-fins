@@ -37,6 +37,7 @@ import { braceCrossRib, BRACE } from './prop/brace.js';
 import { PROP } from './prop/config.js';
 import { levelCell, levelsOn, withLevels } from './prop/levels.js';
 import { trisInAreas } from './fins/keepout.js';
+import { because, refused } from './refused.js';
 import { clip, lowestHit, maxSInBox } from './swayhit.js';
 import { cropForRib } from './swaycrop.js';
 import { columnPatch, partSlab } from './swaycolumn.js';
@@ -384,7 +385,8 @@ function cutSwayRib(out, fr, uc, th, H, sIn, sOut, heights, insets) {
 
 /**
  * Build one sway brace against patch `p`, centred across the face at `uc`.
- * Returns { ok: true, tris, tines, height, depth, th, foot } or { ok: false, reason }.
+ * Returns { ok: true, tris, tines, height, depth, th, foot } or { ok: false, reason }
+ * (with `why` and `params` when the reason carries numbers: refused.js).
  */
 export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
   const S = settings(opts);
@@ -432,7 +434,7 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
   const minH = S.anchor ? SWAY.anchor.minH : SWAY.minRibH;
   let H = fz1 - SWAY.topClear;
   if (H < minH) {
-    return { ok: false, reason: `that face only reaches ${fz1.toFixed(0)}mm up — too short to need a brace` };
+    return refused('that face only reaches {mm}mm up — too short to need a brace', { mm: fz1.toFixed(0) });
   }
   if (Number.isFinite(opts.maxHeight)) {
     H = Math.min(H, opts.maxHeight);
@@ -734,9 +736,9 @@ export function buildSwayRib(p, uc, partTris, topo, rot, offset, opts = {}) {
     stilt = Math.max(0, firstGrip - Math.max(SWAY.footH, S.gripFrom));
     const maxStilt = Math.min(SWAY.stiltMax, SWAY.stiltMaxFrac * H);
     if (!S.allowStilt && stilt > maxStilt) {
-      return { ok: false, reason: `this side only starts ${firstGrip.toFixed(0)}mm up, so the brace `
-        + `would stand ${stilt.toFixed(0)}mm holding nothing before it grips (max ${maxStilt.toFixed(0)}mm) `
-        + '— rotate so this side reaches the plate' };
+      return refused('this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips '
+        + '(max {max}mm) — rotate so this side reaches the plate',
+        { mm: firstGrip.toFixed(0), bare: stilt.toFixed(0), max: maxStilt.toFixed(0) });
     }
   }
 
@@ -1012,11 +1014,11 @@ export function buildSwayBraces(topo, result, rot, opts = {}) {
   // `ribs` is always an array, even when nothing was placed: callers map over it
   // to build their own records, and an undefined here threw on the first part too
   // short to brace.
-  const none = (reason) => ({ triangles: [], count: 0, tines: 0, skipped: 0, ribs: [], reason });
+  const none = (why, params = {}) => ({ triangles: [], count: 0, tines: 0, skipped: 0, ribs: [], ...because(why, params) });
   const partTris = printTriangles(topo, rot, result.offset);
   let partTop = 0;
   for (let i = 2; i < partTris.length; i += 3) if (partTris[i] > partTop) partTop = partTris[i];
-  if (partTop < SWAY.minPartH) return none(`the part is only ${partTop.toFixed(0)}mm tall, too short to sway`);
+  if (partTop < SWAY.minPartH) return none('the part is only {mm}mm tall, too short to sway', { mm: partTop.toFixed(0) });
 
   const cut = leanCut();
   const cands = findWallPatches(topo, rot, result.offset)

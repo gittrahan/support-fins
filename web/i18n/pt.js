@@ -857,4 +857,9 @@ export default {
   "Turn one step about Z": "Girar um passo em torno de Z",
   "Turn 90 degrees about Z": "Girar 90 graus em torno de Z",
   "Interactive 3D preview of the loaded part. Orientation and support stats are reported as text in the panel on the left.": "Prévia 3D interativa da peça carregada. Os dados de orientação e suportes aparecem como texto no painel à esquerda.",
+  "wall too short — {mm}mm, needs {min}mm": "parede curta demais — {mm} mm, precisa de {min} mm",
+  "curve too tight — {mm}mm radius, needs {min}mm": "curva fechada demais — raio de {mm} mm, precisa de {min} mm",
+  "that face only reaches {mm}mm up — too short to need a brace": "essa face só chega a {mm} mm de altura — baixa demais para precisar de escora",
+  "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "este lado só começa a {mm} mm de altura, então a escora ficaria {bare} mm sem segurar nada antes de prender (máximo {max} mm) — gire para este lado chegar à mesa",
+  "the part is only {mm}mm tall, too short to sway": "a peça tem só {mm} mm de altura, baixa demais para balançar",
 };

@@ -400,6 +400,7 @@ function buildFinsAndBraces(topo, result, rot, opts = {}) {
     triangles: [...built.triangles, ...sw.triangles],
     fins: [...fins, ...braces],
     sway: { count: sw.count, tines: sw.tines, skipped: sw.skipped, reason: sw.reason,
+            ...(sw.why ? { why: sw.why, params: sw.params } : {}),   // for the page to translate (refused.js)
             // Cross ribs ("Brace tall walls") built on the braces, for the readout
             cross: (sw.ribs ?? []).reduce((a, r) => a + (r.cross ?? 0), 0),
             // The outlines travel back so a brace the user then clicks by hand can be

@@ -911,4 +911,9 @@ export default {
   "Turn one step about Z": "التدوير خطوة واحدة حول المحور Z",
   "Turn 90 degrees about Z": "التدوير 90 درجة حول المحور Z",
   "Interactive 3D preview of the loaded part. Orientation and support stats are reported as text in the panel on the left.": "معاينة ثلاثية الأبعاد تفاعلية للقطعة المحمّلة. تظهر بيانات الاتجاه والدعامات كنص في اللوحة على اليسار.",
+  "wall too short — {mm}mm, needs {min}mm": "الجدار قصير جدًا — {mm} مم، ويحتاج {min} مم",
+  "curve too tight — {mm}mm radius, needs {min}mm": "المنحنى ضيق جدًا — نصف قطره {mm} مم، ويحتاج {min} مم",
+  "that face only reaches {mm}mm up — too short to need a brace": "هذا الوجه لا يرتفع إلا {mm} مم — أقصر من أن يحتاج إلى دعامة",
+  "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "يبدأ هذا الجانب على ارتفاع {mm} مم فقط، فستقف الدعامة {bare} مم دون أن تمسك شيئًا قبل أن تتشبث (الحد الأقصى {max} مم) — دوّر القطعة ليصل هذا الجانب إلى سطح الطباعة",
+  "the part is only {mm}mm tall, too short to sway": "ارتفاع القطعة {mm} مم فقط، أقصر من أن تتمايل",
 };

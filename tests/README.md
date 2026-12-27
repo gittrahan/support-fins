@@ -352,6 +352,9 @@ the lists and engine reasons handed to them by name, and index.html's `data-i18n
 new list walked by `t(x.label)` needs a line there. An `aria-label` in index.html without
 `data-i18n-aria`, or one a script sets without `t()`, fails too.
 
+**`refused.test.js`** -- the reasons with numbers in them (`web/refused.js`): the English is word for word
+what it was, and `whyText` says each in every locale with its numbers.
+
 **`aria_labels.test.js`** -- `data-i18n-aria`: a screen reader's label follows the language, and back to English.
 
 **`home_view_i18n.test.js`** -- Home on the view cube fits the plate's models: its tooltip

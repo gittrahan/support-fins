@@ -916,4 +916,9 @@ export default {
   "Turn one step about Z": "Einen Schritt um Z drehen",
   "Turn 90 degrees about Z": "Um 90 Grad um Z drehen",
   "Interactive 3D preview of the loaded part. Orientation and support stats are reported as text in the panel on the left.": "Interaktive 3D-Vorschau des geladenen Bauteils. Angaben zu Ausrichtung und Stützen stehen als Text im Bereich links.",
+  "wall too short — {mm}mm, needs {min}mm": "Wand zu kurz — {mm} mm, braucht {min} mm",
+  "curve too tight — {mm}mm radius, needs {min}mm": "Kurve zu eng — Radius {mm} mm, braucht {min} mm",
+  "that face only reaches {mm}mm up — too short to need a brace": "diese Fläche reicht nur {mm} mm hoch — zu niedrig, um eine Stützrippe zu brauchen",
+  "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "diese Seite beginnt erst in {mm} mm Höhe, die Stützrippe stünde also {bare} mm frei, bevor sie greift (höchstens {max} mm) — so drehen, dass diese Seite bis zur Druckplatte reicht",
+  "the part is only {mm}mm tall, too short to sway": "das Bauteil ist nur {mm} mm hoch, zu niedrig zum Schwanken",
 };
