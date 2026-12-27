@@ -5,11 +5,9 @@
  * through a gusset prints as one piece with it and doesn't break away. On a bracket
  * they save most of the plastic; on many shapes they only add to the walls.
  */
-import { solidClearance } from '../inside.js';
-import { buildTopology } from '../overhangs.js';
 import { PROP } from '../prop/config.js';
+import { apartFrom } from './apart.js';
 
-const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1], ORIGIN = { x: 0, y: 0, z: 0 };
 const BARE_SLACK = 0.5;   // mm2 more bare overhang that still counts as "no more"
 
 function meshVolume(tris) {
@@ -21,8 +19,10 @@ function meshVolume(tris) {
   return Math.abs(v) / 6;
 }
 
-/** All the plastic a build adds: walls, fill, ribs, braces, gussets and pad. */
-export const plasticOf = (built) => meshVolume(built.triangles) + meshVolume(built.padTriangles ?? []);
+/** The plastic a build's supports take: walls, fill, ribs, gussets and pad. Not the sway
+ *  braces: gussets leave room for more of those, which the user asked for. */
+export const plasticOf = (built) => meshVolume(built.triangles) + meshVolume(built.padTriangles ?? [])
+  - built.fins.reduce((n, f) => n + (f.kind === 'sway' ? f.triRanges.reduce((m, [a, b]) => m + meshVolume(built.triangles.slice(a, b)), 0) : 0), 0);
 
 /** Is every gusset at least "Side clearance" from every other support, as the walls are
  *  from each other? Exact, triangle to triangle. */
@@ -32,11 +32,7 @@ export function gussetsStandClear(built) {
     const to = f.kind === 'gusset' ? own : others;
     for (const [a, b] of f.triRanges) for (let i = a; i < b; i++) to.push(built.triangles[i]);
   }
-  if (!own.length || !others.length) return true;
-  const array = new Float32Array(own.length * 3);
-  own.forEach((p, i) => { array[3 * i] = p[0]; array[3 * i + 1] = p[1]; array[3 * i + 2] = p[2]; });
-  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array } : null) });
-  return !solidClearance(topo, IDENTITY, ORIGIN, others, PROP.sideClear - 0.01, true);
+  return apartFrom(own, PROP.sideClear - 0.01)(others);
 }
 
 /** `build(opts)` builds the pose; returns the build to use. `measureBare`: both report

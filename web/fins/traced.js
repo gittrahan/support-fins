@@ -54,7 +54,8 @@ import { reachOf } from './coverage.js';
 import { footReach, trisInAreas } from './keepout.js';
 import { bareByRegion, bareMeasure, FILL, fillReach, nearKeepOut } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
-import { buildSwayBraces, SWAY } from '../sway.js';
+import { buildSwayBraces } from '../sway.js';
+import { amongFins, withSwayRoom } from './swayroom.js';
 import { insidePart } from '../inside.js';
 import { rimRuns } from './rimfins.js';
 import { acrossBridge } from './levelhead.js';
@@ -961,18 +962,20 @@ function meshVolume(tris) {
  *  `pitch` is Auto's wedge row pitch for the Coverage; `withFill(opts, built)` fins.js's
  *  fill pass merged onto `built`. `opts.mode` 'full' is Full coverage (the header). */
 export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) {
+  if (base.seating?.kind === 'point' && !base.pad) return { ...base, mode: opts.mode === 'full' ? 'full' : 'auto' };
+  const build = (swayKeepOut) => tracedOnce(topo, result, rot, opts, { base, pitch, withFill, swayKeepOut });
+  if (!opts.sway?.on) return build();
+  // Sway on: where the braces will stand, before any fin takes their columns (they are
+  // built last, in fins.js, against the walls placed here)
+  const braces = (avoid) => buildSwayBraces(topo, result, rot, { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines,
+    layerHeight: opts.layerHeight, areas: opts.areas, avoid });
+  return withSwayRoom(topo, result, rot, opts, braces({ walls: [] }).ribs, build, (built) => braces(amongFins(built)).count);
+}
+
+function tracedOnce(topo, result, rot, opts, { base, pitch, withFill, swayKeepOut }) {
   const withTines = opts.tines ?? true;
   const coverage = Math.max(0, Math.min(1, opts.coverage ?? FIN.coverDefault));
   const full = opts.mode === 'full', mode = full ? 'full' : 'auto';
-  if (base.seating?.kind === 'point' && !base.pad) return { ...base, mode };
-  // Sway on: where the braces will stand, before any fin takes their columns (they are
-  // built last, in fins.js, against the walls placed here)
-  let swayKeepOut;
-  if (opts.sway?.on) {
-    const pre = buildSwayBraces(topo, result, rot, { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines,
-      layerHeight: opts.layerHeight, areas: opts.areas, avoid: { walls: [] } });
-    swayKeepOut = pre.ribs.map((r) => ({ foot: r.foot, need: r.halfW + SWAY.wallHalf + SWAY.clearance + PROP.th + 1 }));
-  }
   const t = tracedWalls(topo, result, rot, { ...opts, tines: withTines, swayKeepOut,
     rims: full && opts.rimWalls !== false && opts.raster !== false });
   const fin = (q, id, extra) => ({

@@ -747,8 +747,8 @@ function updateFinReadout(built, ms) {
       help.push(t('The sway braces stand edge-on against the tall sides and are tied on '
         + 'by tines all the way up, so the top can’t drift or wobble as it prints.'));
       if (sw.skipped) {
-        help.push(tn('{n} brace spot was blocked by the part itself. Switch to Draw and click an upright side to place one by hand.',
-                     '{n} brace spots were blocked by the part itself. Switch to Draw and click an upright side to place one by hand.', sw.skipped));
+        help.push(tn('{n} brace spot was blocked by the part or its supports. Switch to Draw and click an upright side to place one by hand.',
+                     '{n} brace spots were blocked by the part or its supports. Switch to Draw and click an upright side to place one by hand.', sw.skipped));
       }
     }
   }
