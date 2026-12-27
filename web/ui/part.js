@@ -15,7 +15,8 @@ import { anglesFromQuat, quatFromAngles, samePose } from '../poseangles.js';
 import { el } from './dom.js';
 import { scene, controls, frame, clip, MODEL, requestRender } from './scene.js';
 import { setSection, followPart } from './section.js';
-import { showToolbar, openBadge } from './toolbar.js';
+import { showToolbar } from './toolbar.js';
+import { orientChip, syncOrientChip } from './orientchip.js';
 import { removeMode, cancelRemove, resetRemovals } from './remove.js';
 import { poseKeepOut, resetKeep } from './keepout.js';
 import { pageBareMask, resetBare } from './leavebare.js';
@@ -403,13 +404,9 @@ export function paintOverhangs(res = lastResult) {
       { n: dropped, area: MIN_REGION_AREA });
     const actions = document.createElement('div');
     actions.className = 'fin-actions';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn sm action-chip';
-    btn.textContent = t('Find better orientation');
-    btn.addEventListener('click', () => openBadge('suggest-badge'));
-    actions.append(btn);
+    actions.append(orientChip());
     warn.replaceChildren(msg, actions);
+    syncOrientChip();
   } else {
     warn.replaceChildren();
   }

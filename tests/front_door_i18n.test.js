@@ -36,7 +36,7 @@ const KEYS = {
     "Show red cones",
     "Try Full coverage",
   ],
-  "web/ui/part.js": [
+  "web/ui/orientchip.js": [
     "Find better orientation",
   ],
   "web/ui/suggestnote.js": [

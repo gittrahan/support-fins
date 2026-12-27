@@ -189,6 +189,9 @@ first version added a squat wall 1.6 mm from the one main builds (review).
 - a **wedge foot** never runs under the part it braces (fails on the old foot,
   which crossed a cube's edge).
 
+**`sentences.test.js`** -- the panel's notes join as sentences: a capital first, one full stop
+last, whichever way each message was written, in every language.
+
 **`suggest_note.test.js`** -- the line above the Suggest rows is about the row picked, or the
 best pose by name when none is; no weight before it is measured.
 
