@@ -145,13 +145,19 @@ function withoutT(src) {
   return src;
 }
 
+/** Does this expression say words of its own? A t() call's don't count, nor a compared string's. */
+const saysWords = (expr) => (withoutT(expr).replace(/[!=]==?\s*(?:'[^']*'|"[^"]*")/g, '').match(/'[^']*'|"[^"]*"|`[^`]*`/g) ?? [])
+  .some((s) => (s[0] === '`' ? templateSays(s.slice(1, -1)) : WORDS.test(s)));
+/** The same for a template's text: outside its ${values}, or in one of them. */
+const templateSays = (s) => WORDS.test(s.replace(/\$\{[^}]*}/g, '')) || [...s.matchAll(/\$\{([^}]*)}/g)].some((m) => saysWords(m[1]));
+
 /** The aria-labels a script sets to words of its own, not through t(): [the expression, its index]. */
 export function* bareLabels(src) {
   for (const m of src.matchAll(/setAttribute\(\s*['"]aria-label['"]\s*,|\.ariaLabel\s*=(?!=)/g)) {
     const i = m.index + m[0].length, expr = src.slice(i, readArgs(src, i, true).i).trim();
-    if (withoutT(expr).match(/'[^']*'|"[^"]*"|`[^`]*`/g)?.some((s) => WORDS.test(s.replace(/\$\{[^}]*}/g, '')))) yield [expr, m.index];
+    if (saysWords(expr)) yield [expr, m.index];
   }
-  for (const m of src.matchAll(/aria-label="([^"]*)"/g)) if (WORDS.test(m[1].replace(/\$\{[^}]*}/g, ''))) yield [m[1], m.index];
+  for (const m of src.matchAll(/aria-label=(?:"([^"]*)"|'((?:[^'$]|\$\{[^}]*}|\$)*)')/g)) if (templateSays(m[1] ?? m[2])) yield [m[1] ?? m[2], m.index];
 }
 
 /** The aria-labels that stay English in every language: [{ label, where }]. */

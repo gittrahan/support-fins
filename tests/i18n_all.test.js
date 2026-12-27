@@ -62,6 +62,10 @@ Deno.test('i18n: a label a script sets without t() is caught', () => {
   assertEquals(caught(`a.setAttribute('aria-label', 'Close');`), 1);
   assertEquals(caught(`a.ariaLabel = on ? t('Hide') : 'Show';`), 1);
   assertEquals(caught('a.innerHTML = `<button aria-label="Close">×</button>`;'), 1);
+  assertEquals(caught('a.innerHTML = `<b aria-label="${on ? \'Hide\' : \'Show\'}">`;'), 1);
+  assertEquals(caught(`a.innerHTML = "<b aria-label='Close'>";`), 1);
+  assertEquals(caught('a.innerHTML = `<b aria-label="${t(\'Close\')}">`;'), 0);
+  assertEquals(caught(`a.ariaLabel = mode === 'on' ? t('Hide') : t('Show');`), 0);
   assertEquals(caught(`a.setAttribute('aria-label', t('Close')); a.title = a.ariaLabel = t('Plate {n}', { n }); a.ariaLabel = b.title;`), 0);
   assertEquals(caught('a.innerHTML = `<button aria-label="${esc(name)}">×</button>`;'), 0);
 });
