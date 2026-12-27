@@ -1055,7 +1055,10 @@ export function buildSwayBraces(topo, result, rot, opts = {}) {
                               { ...opts, crossClear: areas ? ((ok) => (t) => ok(t) && !trisInAreas(t, areas))(armClear(ribs, walls)) : armClear(ribs, walls) });
         if (r.ok && areas && trisInAreas(r.tris, areas)) { barred = true; continue; }
         if (!r.ok || clashes(r, ribs)) continue;
-        if (swayClashesWall(r, walls)) { crowded = true; continue; }
+        // `avoid.clear` measures the solids, where a caller has them. Centre lines alone let
+        // a brace through a fin's cross rib or wide foot, and a fin on the far side of a
+        // thin plate cost the near side its brace.
+        if (opts.avoid?.clear ? !opts.avoid.clear(r.tris) : swayClashesWall(r, walls)) { crowded = true; continue; }
         placed = r;
         break;
       }

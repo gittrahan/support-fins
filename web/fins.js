@@ -33,6 +33,7 @@
  *   heldtines.js a built wall's tines held out of the tine capture until the pass keeps it
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
  *   swayroom.js   Sway on: which brace feet the traced fins stop short of, and which give way
+ *   apart.js      do two supports stand apart: exact, on their triangles
  *   gussetpick.js Auto gussets: with or without them, whichever is better on the finished mesh
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
  *   downhill.js   downhill walls kept only if the whole build is no worse (#25)
@@ -46,6 +47,7 @@ import { floatingPieces } from './pieces.js';
 import { findWallPatches } from './planes.js';
 import { BRACE, buildProps, crestOn, crestPart, noProps, PROP } from './prop.js';
 import { buildSwayBraces } from './sway.js';
+import { amongFins } from './fins/swayroom.js';
 import { CUT, CUTOUT_PATTERNS } from './cutout.js';
 import { FIN, laysTraced } from './fins/config.js';
 import { buildPad, PAD } from './fins/pad.js';
@@ -372,9 +374,9 @@ function buildFinsAndBraces(topo, result, rot, opts = {}) {
   // Braces run LAST, so everything this mode placed is already on the plate: hand
   // the props' and wedges' centrelines over as things to stand clear of. Fused to
   // one of those, a brace is no longer a piece that snaps off by itself.
-  const walls = (built.fins ?? []).map((f) => f.line).filter((l) => Array.isArray(l) && l.length);
   const sw = buildSwayBraces(topo, result, rot,
-    { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines, layerHeight: opts.layerHeight, iface: PROP.iface, avoid: { walls },
+    { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines, layerHeight: opts.layerHeight, iface: PROP.iface,
+      avoid: amongFins(built),
       tineContactOffset: opts.sway.tineContactOffset ?? PROP.tineContactOffset, areas: opts.areas,
       // "Brace tall walls" cross-ribs a brace over its start height, exactly as it
       // does the drawn walls. The page sends the threshold through swayOpts (it is

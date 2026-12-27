@@ -5,11 +5,9 @@
  * through a gusset prints as one piece with it and doesn't break away. On a bracket
  * they save most of the plastic; on many shapes they only add to the walls.
  */
-import { solidClearance } from '../inside.js';
-import { buildTopology } from '../overhangs.js';
 import { PROP } from '../prop/config.js';
+import { apartFrom } from './apart.js';
 
-const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1], ORIGIN = { x: 0, y: 0, z: 0 };
 const BARE_SLACK = 0.5;   // mm2 more bare overhang that still counts as "no more"
 
 function meshVolume(tris) {
@@ -32,11 +30,7 @@ export function gussetsStandClear(built) {
     const to = f.kind === 'gusset' ? own : others;
     for (const [a, b] of f.triRanges) for (let i = a; i < b; i++) to.push(built.triangles[i]);
   }
-  if (!own.length || !others.length) return true;
-  const array = new Float32Array(own.length * 3);
-  own.forEach((p, i) => { array[3 * i] = p[0]; array[3 * i + 1] = p[1]; array[3 * i + 2] = p[2]; });
-  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array } : null) });
-  return !solidClearance(topo, IDENTITY, ORIGIN, others, PROP.sideClear - 0.01, true);
+  return apartFrom(own, PROP.sideClear - 0.01)(others);
 }
 
 /** `build(opts)` builds the pose; returns the build to use. `measureBare`: both report

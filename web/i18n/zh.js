@@ -665,7 +665,7 @@ export default {
   "plus {n} walls you added by hand": { other: "另有你手动添加的 {n} 堵墙" },
   "{n} drawn walls couldn’t attach here{reason}": { other: "有 {n} 堵手绘墙无法附着在此处{reason}" },
   "The sway braces stand edge-on against the tall sides and are tied on by tines all the way up, so the top can’t drift or wobble as it prints.": "防晃撑侧向贴住高瘦零件的直立面，并沿全高用齿连接，打印时顶部不会漂移或晃动。",
-  "{n} brace spots were blocked by the part itself. Switch to Draw and click an upright side to place one by hand.": { other: "有 {n} 处防晃撑位置被零件本体挡住。请切换到「绘制」，点击一个直立面手动放置。" },
+  "{n} brace spots were blocked by the part or its supports. Switch to Draw and click an upright side to place one by hand.": { other: "有 {n} 处防晃撑位置被零件或其支撑挡住。请切换到「绘制」，点击一个直立面手动放置。" },
   "Source code on GitHub. Runs entirely in your browser; no file ever leaves your machine.": "源代码在 GitHub 上。完全在你的浏览器中运行；任何文件都不会离开你的电脑。",
   "Undo (⌘/Ctrl+Z)": "撤销（⌘/Ctrl+Z）",
   "Redo (⇧⌘/Ctrl+Shift+Z)": "重做（⇧⌘/Ctrl+Shift+Z）",

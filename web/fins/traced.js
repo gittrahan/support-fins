@@ -55,7 +55,7 @@ import { footReach, trisInAreas } from './keepout.js';
 import { bareByRegion, bareMeasure, FILL, fillReach, nearKeepOut } from './fill.js';
 import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.js';
 import { buildSwayBraces } from '../sway.js';
-import { withSwayRoom } from './swayroom.js';
+import { amongFins, withSwayRoom } from './swayroom.js';
 import { insidePart } from '../inside.js';
 import { rimRuns } from './rimfins.js';
 import { acrossBridge } from './levelhead.js';
@@ -967,9 +967,9 @@ export function tracedBuild(topo, result, rot, opts, { base, pitch, withFill }) 
   if (!opts.sway?.on) return build();
   // Sway on: where the braces will stand, before any fin takes their columns (they are
   // built last, in fins.js, against the walls placed here)
-  const { ribs } = buildSwayBraces(topo, result, rot, { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines,
-    layerHeight: opts.layerHeight, areas: opts.areas, avoid: { walls: [] } });
-  return withSwayRoom(topo, result, rot, opts, ribs, build);
+  const braces = (avoid) => buildSwayBraces(topo, result, rot, { roundFeet: FIN.roundFeet, ...opts.sway, tines: opts.tines,
+    layerHeight: opts.layerHeight, areas: opts.areas, avoid });
+  return withSwayRoom(topo, result, rot, opts, braces({ walls: [] }).ribs, build, (built) => braces(amongFins(built)).count);
 }
 
 function tracedOnce(topo, result, rot, opts, { base, pitch, withFill, swayKeepOut }) {
