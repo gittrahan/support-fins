@@ -1,8 +1,8 @@
-// Project mode's half of write.js strandedFrom (#476): which of an object's fins
+// A kept project's half of write.js strandedFrom (#476): which of an object's fins
 // can stand as their own "<name> supports" object, and which have to become a
 // part of the model. The rule and the split are the site's; this only puts the
 // engine's triangles in print space first.
-import { strandedFrom, splitMaterialAt, negativesReach, PLATE_Z } from '../../web/threemf.js';
+import { strandedFrom, splitMaterialAt, negativesReach, PLATE_Z } from './write.js';
 
 /** One role of `extras` from readThreeMFParts, as negativesReach reads it. */
 const soup = (flat) => Array.from({ length: flat.length / 3 }, (_, i) => [flat[3 * i], flat[3 * i + 1], flat[3 * i + 2]]);

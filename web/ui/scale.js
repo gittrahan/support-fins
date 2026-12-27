@@ -100,14 +100,15 @@ function setScale(m) {
   if (!part || m.every((v, i) => v === L[i])) { render(); return; }
   const g = part.geometry;
   if (!base) {
-    const { centre, slicer } = g.userData;
+    const { centre, slicer, project } = g.userData;
     // as modelled: a counterbore's steps (ui/counterbores.js) are cut again after
-    base = { pos: modelledPositions(part).slice(), centre, slicer, colors: modelledColors(part) };
+    base = { pos: modelledPositions(part).slice(), centre, slicer, project, colors: modelledColors(part) };
   }
   const c = base.centre;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(scaleAbout(base.pos, m, [0, 0, 0], c), 3));
   if (base.colors) geometry.userData.colors = base.colors;
+  if (base.project) geometry.userData.project = base.project;
   if (base.slicer) {
     const sl = base.slicer;
     geometry.userData.slicer = {

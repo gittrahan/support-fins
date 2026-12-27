@@ -498,6 +498,7 @@ export function readThreeMFParts(parts, { buildIndex = null, doublePrecision = f
     const { col } = main;
     const rootObj = root.objects.get(item.objectid);
     objects.push({
+      buildIndex: index,             // its place in <build>, as a kept project edits it (project.js)
       name: names.get(item.objectid) || (rootObj && rootObj.name) || `Object ${objects.length + 1}`,
       positions,
       tris: positions.length / 9,

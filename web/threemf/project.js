@@ -1,175 +1,94 @@
 /**
- * Browser-native Bambu Studio / OrcaSlicer / MakerWorld project 3MF helpers.
- *
- * Pure ES module (zero Node imports, zero DOM): reads print profile metadata
- * from `Metadata/project_settings.config` and exports a preserved project 3MF
- * that keeps thumbnails, AMS painting, plate configs, and printer/filament
- * settings intact while adding Support Fins geometry and disabling native
- * slicer supports.
+ * "3MF (Keep project)": the fins put into the slicer project the part came from
+ * (Bambu Studio, OrcaSlicer, a MakerWorld download), so its plates, colours and
+ * profiles stay. Pure: bytes in, bytes out. The writing is the command line's
+ * --preserve-project (projectwrite.js); this decides whether the page can use it
+ * for the object the user picked, and gives it the fins on screen.
  */
+import { zipDeflate } from '../zip.js';
+import { ProjectZip } from './projectzip.js';
+import { children, metadata } from './projectxml.js';
+import {
+  checkItem, CONFIG, filament, inverse, MARKER, matrix, printsByObject, ProjectEdit, readProject, ROOT, SETTINGS, SUPPORTS,
+} from './projectwrite.js';
+import { negativesReach, PLATE_Z } from './write.js';
+import { strandProject } from './projectstranded.js';
 
-import { unzip, zipDeflate } from '../zip.js';
-import { meshXML } from './write.js';
-
-const PROJECT_SETTINGS = 'Metadata/project_settings.config';
-const ROOT_MODEL = '3D/3dmodel.model';
-
-const dec = new TextDecoder();
-const enc = new TextEncoder();
-
-const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-
-function posNum(v) {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) && n > 0 ? n : null;
+/**
+ * Can the object at build position `index` (readThreeMF's buildIndex) of this file
+ * take fins in place? null when the file is no slicer project; else { why }, null
+ * when it can or: 'several' (no index: objects merged into one part), 'finned' (it has our fins already), 'copies' (one object placed
+ * several times), 'cutters' (prints by object, where the fins join the model and its
+ * negative parts would cut them), 'other' (a layout this can't edit).
+ */
+export async function projectTarget(bytes, index) {
+  let zip;
+  try { zip = new ProjectZip(bytes); } catch { return null; }
+  if (![ROOT, CONFIG, SETTINGS].every((n) => zip.entries.has(n))) return null;
+  if (zip.entries.has(MARKER) || zip.entries.has(SUPPORTS)) return { why: 'finned' };
+  if (index == null) return { why: 'several' };
+  try {
+    const project = await readProject(zip), o = project.items[index];
+    if (project.occurrences.get(o.id) > 1) return { why: 'copies' };
+    checkItem(project, o);
+    inverse(matrix(o.item.attrs.transform));
+    new ProjectEdit(zip, project);              // ids and namespaces it can add to
+    const cutters = children(o.config, 'part').some((p) => p.attrs.subtype === 'negative_part');
+    return { why: cutters && printsByObject(project, o) ? 'cutters' : null };
+  } catch { return { why: 'other' }; }
 }
 
-function firstPosNum(v) {
-  if (Array.isArray(v)) {
-    for (const item of v) {
-      const n = posNum(item);
-      if (n !== null) return n;
-    }
-    return null;
-  }
-  return posNum(v);
+/** Does the object start above the plate in its file? The page seats it, so its fins
+ *  would stand on a plate that is further down. */
+export const floats = (offset, centre) => centre[2] - offset.z > PLATE_Z;
+
+/** The project's own filament slot for the object, or its first part's. */
+function slotOf(project, o) {
+  try { return filament(project.settings, o.config); } catch { /* several, or none named */ }
+  return children(o.config, 'part').map((p) => +metadata(p).extruder).find((n) => n > 0) ?? 1;
 }
 
 /**
- * Inspect a 3MF package (raw bytes or an already-unzipped `Map<string, Uint8Array>`)
- * for Bambu Studio / OrcaSlicer project settings.
- * Returns `null` if the archive is not a Bambu/Orca project or its settings JSON
- * cannot be parsed.
+ * The project with fins for the object at build position `index`, the slicer's own
+ * supports off for that object alone.
+ *
+ * `parts`: the fins, [{ triangles, role?, vertexIds? }], in print space, which is the
+ * file's own frame less `centre` plus `offset` (the part must be as the file has it:
+ * not turned, not resized). `negatives`: the object's negative parts, flat in the
+ * file's frame.
+ * @returns { blob, joined, apart }: `joined` 'all' (the plate prints by object) or
+ *   'some' when fins are a part of the model, so their tines fuse to it; `apart` when
+ *   fins no slicer takes as an object of their own had to stay one
  */
-export async function readProjectInfo(bytes) {
-  const parts = bytes instanceof Map
-    ? bytes
-    : await unzip(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
-  const raw = parts.get(PROJECT_SETTINGS);
-  if (!raw) return null;
-
-  let cfg;
-  try {
-    const text = typeof raw === 'string' ? raw : dec.decode(raw);
-    cfg = JSON.parse(text);
-  } catch {
-    return null;
+export async function keepProject(bytes, { index, parts, offset, centre = [0, 0, 0], negatives = [] }) {
+  const zip = new ProjectZip(bytes), project = await readProject(zip), edit = new ProjectEdit(zip, project);
+  const item = project.items[index];
+  checkItem(project, item);
+  const p = { ...item, transform: matrix(item.item.attrs.transform), slot: slotOf(project, item) };
+  const d = [centre[0] - offset.x, centre[1] - offset.y, centre[2] - offset.z];
+  const world = parts.filter((m) => m.triangles.length).map((m) => ({ ...m, filament: p.slot,
+    triangles: m.triangles.map((q) => [q[0] + d[0], q[1] + d[1], q[2] + d[2]]) }));
+  if (!world.length) throw new Error('no fins to add');
+  const byObject = printsByObject(project, p), own = edit.begin();
+  // the user can give each named part its own filament in the slicer
+  const options = { pinFeatures: false };
+  let joined = null, apart = false;
+  if (byObject) {
+    if (negatives.length && negativesReach(negatives.map((n) => ({ kind: 'negative', tris: triples(n) })), world.flatMap((m) => m.triangles))) {
+      throw new Error('a negative part of this object would cut the fins');
+    }
+    edit.joinPart(own, p, world, { ...options, onPart: true });
+    joined = 'all';
+  } else {
+    const split = await strandProject(world, { z: -d[2] }, () => negatives);
+    if (split.own.length) edit.standAlone(own, p, split.own, options);
+    if (split.onPart.length) { edit.joinPart(own, p, split.onPart, { ...options, onPart: true }); joined = 'some'; }
+    apart = !!split.refused;
   }
-  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return null;
-
-  const nozzle = firstPosNum(cfg.nozzle_diameter);
-  const layerHeight = firstPosNum(cfg.layer_height);
-  const firstLayer = firstPosNum(cfg.initial_layer_print_height);
-  const enableSupport = cfg.enable_support === '1' || cfg.enable_support === 1 || cfg.enable_support === true;
-  const printerModel = (typeof cfg.printer_model === 'string' && cfg.printer_model)
-    || (typeof cfg.printer_settings_id === 'string' && cfg.printer_settings_id)
-    || null;
-  const filamentTypes = Array.isArray(cfg.filament_type)
-    ? cfg.filament_type.filter((s) => typeof s === 'string' && s)
-    : [];
-
-  return {
-    nozzle,
-    layerHeight,
-    firstLayer,
-    enableSupport,
-    printerModel,
-    filamentTypes,
-    isBambuOrOrca: true,
-  };
+  edit.nativeSupportsOff(own, p);
+  edit.commit(own, p);
+  const changes = await edit.changes({ version: 1, needsReslice: true, objects: [{ number: p.number, id: p.id, name: p.name, plate: p.plate }] });
+  return { blob: await zip.patch(changes, zipDeflate), joined, apart };
 }
 
-/**
- * Inject Support Fins geometry back into an original Bambu/Orca project 3MF,
- * preserving every other entry verbatim (thumbnails, AMS paint, plates,
- * model_settings.config, etc.) and optionally disabling native slicer supports.
- *
- * `finTris` are in Support Fins print space (`p_app = p_file - centre + offset`
- * when unrotated) and are transformed back into the original 3MF's world print
- * space (`p_file = p_app - offset + centre`).
- *
- * @returns Promise<Blob>  a .3mf package (`type: 'model/3mf'`)
- */
-export async function exportPreservedProject(
-  origBytes,
-  {
-    finTris = [],
-    partName = 'part',
-    offset = { x: 0, y: 0, z: 0 },
-    centre = [0, 0, 0],
-    disableNativeSupports = true,
-  } = {},
-) {
-  const parts = await unzip(origBytes instanceof ArrayBuffer ? new Uint8Array(origBytes) : origBytes);
-  if (!parts.has(PROJECT_SETTINGS)) {
-    throw new Error(`Missing ${PROJECT_SETTINGS}: not a Bambu/Orca project 3MF.`);
-  }
-  if (!parts.has(ROOT_MODEL)) {
-    throw new Error(`Missing ${ROOT_MODEL}: invalid 3MF archive.`);
-  }
-
-  let cfg;
-  try {
-    cfg = JSON.parse(dec.decode(parts.get(PROJECT_SETTINGS)));
-  } catch (err) {
-    throw new Error(`Invalid JSON in ${PROJECT_SETTINGS}: ${err.message}`);
-  }
-  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
-    throw new Error(`Invalid project settings object in ${PROJECT_SETTINGS}.`);
-  }
-  if (disableNativeSupports) {
-    cfg.enable_support = '0';
-  }
-  parts.set(PROJECT_SETTINGS, enc.encode(JSON.stringify(cfg, null, 4)));
-
-  const ox = offset?.x ?? 0;
-  const oy = offset?.y ?? 0;
-  const oz = offset?.z ?? 0;
-  const cx = centre?.[0] ?? 0;
-  const cy = centre?.[1] ?? 0;
-  const cz = centre?.[2] ?? 0;
-
-  const placedFinTris = (finTris ?? []).map((p) => [
-    p[0] - ox + cx,
-    p[1] - oy + cy,
-    p[2] - oz + cz,
-  ]);
-
-  if (placedFinTris.length > 0) {
-    let modelXml = dec.decode(parts.get(ROOT_MODEL));
-    let maxId = 0;
-    for (const m of modelXml.matchAll(/<(?:object|basematerials)\b[^>]*\bid="(\d+)"/g)) {
-      const id = Number(m[1]);
-      if (Number.isSafeInteger(id) && id > maxId) maxId = id;
-    }
-    const newId = maxId + 1;
-    const objXml = `<object id="${newId}" type="model" name="${esc(partName)} supports">${meshXML(placedFinTris)}</object>`;
-    const itemXml = `<item objectid="${newId}" printable="1"/>`;
-
-    const resClose = modelXml.lastIndexOf('</resources>');
-    if (resClose < 0) {
-      throw new Error(`Invalid ${ROOT_MODEL}: missing </resources>.`);
-    }
-    modelXml = modelXml.slice(0, resClose) + objXml + modelXml.slice(resClose);
-
-    const buildClose = modelXml.lastIndexOf('</build>');
-    if (buildClose >= 0) {
-      modelXml = modelXml.slice(0, buildClose) + itemXml + modelXml.slice(buildClose);
-    } else {
-      const selfBuild = modelXml.match(/<build\s*\/>/);
-      if (!selfBuild) {
-        throw new Error(`Invalid ${ROOT_MODEL}: missing </build>.`);
-      }
-      const idx = selfBuild.index;
-      modelXml = modelXml.slice(0, idx) + `<build>${itemXml}</build>` + modelXml.slice(idx + selfBuild[0].length);
-    }
-
-    parts.set(ROOT_MODEL, enc.encode(modelXml));
-  }
-
-  const entries = [];
-  for (const [name, data] of parts.entries()) entries.push({ name, data });
-  const zipBlob = await zipDeflate(entries);
-  return new Blob([zipBlob], { type: 'model/3mf' });
-}
+const triples = (flat) => Array.from({ length: flat.length / 3 }, (_, i) => [flat[3 * i], flat[3 * i + 1], flat[3 * i + 2]]);
