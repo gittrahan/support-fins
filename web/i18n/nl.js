@@ -581,7 +581,7 @@ export default {
 	"Round FDM support foot corners inside the existing clearance envelope. Off keeps the original feet. Rounding reduces plate contact area; check the first layers in your slicer and print-test before using it for tall parts.": "Rond de hoeken van FDM-steunvoeten af binnen de bestaande vrije ruimte. Uit houdt de oorspronkelijke voeten. Afronden verkleint het contactvlak met het printbed; controleer de eerste lagen in je slicer en doe een proefprint voordat je het voor hoge onderdelen gebruikt.",
 	// Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
 	"Brace walls above": "Wanden verstevigen vanaf",
-	"Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "Wanden hoger dan deze hoogte krijgen ribben aan beide zijden. Minimaal 5 cm, standaard 10 cm.",
+	"Walls taller than this height get face ribs. 50 mm or more; default 100 mm.": "Wanden hoger dan deze hoogte krijgen ribben aan beide zijden. Minimaal 50 mm, standaard 100 mm.",
 	"Wavy fins": "Golvende vinnen",
 	"{n} wavy": "{n} golvend",
 	"Bend straight fins into a gentle wave below the tip, like corrugated card, so tall ones sway less as they print, for about 5% more plastic. The top edge that holds the part stays straight. Fins that are short, low, already curved or in a tight spot stay flat.": "Buigt rechte vinnen onder de punt tot een zachte golf, zoals golfkarton, zodat hoge vinnen minder wiebelen tijdens het printen, voor ongeveer 5% meer materiaal. De bovenrand die het onderdeel draagt blijft recht. Vinnen die kort, laag of al gebogen zijn of krap staan, blijven vlak.",

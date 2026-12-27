@@ -690,7 +690,7 @@ export default {
   "no supports on the part": "零件上不放支撑",
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "加固起始高度",
-  "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "超过此高度的墙会在两面添加加固肋。至少 5 cm，默认 10 cm。",
+  "Walls taller than this height get face ribs. 50 mm or more; default 100 mm.": "超过此高度的墙会在两面添加加固肋。至少 50 mm，默认 100 mm。",
   "Wavy fins": "波浪鳍片",
   "{n} wavy": "{n} 片波浪形",
   "Bend straight fins into a gentle wave below the tip, like corrugated card, so tall ones sway less as they print, for about 5% more plastic. The top edge that holds the part stays straight. Fins that are short, low, already curved or in a tight spot stay flat.": "把直鳍片在尖端以下弯成平缓的波浪形，像瓦楞纸板一样，让高鳍片打印时少晃动，塑料约多用 5%。托住零件的顶边保持笔直。较短、较矮、本身已弯曲或位置狭窄的鳍片保持平直。",

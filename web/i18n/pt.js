@@ -648,7 +648,7 @@ export default {
   "Round FDM support foot corners inside the existing clearance envelope. Off keeps the original feet. Rounding reduces plate contact area; check the first layers in your slicer and print-test before using it for tall parts.": "Arredonda os cantos dos pés de suporte FDM dentro da folga existente. Desligado mantém os pés originais. Arredondar reduz a área de contato com a mesa; confira as primeiras camadas no fatiador e faça uma impressão de teste antes de usar em peças altas.",
   // Sway braces: hover preview, cross ribs, tall-wall rib height (#318)
   "Brace walls above": "Reforçar paredes acima de",
-  "Walls taller than this height get face ribs. 5 cm or more; default 10 cm.": "Paredes mais altas que isso ganham nervuras nas duas faces. 5 cm ou mais; padrão 10 cm.",
+  "Walls taller than this height get face ribs. 50 mm or more; default 100 mm.": "Paredes mais altas que isso ganham nervuras nas duas faces. 50 mm ou mais; padrão 100 mm.",
   "Wavy fins": "Aletas onduladas",
   "{n} wavy": "{n} onduladas",
   "Bend straight fins into a gentle wave below the tip, like corrugated card, so tall ones sway less as they print, for about 5% more plastic. The top edge that holds the part stays straight. Fins that are short, low, already curved or in a tight spot stay flat.": "Curva as aletas retas em uma onda suave abaixo da ponta, como papelão ondulado, para que as altas balancem menos durante a impressão, com cerca de 5% mais plástico. A borda superior que segura a peça continua reta. Aletas curtas, baixas, já curvas ou em lugares apertados continuam planas.",
