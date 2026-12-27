@@ -32,6 +32,7 @@
  *   keepout.js    Keep out: areas of the plate (opts.keepOut) no support stands in
  *   heldtines.js a built wall's tines held out of the tine capture until the pass keeps it
  *   fill.js       Full coverage: Draw-built walls under the red Auto left bare
+ *   gussetpick.js Auto gussets: with or without them, whichever is better on the finished mesh
  *   tall.js       face ribs on walls over BRACE.tallH, last, around everything placed
  *   downhill.js   downhill walls kept only if the whole build is no worse (#25)
  *   rimfins.js    Full coverage's fins under the free edges traced fins leave hanging
@@ -58,6 +59,7 @@ import { judgeDownhill } from './fins/downhill.js';
 import { tracedBuild } from './fins/traced.js';
 import { automaticTargets, BARE, HOLE } from './fins/coverage.js';
 import { autoGussets } from './gusset.js';
+import { pickGussets } from './fins/gussetpick.js';
 import { bareMask, maskArea } from './fins/leavebare.js';
 import { dropInside, nearArea, seatedAreas } from './fins/keepout.js';
 import { bends, CURVED } from './prop/curved.js';
@@ -179,16 +181,9 @@ export function buildFins(topo, result, rot, opts = {}) {
   return withLevels(opts.levels, () => buildFinsLevelled(topo, result, rot, opts));
 }
 
-// Auto gussets (gusset.js autoGussets) only where they pay: the pose is built without
-// them too, and theirs is used when it takes less plastic and leaves no more bare. On a
-// bracket that is most of the plastic; on many shapes gussets add to the walls instead.
 function buildFinsLevelled(topo, result, rot, opts) {
-  if (!opts.autoGussets) return buildLevelled(topo, result, rot, opts);
-  const plain = buildLevelled(topo, result, rot, { ...opts, autoGussets: false });
-  if (opts.plateOnly || opts.mode === 'draw') return plain;
-  const gussets = buildLevelled(topo, result, rot, opts);
-  return gussets.fins.some((f) => f.kind === 'gusset') && gussets.volume < plain.volume
-    && (gussets.bare?.area ?? 0) <= (plain.bare?.area ?? 0) + 0.5 ? gussets : plain;
+  const build = (o) => buildLevelled(topo, result, rot, o);
+  return opts.autoGussets ? pickGussets(opts, build) : build(opts);
 }
 
 function buildLevelled(topo, result, rot, opts) {
@@ -235,7 +230,7 @@ function buildLevelled(topo, result, rot, opts) {
       ? { area: pre.area, total: pre.total } : bareArea(topo, result, rot, opts, built)), coverage };
   } else if (opts.mode === 'full' && built.fill) {
     // (a wall dropInside took held some of what the fill counted as held)
-    if (built.keptOut || opts.autoGussets) built.fill.unservedArea = bareArea(topo, result, rot, opts, built).area;
+    if (built.keptOut || opts.measureBare) built.fill.unservedArea = bareArea(topo, result, rot, opts, built).area;
     built.bare = { area: built.fill.unservedArea,
                    total: bareArea(topo, result, rot, opts, { fins: [] }).total, coverage };
   }

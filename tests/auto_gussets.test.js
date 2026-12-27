@@ -6,6 +6,8 @@
 
 import { assert, block, buildTopology, analyze, fins, isClosed, MODELS, readSTL, rotX, rotY } from './_util.js';
 
+import { gussetsStandClear, plasticOf } from '../web/fins/gussetpick.js';
+
 const { buildFins } = fins;
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -82,4 +84,37 @@ Deno.test('autoGussets: used only where it takes less plastic and leaves no more
     }
   }
   assert(used && unchanged, `covers both outcomes: ${used} used, ${unchanged} not`);
+});
+
+Deno.test('autoGussets: not used where an ordinary wall would run through a gusset', () => {
+  // the arm turns past the upright's end, where only plate walls reach
+  const pos = new Float32Array([...block(0, 30, 0, 8, 0, 60), ...block(0, 30, 8, 23, 54, 60), ...block(30, 45, 8, 23, 54, 60)]);
+  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: pos } : null) });
+  const res = analyze(topo, 45, IDENTITY), opts = { mode: 'auto', bedPad: true, layerHeight: 0.2 };
+  const plain = buildFins(topo, res, IDENTITY, opts), built = buildFins(topo, res, IDENTITY, { ...opts, autoGussets: true });
+  assert(!built.fins.some((f) => f.kind === 'gusset'), 'gussets used with walls through them');
+  assert(built.triangles.length === plain.triangles.length, 'not the ordinary fins');
+});
+
+Deno.test('autoGussets: a wall through a gusset is caught, one beside it is not', () => {
+  const at = (...b) => { const a = block(...b), v = []; for (let i = 0; i < a.length; i += 3) v.push([a[i], a[i + 1], a[i + 2]]); return v; };
+  const pair = (wall) => { const g = at(0, 1, 0, 20, 10, 40);
+    return { triangles: [...g, ...wall], fins: [{ kind: 'gusset', triRanges: [[0, g.length]] }, { kind: 'prop', triRanges: [[g.length, g.length + wall.length]] }] }; };
+  assert(!gussetsStandClear(pair(at(-10, 10, 9, 10, 0, 30))), 'a wall straight through');
+  assert(!gussetsStandClear(pair(at(1.1, 2, 0, 20, 0, 30))), 'a wall 0.1 mm away');
+  assert(gussetsStandClear(pair(at(1.5, 3, 0, 20, 0, 30))), 'a wall 0.5 mm away');
+});
+
+Deno.test('autoGussets: the plastic compared is the whole mesh, braces and pad included', () => {
+  const { topo, res } = bracket();
+  const opts = { mode: 'auto', bedPad: true, layerHeight: 0.2 };
+  const braced = buildFins(topo, res, IDENTITY, { ...opts, sway: { on: true } });
+  assert(braced.fins.some((f) => f.kind === 'sway'), 'no brace to count');
+  assert(plasticOf(braced) > braced.volume + 100, `braces not counted: ${plasticOf(braced).toFixed(0)} mm³, walls alone ${braced.volume.toFixed(0)}`);
+});
+
+Deno.test('autoGussets: the setting is undoable and saved with the part, off in older files', () => {
+  const read = (f) => Deno.readTextFileSync(new URL(`../web/ui/${f}`, import.meta.url));
+  assert(/FORM_IDS = \[[^\]]*'auto-gussets'/.test(read('history.js')), 'not among the undoable settings');
+  assert(read('session.js').includes("'auto-gussets': false"), 'an older file would keep the page\'s own choice');
 });

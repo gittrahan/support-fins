@@ -146,7 +146,7 @@ const formOf = (form) => (form && typeof form === 'object'
   // and before Long walls, tall-wall ribs, Curved walls and Bridge counterbores without them (the nozzle and the viewer's
   // settings stay as this browser has them, even from a file saved before they were left out)
     ? { 'side-clearance': '0.35', 'bottom-gap': '0.2', 'bottom-anchors': false,
-      'separate-tines': false, 'material-format': 'components', 'rounded-feet': false, 'wall-lines': '2', 'long-walls': false, 'tall-ribs': false, 'wavy-fins': false, 'curved-walls': false, 'separate-walls': false, 'step-bores': false,
+      'separate-tines': false, 'material-format': 'components', 'rounded-feet': false, 'wall-lines': '2', 'long-walls': false, 'auto-gussets': false, 'tall-ribs': false, 'wavy-fins': false, 'curved-walls': false, 'separate-walls': false, 'step-bores': false,
       'sway-cross-height': '50', 'tall-ribs-mm': '100', anchor: false, ...Object.fromEntries(Object.entries(withTallRibs(withGap(form)))
     .filter(([id, v]) => !VIEWER_IDS.has(id) && settable(id, v))) }
   : {});
