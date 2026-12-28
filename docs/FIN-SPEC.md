@@ -456,7 +456,10 @@ set the numbers.
 
 Printed once: a 25 × 20 × 35 mm upside-down L at default settings (2026-10-28) printed
 clean, the gusset holding the arm. The angle, gap and tine spacing are starting values,
-not tuned from a coupon. Under an upside-down L every other support hangs straight
+not tuned from a coupon. An upside-down L with four of Auto's gussets (Bambu Lab A1, 2026-12-28)
+didn't release: the side tines fused to the part. A gusset starts in mid-air, so unless another
+support fills the layers below it the export makes it a part of the model (`strandedFrom`), and on every side-tine layer the slicer draws the part's
+outer wall and the gusset as one loop. The status card warns about it. Under an upside-down L every other support hangs straight
 down to the plate, though the L's own upright is right there. A gusset stands off the
 upright instead: a vertical triangle square off the side, tined to it across a flank's clearance, its top
 the usual tip under the overhang, its underside climbing out from the side steeply
