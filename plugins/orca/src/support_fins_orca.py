@@ -61,6 +61,14 @@ try:  # numpy and mini-racer are installed by Orca from the PEP 723 header above
     import numpy as np
 except ImportError:  # pragma: no cover - surfaced to the user in execute()
     np = None
+try:
+    # np.unique imports numpy.ma on its first call, which was in the middle of the first
+    # slice, on the slicing worker and under Orca's permission checks. There it failed for a
+    # user on Linux ("cannot import name 'core' from partially initialized module
+    # 'numpy.ma'"), and every part went without fins. Loaded with the plugin instead.
+    import numpy.ma  # noqa: F401
+except Exception:   # the first slice tries again, and its notification says why
+    pass
 
 ENGINE_JS = "__FINS_ENGINE_JS__"   # replaced by build.py with the esbuild bundle
 CONFIG_PAGE = "__SF_CONFIG_PAGE__"   # replaced by build.py: src/config_page.html + config_page.js
