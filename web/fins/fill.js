@@ -292,27 +292,88 @@ const startsIn = (pts) => new Set(pts.filter((p) => p.length > 4).map((p) => p[4
  * separate overhang, held by its own wall on the part below.
  */
 function groupsOf(pts) {
-  const L = FILL.link, grid = new Map();
-  const key = (i, j) => i * 100003 + j;
-  pts.forEach((p, i) => {
-    const k = key(Math.floor(p[0] / L), Math.floor(p[1] / L));
-    let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(i);
-  });
-  const parent = pts.map((_, i) => i);
+  // Points sharing a box this wide and GROUP_Z tall are always linked (its diagonal is
+  // under FILL.link, and heights under a mm apart pass at any distance), so each box is
+  // joined whole and only box pairs still apart are tested, up to their first link.
+  // Point by point, stacked overhangs (an auger's flights) took minutes: every point
+  // met every flight above and below it. Which points link is unchanged, and so is the
+  // order: groups by first member, members ascending.
+  const L = FILL.link, W = L * 2 / 3, GROUP_Z = 1;
+  const span = Math.ceil(L / W), rise = Math.ceil((L + 1) / GROUP_Z);
+  const n = pts.length, parent = new Int32Array(n);
+  for (let i = 0; i < n; i++) parent[i] = i;
   const find = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-  pts.forEach((p, i) => {
-    const gi = Math.floor(p[0] / L), gj = Math.floor(p[1] / L);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      for (const j of grid.get(key(gi + di, gj + dj)) || []) {
-        if (j <= i) continue;
-        const q = pts[j], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
-        if (d <= L && Math.abs(p[2] - q[2]) <= d + 1) parent[find(i)] = find(j);
+  const linked = (p, q) => {
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    return d <= L && Math.abs(p[2] - q[2]) <= d + 1;
+  };
+  const columns = new Map(), key = (i, j) => i * 100003 + j;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], gi = Math.floor(p[0] / W), gj = Math.floor(p[1] / W), gk = Math.floor(p[2] / GROUP_Z);
+    const k = key(gi, gj);
+    let col = columns.get(k); if (!col) columns.set(k, (col = { gi, gj, boxes: new Map() }));
+    const box = col.boxes.get(gk);
+    if (box) { box.at.push(i); parent[find(i)] = find(box.at[0]); } else col.boxes.set(gk, { gk, at: [i] });
+  }
+  for (const col of columns.values()) col.list = [...col.boxes.values()].sort((p, q) => p.gk - q.gk);
+  const touch = (A, B) => {
+    for (const i of A) for (const j of B) if (linked(pts[i], pts[j])) return true;
+    return false;
+  };
+  for (const col of columns.values()) {
+    for (let di = 0; di <= span; di++) for (let dj = di ? -span : 0; dj <= span; dj++) {
+      const other = di || dj ? columns.get(key(col.gi + di, col.gj + dj)) : col;
+      if (!other) continue;
+      let from = 0;
+      for (const A of col.list) {
+        while (from < other.list.length && other.list[from].gk < A.gk - rise) from++;
+        for (let m = from; m < other.list.length && other.list[m].gk <= A.gk + rise; m++) {
+          const B = other.list[m], ra = find(A.at[0]), rb = find(B.at[0]);
+          if (ra !== rb && touch(A.at, B.at)) parent[ra] = rb;
+        }
       }
     }
-  });
+  }
   const by = new Map();
-  pts.forEach((_, i) => { const r = find(i); let g = by.get(r); if (!g) by.set(r, (g = [])); g.push(i); });
+  for (let i = 0; i < n; i++) { const r = find(i); const g = by.get(r); if (g) g.push(i); else by.set(r, [i]); }
   return [...by.values()];
+}
+
+/**
+ * `pts` in order across each of the FILL.dirs directions, sorted once: the fill asks
+ * for candidate lines hundreds of times over the same red, and sorting it again each
+ * time was most of a big part's wait. across(d, pts, group) is the group's
+ * { v: across-coordinate, i: index } in that order (ties by index, as a stable sort
+ * of an ascending group gives).
+ */
+function laneOrder(all) {
+  const N = all.length, id = new Map(all.map((p, k) => [p, k])), lanes = [];
+  const slot = new Int32Array(N).fill(-1);
+  const lane = (d, ux, uy) => {
+    if (lanes[d]) return lanes[d];
+    const v = new Float64Array(N);
+    for (let k = 0; k < N; k++) v[k] = -uy * all[k][0] + ux * all[k][1];
+    return (lanes[d] = { v, order: Int32Array.from(all.keys()).sort((a, b) => v[a] - v[b] || a - b) });
+  };
+  return (pts, group) => {
+    const n = group.length, ids = new Int32Array(n);
+    for (let k = 0; k < n; k++) ids[k] = id.get(pts[group[k]]);
+    const few = n * 8 < N;         // a small patch: sorting it is less than a walk over all
+    return (d, ux, uy) => {
+      const { v: V, order } = lane(d, ux, uy), v = new Float64Array(n), at = new Int32Array(n);
+      if (few) {
+        const by = Int32Array.from(ids.keys()).sort((a, b) => V[ids[a]] - V[ids[b]] || a - b);
+        for (let k = 0; k < n; k++) { v[k] = V[ids[by[k]]]; at[k] = group[by[k]]; }
+        return { v, i: at };
+      }
+      for (let k = 0; k < n; k++) slot[ids[k]] = group[k];
+      for (let k = 0, m = 0; k < N; k++) {
+        const o = order[k];
+        if (slot[o] >= 0) { v[m] = V[o]; at[m++] = slot[o]; slot[o] = -1; }
+      }
+      return { v, i: at };
+    };
+  };
 }
 
 /**
@@ -321,28 +382,29 @@ function groupsOf(pts) {
  * wider than `bridge` along the line, the heaviest run kept. Each is
  * { a, b, weight, aims } with a, b = [x, y, zHint] and `aims` the indices it serves.
  */
-function candidateLines(pts, group, R, bridge, narrow = false) {
+function candidateLines(pts, group, R, bridge, lanes, narrow = false) {
+  const ordered = lanes(pts, group);
   const dirs = [], narrowOut = [];
   for (let d = 0; d < FILL.dirs; d++) {
     const th = (Math.PI * d) / FILL.dirs, ux = Math.cos(th), uy = Math.sin(th);
     const axis = d === 0 || 2 * d === FILL.dirs;
     // slide a 2R window over the across-coordinate, heaviest window wins
-    const across = group.map((i) => [-uy * pts[i][0] + ux * pts[i][1], i]).sort((p, q) => p[0] - q[0]);
+    const across = ordered(d, ux, uy), { v: av, i: ai } = across;
     let best = -1, bestAt = 0, w = 0, lo = 0;
-    for (let hi = 0; hi < across.length; hi++) {
-      w += pts[across[hi][1]][3];
-      while (across[hi][0] - across[lo][0] > 2 * R) w -= pts[across[lo++][1]][3];
-      if (w > best) { best = w; bestAt = (across[lo][0] + across[hi][0]) / 2; }
+    for (let hi = 0; hi < av.length; hi++) {
+      w += pts[ai[hi]][3];
+      while (av[hi] - av[lo] > 2 * R) w -= pts[ai[lo++]][3];
+      if (w > best) { best = w; bestAt = (av[lo] + av[hi]) / 2; }
     }
     const line = (off) => lineAt(pts, across, ux, uy, off, R, bridge, axis);
     const c = line(bestAt);
     if (c) dirs.push({ c, line, bestAt });
     if (narrow) {
       const N = FILL.narrow; let nb = -1, nAt = 0; w = 0; lo = 0;
-      for (let hi = 0; hi < across.length; hi++) {
-        w += pts[across[hi][1]][3];
-        while (across[hi][0] - across[lo][0] > 2 * N) w -= pts[across[lo++][1]][3];
-        if (w > nb) { nb = w; nAt = (across[lo][0] + across[hi][0]) / 2; }
+      for (let hi = 0; hi < av.length; hi++) {
+        w += pts[ai[hi]][3];
+        while (av[hi] - av[lo] > 2 * N) w -= pts[ai[lo++]][3];
+        if (w > nb) { nb = w; nAt = (av[lo] + av[hi]) / 2; }
       }
       const v = lineAt(pts, across, ux, uy, nAt, N, bridge, axis);
       if (v) narrowOut.push(v);
@@ -367,8 +429,13 @@ function candidateLines(pts, group, R, bridge, narrow = false) {
 /** One candidate: the line along (ux, uy) at across-offset `off`, over the red within
  *  R of it, split at plan gaps over `bridge` with the heaviest run kept. */
 function lineAt(pts, across, ux, uy, off, R, bridge, axis) {
-  const band = across.filter(([v]) => Math.abs(v - off) <= R).map(([, i]) => [ux * pts[i][0] + uy * pts[i][1], i])
-    .sort((p, q) => p[0] - q[0]);
+  // (across is sorted, so the band is one stretch of it: search for its start)
+  const { v: av, i: ai } = across;
+  let at0 = 0;
+  for (let hi = av.length; at0 < hi;) { const m = (at0 + hi) >> 1; if (av[m] - off < -R) at0 = m + 1; else hi = m; }
+  const band = [];
+  for (let k = at0; k < av.length && av[k] - off <= R; k++) { const i = ai[k]; band.push([ux * pts[i][0] + uy * pts[i][1], i]); }
+  band.sort((p, q) => p[0] - q[0]);
   let run = null, cur = { from: 0, w: 0 };
   for (let k = 0; k < band.length; k++) {
     if (k > 0 && band[k][0] - band[k - 1][0] > bridge) cur = { from: k, w: 0 };
@@ -913,6 +980,9 @@ function fillOnce(topo, result, rot, opts, built) {
   // (not under fillRegions: Auto's curved-walls fill is about the red a curve won)
   const isl = opts.fillRegions ? [] : islandPoints(opts.islands ?? [], nearIsland);
   const pts = red;
+  // the order across each line direction, once for the red and once for the island starts
+  let redLanes = null, islLanes = null;
+  const lanesOf = (p) => (p.length > 4 ? (islLanes ??= laneOrder(isl)) : (redLanes ??= laneOrder(pts)));
   const triangles = [], props = [];
   const stats = { walls: 0, tries: 0, checks: 0, capped: false, refused: {}, startArea: red.reduce((s, p) => s + p[3], 0),
                   islands: startsIn(isl) };
@@ -1071,7 +1141,7 @@ function fillOnce(topo, result, rot, opts, built) {
     const lineR = (ix) => (ix.every((i) => live[i].length > 4) ? FILL.islandReach : R);
     if (!local) {
       for (const bridge of [FILL.bridge, 2 * FILL.sample]) {
-        const r = tryLines(candidateLines(live, g, lineR(g), bridge));
+        const r = tryLines(candidateLines(live, g, lineR(g), bridge, lanesOf(live[g[0]])));
         if (r !== null) return r;
       }
       return aims ?? g;
@@ -1087,7 +1157,7 @@ function fillOnce(topo, result, rot, opts, built) {
       partOk = !plateOnly;
       flangeOk = joinOk = !apart;
       // (one bridge: a patch is at most 2 x FILL.local across)
-      const r = tryLines(candidateLines(live, sub, lineR(sub), FILL.bridge, true));
+      const r = tryLines(candidateLines(live, sub, lineR(sub), FILL.bridge, lanesOf(live[sub[0]]), true));
       if (r === true || r === CAP) return r;
       for (const i of sub) dead.add(live[i]);
       const gone = new Set(sub);
