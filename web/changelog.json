@@ -807,6 +807,114 @@
           "text": "On phones and narrow windows, the Export menu now stays fully on screen."
         }
       ]
+    },
+    {
+      "version": "1.0.29",
+      "date": "2026-12-28",
+      "entries": [
+        {
+          "pr": 584,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "Home now zooms to fit your part, Hide findings returns to where you were, and adding a part shows the whole plate."
+        },
+        {
+          "pr": 585,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "The panel no longer says \"No supports needed\" above the supports it added: a part standing on an edge or a point now says why it needs them."
+        },
+        {
+          "pr": 586,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "The Calibrate and Plugins menus stay on screen in narrow windows and on small phones."
+        },
+        {
+          "pr": 587,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "Dutch, Arabic, German, Chinese and Portuguese now cover the messages, buttons and tooltips that still showed in English."
+        },
+        {
+          "pr": 589,
+          "date": "2026-12-26",
+          "check": "easy",
+          "text": "Suggest's green note now describes the pose you picked, so it no longer says \"no fins, 0 g\" about one that needs them."
+        },
+        {
+          "pr": 590,
+          "date": "2026-12-27",
+          "check": "easy",
+          "text": "Notes in the panel read as proper sentences, and the Find better orientation button no longer shows twice."
+        },
+        {
+          "pr": 588,
+          "date": "2026-12-27",
+          "check": "easy",
+          "text": "Open one object from a Bambu, Orca or MakerWorld project and you can export the whole project back with the fins added: \"3MF (Keep project)\" keeps its plates, colors and settings."
+        },
+        {
+          "pr": 591,
+          "date": "2026-12-27",
+          "check": "easy",
+          "text": "\"Brace walls above\" is now in mm, like every other size."
+        },
+        {
+          "pr": 592,
+          "date": "2026-12-27",
+          "check": "easy",
+          "text": "New option, Auto gussets (experimental, off by default): tall overhangs beside an upright side can be held by triangular fins off that side, when that takes less plastic than walls from the plate."
+        },
+        {
+          "pr": 594,
+          "date": "2026-12-27",
+          "check": "held",
+          "text": "Sway braces no longer push out the fins under an overhang: the fins come first, and braces stand where there is room."
+        },
+        {
+          "pr": 595,
+          "date": "2026-12-27",
+          "check": "easy",
+          "text": "Screen readers now say the buttons and fields in your language, not only in English."
+        },
+        {
+          "pr": 596,
+          "date": "2026-12-27",
+          "check": "easy",
+          "text": "When a wall or brace can't be built, the reason is now in your language even when it has numbers in it."
+        },
+        {
+          "pr": 597,
+          "date": "2026-12-28",
+          "check": "easy",
+          "text": "Long labels in the support options no longer run past the edge of the panel in German, Dutch and Portuguese."
+        },
+        {
+          "pr": 599,
+          "date": "2026-12-28",
+          "check": "easy",
+          "text": "The status card now starts with the grams and one plain line (fix this first, check before printing, fins placed, or no supports needed), with the other notes folded below."
+        },
+        {
+          "pr": 598,
+          "date": "2026-12-28",
+          "check": "easy",
+          "text": "OrcaSlicer projects open when an object's name has an apostrophe or an &. Before, the file was refused or that object was missing from the list."
+        },
+        {
+          "pr": 601,
+          "date": "2026-12-28",
+          "check": "easy",
+          "text": "The status card no longer stays on \"Fix this first\" after you turn on the bed pad for a part that balances on a point."
+        },
+        {
+          "pr": 603,
+          "date": "2026-12-28",
+          "check": "clean",
+          "text": "Gussets now come with a warning: in a test print their tines fused to the part and didn't come off clean, so try a small test print first."
+        }
+      ]
     }
   ],
   "unreleased": []

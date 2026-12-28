@@ -116,7 +116,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.28</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.29</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -1040,10 +1040,30 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <details class="whatsnew-fold">
-      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.28</span></summary>
+      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.29</span></summary>
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.28</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.29</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>Gussets now come with a warning: in a test print their tines fused to the part and didn't come off clean, so try a small test print first.</li>
+          <li>The status card no longer stays on &quot;Fix this first&quot; after you turn on the bed pad for a part that balances on a point.</li>
+          <li>OrcaSlicer projects open when an object's name has an apostrophe or an &amp;. Before, the file was refused or that object was missing from the list.</li>
+          <li>The status card now starts with the grams and one plain line (fix this first, check before printing, fins placed, or no supports needed), with the other notes folded below.</li>
+          <li>Long labels in the support options no longer run past the edge of the panel in German, Dutch and Portuguese.</li>
+          <li>When a wall or brace can't be built, the reason is now in your language even when it has numbers in it.</li>
+          <li>Screen readers now say the buttons and fields in your language, not only in English.</li>
+          <li>Sway braces no longer push out the fins under an overhang: the fins come first, and braces stand where there is room.</li>
+          <li>New option, Auto gussets (experimental, off by default): tall overhangs beside an upright side can be held by triangular fins off that side, when that takes less plastic than walls from the plate.</li>
+          <li>&quot;Brace walls above&quot; is now in mm, like every other size.</li>
+          <li>Open one object from a Bambu, Orca or MakerWorld project and you can export the whole project back with the fins added: &quot;3MF (Keep project)&quot; keeps its plates, colors and settings.</li>
+          <li>Notes in the panel read as proper sentences, and the Find better orientation button no longer shows twice.</li>
+          <li>Suggest's green note now describes the pose you picked, so it no longer says &quot;no fins, 0 g&quot; about one that needs them.</li>
+          <li>Dutch, Arabic, German, Chinese and Portuguese now cover the messages, buttons and tooltips that still showed in English.</li>
+          <li>The Calibrate and Plugins menus stay on screen in narrow windows and on small phones.</li>
+          <li>The panel no longer says &quot;No supports needed&quot; above the supports it added: a part standing on an edge or a point now says why it needs them.</li>
+          <li>Home now zooms to fit your part, Hide findings returns to where you were, and adding a part shows the whole plate.</li>
+        </ul>
+        <p class="rel">v1.0.28 <span>2026-12-26</span></p>
         <ul>
           <li>On phones and narrow windows, the Export menu now stays fully on screen.</li>
           <li>The smallest Paint brush places a fin with every dab; before, many dabs did nothing.</li>
