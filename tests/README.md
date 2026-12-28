@@ -343,6 +343,9 @@ adds nothing: a part on an edge or a point has no overhang but still gets a bed 
 often fins, and the note says that instead. The Fins row says "none needed", not "none
 possible", only for a part that sits flat with nothing blocked. Checked against real builds, and translated in every locale.
 
+**`verdict.test.js`** -- the status card's one-line verdict (`web/verdict.js`) is never greener than a
+message under it, and no message is lost: what isn't in view is counted in "3 more notes".
+
 **`menuplace.test.js`** -- the Export, Calibrate and Plugins menus slide back on screen
 where a wrapped bar would hang them off the left of the window, on opening and on a resize.
 

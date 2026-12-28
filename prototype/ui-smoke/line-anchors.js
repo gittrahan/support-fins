@@ -160,10 +160,10 @@ try {
       assertEquals(await mesh(),plain,`${mode}: fallback changed ordinary walls`);
       const count=await page.evaluate(()=>h.build.lastBuilt.anchorsSkipped);
       assert(count>0,`${mode}: missing skipped count`);
-      assert((await page.$eval('#s-fin-note',e=>e.textContent)).includes(`Line anchors skipped on ${count} wall`));
+      assert((await page.$eval('#status',e=>e.textContent)).includes(`Line anchors skipped on ${count} wall`));
       for(const lang of ['nl','de','pt','zh','ar']) {
         await page.evaluate(lang=>h.i18n.setLanguage(lang),lang);
-        const note=await page.$eval('#s-fin-note',e=>e.textContent);
+        const note=await page.$eval('#status',e=>e.textContent);
         assert(!note.includes('Line anchors skipped') && !note.includes('{n}'),`${lang}: untranslated count`);
       }
       await page.evaluate(()=>h.i18n.setLanguage('en'));
@@ -172,7 +172,7 @@ try {
         for(const f of h.build.lastBuilt.fins) removed.add(f.id);
         (await import('./ui/readout.js')).updateReadout(h.build.lastBuilt);
       });
-      assert(!(await page.$eval('#s-fin-note',e=>e.textContent)).includes('Line anchors skipped'), 'removed walls still counted');
+      assert(!(await page.$eval('#status',e=>e.textContent)).includes('Line anchors skipped'), 'removed walls still counted');
       await page.evaluate(async()=>(await import('./ui/remove.js')).removedIds.clear());
     }
     await change('fin-mode','draw');
@@ -185,7 +185,7 @@ try {
       return walls.drawnWalls.map(w=>({ok:w.ok,info:w.info}));
     });
     assert(drawn[0].ok && drawn[0].info.anchorsSkipped===1, JSON.stringify(drawn));
-    assert((await page.$eval('#s-fin-note',e=>e.textContent)).includes('Line anchors skipped on 1 wall'));
+    assert((await page.$eval('#status',e=>e.textContent)).includes('Line anchors skipped on 1 wall'));
     await context.close();
     console.log(`PASS ${inline ? 'inline' : 'worker'}: geometry, history, session, resin, fallback counts, removal and five locales`);
   }

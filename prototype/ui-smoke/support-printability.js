@@ -32,7 +32,7 @@ const load = (positions = soup) => page.evaluate((p) => {
 }, Array.from(positions));
 const snapshot = () => page.evaluate(() => ({
   support: h.build.builtRequest()?.built?.printability,
-  note: document.getElementById('s-fin-note').textContent,
+  note: ['s-fin-note', 's-fin-more'].map((id) => document.getElementById(id).textContent).join(' ').trim(),
   info: document.getElementById('s-fin-info').title,
   requests: window.requests,
 }));
@@ -104,7 +104,7 @@ try {
       built.printability = { ...original, starts: [], narrow: [], growth: [original.starts[0]] };
       h.readout.updateReadout(built);
       return document.getElementById('support-findings').hidden
-        && !document.getElementById('s-fin-note').textContent.includes('support-section finding')
+        && !['s-fin-note', 's-fin-more'].map((id) => document.getElementById(id).textContent).join(' ').trim().includes('support-section finding')
         && document.getElementById('s-fin-info').title.includes('detailed report only');
     } finally { built.printability = original; h.readout.updateReadout(built); }
   }), 'growth-only report produced a count or a navigation target');

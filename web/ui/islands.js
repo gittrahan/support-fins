@@ -91,6 +91,9 @@ export function islandsBuilt(info) {
   renderIslandCard();
 }
 
+/** Starts with no wall known to be under them: the ones the card is about. */
+export const islandsUnheld = () => (bare ? bare.bare : islands.length);
+
 /** The card: what the starts are, and how many nothing holds. */
 function renderIslandCard() {
   const n = islands.length;
