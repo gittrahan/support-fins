@@ -51,7 +51,7 @@ function draw() {
 export function showVerdict(notes, on) {
   const v = verdictOf(notes, { ...on, midair: !!on && islandsUnheld() > 0 });
   level = v.level;
-  el('status').classList.toggle('says-stand', !!on?.stand);
+  el('status').classList.toggle('flat-said', !!on?.flatSaid);    // (hides the part's own flat note)
   el('s-fin-note').textContent = sentences(v.say, currentLang);
   list.replaceChildren(...v.more.map((m) => {
     const li = document.createElement('li');
@@ -65,6 +65,7 @@ export function showVerdict(notes, on) {
 export function staleVerdict() {
   if (level === 'stale') return;
   level = 'stale';
+  el('status').classList.remove('flat-said');
   el('s-fin-note').textContent = '';
   list.replaceChildren();
   draw();

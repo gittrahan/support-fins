@@ -550,6 +550,8 @@ function updateFinReadout(built, ms) {
     && noFinsNeeded(lastResult, built);
   // at most slivers, shaded and counted (the green "Only small overhangs this way up.").
   // A start in midair has a card of its own (ui/islands.js) and turns the verdict amber.
+  // With a Keep out area on, steadying fins may be what it blocked, and the build doesn't
+  // say so: then no verdict, only "No overhangs this way up."
   const refusedNone = nothingRefused(lastResult, built);
   const onlySlivers = refusedNone && !islands.length && !sw?.count && !built.keepOut
     && !(drawShown() && drawnWalls.length);
@@ -593,7 +595,7 @@ function updateFinReadout(built, ms) {
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
     'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors));
   // nothing red, but up on an edge with no fin: what it lacks is a hold on the plate. (Its
-  // own flat note says the same, so that one goes: showVerdict's `stand`.)
+  // own flat note says the same, so that one goes: showVerdict's `flatSaid`.)
   const wobbly = !n && !drawnOk && !!lastResult && !lastResult.regions.length && lastResult.bedArea < FIN.padMinArea
     && !built.unserved && !built.floating?.length && built.seating?.kind !== 'point';
   if (wobbly) lead.push((built.pad ? check : stop)(t('It has little to stand on, though, so it needs a bed pad or fins to hold it.')));
@@ -787,7 +789,7 @@ function updateFinReadout(built, ms) {
   setFinNote(lead, help, {
     placed: standing > 0 || drawnOk > 0 || !!sw?.count,
     clear: noneNeeded || bridgedOnly || nothingToHold || onlySlivers,
-    stand: wobbly,
+    flatSaid: wobbly || (refusedNone && !!built.keepOut && !lastResult.rawRegionCount),
   });
   renderFinActions(built);
   // ms is absent when a hand-drawn wall (Suggest + Draw mix) re-runs the readout

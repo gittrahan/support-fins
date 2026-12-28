@@ -752,7 +752,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 #s-fin-more:empty { display: none; }
 #notes .note { max-width: none; }
 /* the green all-clear says what the verdict above it already does */
-#status[data-verdict="clear"] #s-flat-note.good, #status.says-stand #s-flat-note { display: none; }
+#status[data-verdict="clear"] #s-flat-note.good, #status.flat-said #s-flat-note { display: none; }
 #receipt .r-main {
   width: 100%;
   display: flex;

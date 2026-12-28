@@ -53,6 +53,11 @@ Deno.test('clear note: a hex prism flat on its side gets fins, not called an all
   const kept = build(loadModel('hexprism'), 90, { keepOut: [KEEP] });
   assertEquals(kept.built.fins.length, 0, 'the area blocks nothing: not what this tests');
   assert(!noFinsNeeded(kept.res, kept.built));
+  // nothing in the build tells it from an area that blocks nothing, so the verdict stays
+  // neutral with any area on (ui/readout.js, onlySlivers)
+  assert(nothingRefused(kept.res, kept.built));
+  const src = Deno.readTextFileSync(new URL('../web/ui/readout.js', import.meta.url));
+  assert(/const onlySlivers = refusedNone[^;]*!built\.keepOut/.test(src));
 });
 
 Deno.test('nothing refused: a flat cube beside a Keep out area is no failure; one on its edge, or a real overhang, is', () => {
