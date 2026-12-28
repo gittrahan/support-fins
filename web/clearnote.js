@@ -42,3 +42,11 @@ export function nothingRefused(result, built) {
     && result.bedArea >= FIN.padMinArea && !built.unserved && !built.floating?.length
     && !built.skipped?.onPart && !(built.keepOut?.bare >= 1);
 }
+
+/** Nothing red and no fin, but the part is up on an edge or a point: what it lacks is a
+ *  hold on the plate, not a fin that failed. On a point with no pad there is a stronger
+ *  message (ui/readout.js), so that one is left to it. */
+export function littleToStandOn(result, built) {
+  return !!result && !built.fins.length && !result.regions.length && result.bedArea < FIN.padMinArea
+    && !built.unserved && !built.floating?.length && (built.seating?.kind !== 'point' || !!built.pad);
+}
