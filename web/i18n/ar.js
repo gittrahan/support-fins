@@ -916,4 +916,11 @@ export default {
   "that face only reaches {mm}mm up — too short to need a brace": "هذا الوجه لا يرتفع إلا {mm} مم — أقصر من أن يحتاج إلى دعامة",
   "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "يبدأ هذا الجانب على ارتفاع {mm} مم فقط، فستقف الدعامة {bare} مم دون أن تمسك شيئًا قبل أن تتشبث (الحد الأقصى {max} مم) — دوّر القطعة ليصل هذا الجانب إلى سطح الطباعة",
   "the part is only {mm}mm tall, too short to sway": "ارتفاع القطعة {mm} مم فقط، أقصر من أن تتمايل",
+  "Fix this first": "أصلح هذا أولًا",
+  "Check before printing": "تحقّق قبل الطباعة",
+  "Fins placed": "وُضعت الزعانف",
+  "No supports needed": "لا حاجة إلى دعامات",
+  "Hide notes": "إخفاء الملاحظات",
+  "{n} more notes": { one: "{n} ملاحظة أخرى", other: "{n} ملاحظات أخرى" },
+  "you removed every fin here": "أزلت كل الزعانف هنا",
 };

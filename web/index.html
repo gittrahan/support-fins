@@ -785,32 +785,12 @@
 <!-- Bottom-right status card: the pose/fin FEEDBACK worth glancing at. It shares
      the right rail with the fin options above, pinned to the bottom by the flex
      spacer, so new lines expand UPWARD into empty canvas and a tall options panel
-     scrolls the rail instead of colliding with it. Holds: the "do you even
-     need me / prints support-free" note; must-see fin trouble (a support that
-     couldn't build, a part balanced on a point); the honesty warning naming the
-     small overhangs this pose leaves UNsupported; and the grams receipt payoff once
-     fins are on. The how-it-works / how-to-fix detail lives behind the (i) on the
-     Fins stat instead of stacking up here. -->
+     scrolls the rail instead of colliding with it. The grams and a one-line verdict
+     come first, with the reason and its buttons; the rest folds (ui/verdict.js). The
+     how-it-works detail lives behind the (i) on the Fins stat. -->
 <aside id="status" hidden>
-  <p class="note" id="s-import-note"></p>
-  <div class="over-warn unit-nudge" id="unit-nudge"></div>
-  <!-- A slicer project set to another nozzle or layer height (ui/projectnudge.js). -->
-  <div class="over-warn unit-nudge" id="project-nudge"></div>
-  <p class="note warn" id="s-big-note"></p>
-  <p class="note" id="s-flat-note"></p>
-  <p class="note" id="s-sway-note"></p>
-  <p class="note" id="s-fin-note"></p>
-  <div class="fin-actions" id="fin-actions" hidden></div>
-  <div class="support-findings" id="support-findings" hidden>
-    <button type="button" class="btn sm" id="support-finding-toggle" aria-expanded="false" aria-controls="support-finding-location" data-i18n="Show findings">Show findings</button>
-    <p class="note" id="support-finding-location" role="status" hidden></p>
-    <button type="button" class="btn sm" id="support-finding-prev" data-i18n="Previous finding" hidden>Previous finding</button>
-    <button type="button" class="btn sm" id="support-finding-next" data-i18n="Next finding" hidden>Next finding</button>
-  </div>
-  <div class="over-warn" id="over-warn"></div>
-  <div class="over-warn island-warn" id="island-warn"></div>
   <div id="receipt" hidden>
-    <div class="r-main">
+    <div class="r-main" id="r-main" hidden>
       <span id="r-grams">—</span>
       <span class="r-unit" data-i18n="of support material added">of support material added</span>
       <span id="r-part-pct" class="r-sub" hidden></span>
@@ -818,6 +798,30 @@
       <button type="button" class="r-info" id="r-info" data-i18n-aria aria-label="About this number"
          data-i18n-title title="Grams assume PLA and count only the fins + pad the tool adds, printed near-solid, cross-checked against the builder's fin volume. In test prints, breakaway fins used 20–45% less plastic and printed ~30% faster than slicer supports.">i</button>
     </div>
+    <p id="verdict" role="status" hidden></p>
+    <p class="note" id="s-fin-note"></p>
+    <div class="fin-actions" id="fin-actions" hidden></div>
+  </div>
+  <!-- They ask something, so they stay out of the fold below. -->
+  <div class="over-warn unit-nudge" id="unit-nudge"></div>
+  <!-- A slicer project set to another nozzle or layer height (ui/projectnudge.js). -->
+  <div class="over-warn unit-nudge" id="project-nudge"></div>
+  <div class="over-warn island-warn" id="island-warn"></div>
+  <!-- Everything else, one per line (ui/verdict.js counts what has data-note). -->
+  <button type="button" class="linkish" id="notes-btn" aria-expanded="false" aria-controls="notes" hidden></button>
+  <div id="notes">
+    <ul id="s-fin-more"></ul>
+    <div class="support-findings" id="support-findings" hidden>
+      <button type="button" class="btn sm" id="support-finding-toggle" aria-expanded="false" aria-controls="support-finding-location" data-i18n="Show findings">Show findings</button>
+      <p class="note" id="support-finding-location" role="status" hidden></p>
+      <button type="button" class="btn sm" id="support-finding-prev" data-i18n="Previous finding" hidden>Previous finding</button>
+      <button type="button" class="btn sm" id="support-finding-next" data-i18n="Next finding" hidden>Next finding</button>
+    </div>
+    <p class="note warn" id="s-big-note" data-note></p>
+    <p class="note" id="s-import-note" data-note></p>
+    <p class="note" id="s-flat-note" data-note></p>
+    <p class="note" id="s-sway-note" data-note></p>
+    <div class="over-warn" id="over-warn" data-note></div>
   </div>
   <!-- (ui/report.js, local issue 064) a bare overhang reported with the build that
        left it bare: a GitHub issue filled in from it, and the same settings as JSON -->

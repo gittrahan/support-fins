@@ -50,7 +50,7 @@ async function snapshot() {
       warn: document.getElementById('s-fins').classList.contains('warn'),
       legend: document.getElementById('s-over').textContent,
       tip: document.querySelector('#s-over .sw-small')?.title,
-      note: document.getElementById('s-fin-note').textContent,
+      note: ['s-fin-note', 's-fin-more'].map((id) => document.getElementById(id).textContent).join(' ').trim(),
       info: document.getElementById('s-fin-info').title,
       faces, kept: Array.from(res.kept), over: Array.from(res.over),
       mask: Array.from(h.build.lastBuilt?.smallHoleMask ?? []),

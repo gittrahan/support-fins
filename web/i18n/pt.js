@@ -862,4 +862,11 @@ export default {
   "that face only reaches {mm}mm up — too short to need a brace": "essa face só chega a {mm} mm de altura — baixa demais para precisar de escora",
   "this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "este lado só começa a {mm} mm de altura, então a escora ficaria {bare} mm sem segurar nada antes de prender (máximo {max} mm) — gire para este lado chegar à mesa",
   "the part is only {mm}mm tall, too short to sway": "a peça tem só {mm} mm de altura, baixa demais para balançar",
+  "Fix this first": "Corrija isto primeiro",
+  "Check before printing": "Verifique antes de imprimir",
+  "Fins placed": "Aletas colocadas",
+  "No supports needed": "Não precisa de suporte",
+  "Hide notes": "Ocultar avisos",
+  "{n} more notes": { one: "mais {n} aviso", other: "mais {n} avisos" },
+  "you removed every fin here": "você removeu todas as aletas daqui",
 };

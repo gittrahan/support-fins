@@ -17,6 +17,7 @@ import {
   removeMode, removedIds, syncRemoveUI, cancelRemove, clearFinHover, clearSelectedFin, adoptFins, forgetFins,
 } from './remove.js';
 import { updateReadout } from './readout.js';
+import { staleVerdict } from './verdict.js';
 import { islands } from './islands.js';
 import {
   drawnTris, drawnMesh, drawMaterial, drawShown, clearPreview, rebuildDrawn,
@@ -518,7 +519,7 @@ export function markFinsStale() {
   el('s-fins').textContent = t('generating supports…');
   // Locations and warnings belong to the completed pose/settings. Do not leave
   // them under the generating label while a drag or replacement build is active.
-  el('s-fin-note').textContent = '';
+  staleVerdict();
   el('s-fin-info').title = '';
   el('s-fin-info').hidden = true;
   el('report-row').hidden = true;     // nothing current to report (ui/report.js) until it lands

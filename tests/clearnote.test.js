@@ -63,7 +63,7 @@ Deno.test('clear note: small overhangs are named', () => {
 Deno.test('clear note: the panel uses it, and a language switch with the fins off counts none', async () => {
   const src = await Deno.readTextFile(new URL('../web/ui/readout.js', import.meta.url));
   assert(src.includes('noFinsNeeded(lastResult, built)'));
-  assert(src.includes('nothingToHold ? t('));
+  assert(src.includes("nothingToHold || onlySlivers ? t('none needed')"));
   assert(/syncFlatNote\(\(built && finsVisible/.test(src));
 });
 

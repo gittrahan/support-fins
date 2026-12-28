@@ -720,15 +720,38 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   margin: 0;
   padding: 7px 12px;
   border: 1px solid var(--line);
-  border-left: 3px solid #6fcf8b;
+  border-left-width: 3px;
   border-radius: 6px;
   background: #171a20;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 4px;
 }
-#receipt[hidden] { display: none; }
+#receipt[hidden], #receipt .r-main[hidden] { display: none; }
+/* The verdict (ui/verdict.js): its colour is the card's edge too. */
+#verdict { margin: 0; font-size: 13px; font-weight: 600; color: var(--say, var(--dim)); }
+#receipt { border-left-color: var(--say, var(--line)); }
+#status[data-verdict="stop"] { --say: #ff7a6e; }
+#status[data-verdict="check"] { --say: #ffb454; }
+#status:is([data-verdict="placed"], [data-verdict="clear"]) { --say: #6fcf8b; }
+#receipt .note { max-width: none; }
+#receipt .note:not(:empty) { color: var(--text); }
+/* The rest, folded. On a background of its own: on a phone it lies over the part. */
+#notes-btn { align-self: flex-start; padding: 2px 6px; border: 0; border-radius: 4px; cursor: pointer;
+  background: color-mix(in srgb, var(--panel) 92%, transparent); color: var(--dim);
+  font: inherit; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
+#notes-btn:hover { color: var(--text); }
+#notes-btn[hidden], #notes[hidden] { display: none; }
+#notes { display: flex; flex-direction: column; gap: 6px; }
+#status[data-verdict]:not([data-verdict=""]) #notes { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); }
+#s-fin-more { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px;
+  color: var(--dim); font-size: 11px; line-height: 1.45; }
+#s-fin-more:empty { display: none; }
+#notes .note { max-width: none; }
+/* the green all-clear says what the verdict above it already does */
+#status[data-verdict]:not([data-verdict=""]) #s-flat-note.good { display: none; }
 #receipt .r-main {
   width: 100%;
   display: flex;
@@ -1852,6 +1875,9 @@ body.debug-fps #fps { display: block; }
   #fin-opts { width: auto; max-width: none; align-self: stretch; }
   .card-collapse { width: 32px; height: 32px; font-size: 15px; }
   #status { width: auto; max-width: none; align-self: stretch; }
+  #notes { max-height: 34vh; overflow-y: auto; }
+  #status:is(:not([data-verdict]), [data-verdict=""]) #notes .note:not(:empty) { padding: 4px 8px; border-radius: 4px;
+    background: color-mix(in srgb, var(--panel) 92%, transparent); }
   #plates {
     top: var(--topbar-h); bottom: auto; left: auto; right: 14px;
     transform: none; max-width: calc(100vw - 230px);

@@ -901,4 +901,11 @@ export default {
 	"that face only reaches {mm}mm up — too short to need a brace": "dat vlak reikt maar {mm} mm hoog — te laag om een verstevigingsrib nodig te hebben",
 	"this side only starts {mm}mm up, so the brace would stand {bare}mm holding nothing before it grips (max {max}mm) — rotate so this side reaches the plate": "deze zijde begint pas op {mm} mm hoogte, dus de verstevigingsrib zou {bare} mm los staan voordat hij grijpt (maximaal {max} mm) — draai het onderdeel zodat deze zijde tot de plaat reikt",
 	"the part is only {mm}mm tall, too short to sway": "het onderdeel is maar {mm} mm hoog, te laag om te wiebelen",
+	"Fix this first": "Eerst oplossen",
+	"Check before printing": "Controleren voor het printen",
+	"Fins placed": "Steunvinnen geplaatst",
+	"No supports needed": "Geen steunen nodig",
+	"Hide notes": "Opmerkingen verbergen",
+	"{n} more notes": { one: "nog {n} opmerking", other: "nog {n} opmerkingen" },
+	"you removed every fin here": "je hebt hier alle steunvinnen verwijderd",
 };

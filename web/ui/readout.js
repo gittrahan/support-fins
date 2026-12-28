@@ -8,12 +8,14 @@ import { bareArea, fillReach } from '../fins/fill.js';
 import { keepCleared } from './keepout.js';
 import { printabilityStats } from '../fins/printability.js';
 import { PROP } from '../prop.js';
-import { noFinsNeeded } from '../clearnote.js';
+import { clearNote, noFinsNeeded } from '../clearnote.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
 import { meshVolumeMM3 } from '../measurepose.js';
 import { orientChip, syncOrientChip } from './orientchip.js';
 import { sentences } from './sentences.js';
+import { check, now, stop } from '../verdict.js';
+import { showVerdict } from './verdict.js';
 
 // Vertical tines are resin pins (#309, prop/pins.js): count them as what they are.
 const pinsOn = () => PROP.tineDir === 'vertical';
@@ -127,6 +129,11 @@ function onlySmallHoles(b) {
     && !(b.seating?.kind === 'point' && !b.pad);
 }
 
+/** The red no wall could reach. A few mm² is worth a line, not an amber verdict: the same
+ *  5 mm² from which Full coverage offers another orientation (renderFinActions). */
+const outOfReach = (area) => (area >= 5 ? check : String)(
+  t('{area} mm² of overhang no wall can reach this way up — tilt the part, or add a wall by hand', { area }));
+
 // Grams use the selected material's density (materialDensity, set by applyMaterial),
 // so the number is honest rather than pretending to be machine truth.
 
@@ -167,7 +174,7 @@ let lastReceipt = { part: null, grams: null };
  * from the test prints (see video notes), which is a claim we can stand behind.
  */
 function updateReceipt() {
-  const box = el('receipt');
+  const box = el('r-main');
   const pctEl = el('r-part-pct');
   const deltaEl = el('r-delta');
   if (!part || !finsVisible) {
@@ -303,6 +310,7 @@ export function updateReadout(built, ms) {
   islandsBuilt(finsVisible && finMode === 'full' && built
     ? (built.fill ? { bare: built.fill.islandsBare, capped: built.fill.islandsCapped } : { all: true }) : null);
   updateReceipt();
+  showVerdict(notes, judged);
   syncReport();
 }
 
@@ -325,14 +333,16 @@ function ifaceNote() {
 }
 
 /**
- * Two audiences, two homes. `lead` is the short, must-see stuff -- a support that
- * couldn't build, a part balanced on a point -- and stays in the status panel.
- * `detail` is the how-it-works / how-to-fix text, which reads as a wall when it's
- * always on, so it's tucked behind the (i) on the Fins row where a curious user
- * can hover for it. Either can be empty.
+ * Two audiences, two homes. `lead` is what this build did and didn't do, ranked by
+ * ../verdict.js: the status card shows what the verdict is about and folds the rest.
+ * `detail` is how it works, which nobody needs to see twice: it stays behind the (i)
+ * on the Fins row. Either can be empty. `on` is what the verdict goes by (verdictOf);
+ * null: nothing is built, so there is none.
  */
-function setFinNote(lead, detail) {
-  el('s-fin-note').textContent = sentences(lead, currentLang);
+let notes = [], judged = null;
+function setFinNote(lead, detail, on) {
+  notes = lead;
+  judged = on;
   const info = el('s-fin-info');
   const text = sentences(detail, currentLang);
   if (text) { info.title = text; info.hidden = false; }
@@ -384,7 +394,7 @@ function updateDrawReadout(built, ms) {
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
     'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors));
   if (!drawnWalls.length && !drawMsg) {
-    lead.push(drawShapeNow() === 'paint'
+    lead.push(now(drawShapeNow() === 'paint'
       ? t('Brush over an overhang to lay walls under what you paint')
       : drawShapeNow() === 'gusset'
       ? t('Click a side of the part under an overhang, then the overhang itself, '
@@ -393,7 +403,7 @@ function updateDrawReadout(built, ms) {
       ? t('Click the two ends of a curve on the overhang, then a point it runs through, '
         + 'to lay a curved breakaway wall under it')
       : t('Click two points across an overhang (a line lands right where you '
-        + 'draw it, red faces included) to lay a breakaway wall under it'));
+        + 'draw it, red faces included) to lay a breakaway wall under it')));
   }
   if (ok.length) {
     help.push(tines
@@ -417,20 +427,20 @@ function updateDrawReadout(built, ms) {
   if (bad) {
     const one = drawnWalls.find((w) => !w.ok);
     const reason = one?.info?.reason ? ` (${whyText(one.info)})` : '';
-    lead.push(tn('{n} wall couldn’t build here{reason}. Undo, or redraw',
-                 '{n} walls couldn’t build here{reason}. Undo, or redraw', bad, { reason }));
+    lead.push(stop(tn('{n} wall couldn’t build here{reason}. Undo, or redraw',
+                      '{n} walls couldn’t build here{reason}. Undo, or redraw', bad, { reason })));
   }
-  if (drawMsg) lead.push(drawMsg);
-  if (selectedWall) lead.push(selectedNote());
+  if (drawMsg) lead.push(now(drawMsg));
+  if (selectedWall) lead.push(now(selectedNote()));
   if (built?.seating?.kind === 'point') {
     lead.push(built.pad
       ? t('this part balances on one point, so the bed pad is holding it. Print with the pad on')
-      : t('this part balances on one point. Turn the bed pad on to seat it, or rotate until it sits down'));
+      : stop(t('this part balances on one point. Turn the bed pad on to seat it, or rotate until it sits down')));
   }
-  if (built && padNote(built)) lead.push(padNote(built));
+  if (built) lead.push(padNote(built));
   const iface = ifaceNote();
   if (iface) lead.push(iface);
-  setFinNote(lead, help);
+  setFinNote(lead, help, { placed: ok.length > 0 });
   renderFinActions(built);
   if (ms != null) el('s-time').textContent = `${analysisTiming} · ${t('pad')} ${ms.toFixed(0)} ms`;
 }
@@ -464,12 +474,12 @@ function padNote(built) {
          + 'Light pad to grip, so Auto made it Sure hold, touching the part to hold it', { mm });
   }
   if (PAD.style === 'light') {
-    return t('this part meets the plate on a small foot ({mm} of first-layer edge); a Light pad has '
-         + 'almost nothing to grip. Auto or Sure hold holds it', { mm });
+    return check(t('this part meets the plate on a small foot ({mm} of first-layer edge); a Light pad has '
+         + 'almost nothing to grip. Auto or Sure hold holds it', { mm }));
   }
   if (PAD.style === 'custom' && PAD.custom.gap > 0) {
-    return t('this part meets the plate on a small foot ({mm} of first-layer edge); a pad with a gap '
-         + 'has almost nothing to grip. Sure hold, or Pad gap 0, holds it', { mm });
+    return check(t('this part meets the plate on a small foot ({mm} of first-layer edge); a pad with a gap '
+         + 'has almost nothing to grip. Sure hold, or Pad gap 0, holds it', { mm }));
   }
   return '';
 }
@@ -482,7 +492,7 @@ function updateFinReadout(built, ms) {
     box.textContent = '—';
     box.classList.remove('warn');
     el('s-pad').textContent = '—';
-    setFinNote([], []);
+    setFinNote([], [], null);
     renderFinActions(null);
     return;
   }
@@ -528,17 +538,25 @@ function updateFinReadout(built, ms) {
   // no overhang at all this way up, and the part sits flat
   const nothingToHold = !bridged && !islands.length && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
     && noFinsNeeded(lastResult, built);
+  // no region to fin on a part that sits flat, so no fin was refused: at most slivers,
+  // shaded and counted (the green "Only small overhangs this way up."), or a start in
+  // midair, which has a card of its own (ui/islands.js) and turns the verdict amber
+  // (sway braces, asked for or placed, are about wobble: they don't change that)
+  const noneRefused = !n && !removedN && !(drawShown() && drawnWalls.length)
+    && !built.unserved && !built.floating?.length && !built.skipped?.onPart && !built.keepOut
+    && lastResult?.regions.length === 0 && clearNote({ bedArea: lastResult.bedArea, dropped: 1 }).good;
+  const onlySlivers = noneRefused && !islands.length && !sw?.count;
   box.textContent = (autoTxt + ribTxt + wavyTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded
     ? (built.leftBare?.regions
       ? t('none: every overhang is marked Leave bare')
       : tn('none needed: small hole left for bridging', 'none needed: small holes left for bridging', built.smallHoleRegions))
-    : nothingToHold ? t('none needed')
+    : nothingToHold || onlySlivers ? t('none needed')
     : bridgedOnly ? tn('none needed: counterbore bridged in steps', 'none needed: counterbores bridged in steps', bridged)
       : t('none possible'));
-  box.classList.toggle('warn', n === 0 && !drawnOk && !sw?.count && !noneNeeded && !bridgedOnly && !nothingToHold);
+  box.classList.toggle('warn', n === 0 && !drawnOk && !sw?.count && !noneNeeded && !bridgedOnly && !nothingToHold && !onlySlivers);
 
-  // `lead` = short + must-see, stays in the panel; `help` = how-it-works and
-  // how-to-fix, goes behind the (i). Split so the panel doesn't read as a wall.
+  // `lead` = what this build did and didn't do, ranked for the verdict; `help` = how
+  // it works, behind the (i) (setFinNote).
   const lead = [];
   const help = [];
   if (built.inspectionPending) lead.push(t('Checking support sections…'));
@@ -570,9 +588,17 @@ function updateFinReadout(built, ms) {
   if (nothingToHold) {
     // (nothing went wrong: no reason to give)
   } else if (!n && !drawnOk) {
-    // Nothing placed -- the box names the outcome; the why goes in the
-    // (i), since it's a paragraph and the user can hover for it.
-    help.push(explainNoFins(built));
+    // Nothing placed: the box names the outcome, this the why. Sway braces alone still
+    // leave the overhangs bare; a small hole or a bridged counterbore is meant to be.
+    const why = explainNoFins(built);
+    if (removedN) lead.push(check(t('you removed every fin here')));
+    else if (noneNeeded || bridgedOnly) help.push(why);
+    else if (noneRefused) { if (lastResult.rawRegionCount) lead.push(now(t('Only small overhangs this way up.'))); }
+    // nothing red, up on an edge: what it lacks is a hold on the plate, not a fin
+    else if (!lastResult?.regions.length && !built.unserved && !built.floating?.length && built.seating?.kind !== 'point') {
+      lead.push((built.pad ? check : stop)(t('It has little to stand on, though, so it needs a bed pad or fins to hold it.')));
+    }
+    else lead.push(stop(why));
   } else if (n) {
     if (autoLike(built.mode)) {
       // Make "why no tines" legible: props never take tines, only the gripping
@@ -606,10 +632,10 @@ function updateFinReadout(built, ms) {
     if (bad) {
       const one = drawnWalls.find((w) => !w.ok);
       const reason = one?.info?.reason ? ` (${whyText(one.info)})` : '';
-      lead.push(tn('{n} drawn wall couldn’t attach here{reason}', '{n} drawn walls couldn’t attach here{reason}', bad, { reason }));
+      lead.push(stop(tn('{n} drawn wall couldn’t attach here{reason}', '{n} drawn walls couldn’t attach here{reason}', bad, { reason })));
     }
-    if (drawMsg) lead.push(drawMsg);
-    if (selectedWall) lead.push(selectedNote());
+    if (drawMsg) lead.push(now(drawMsg));
+    if (selectedWall) lead.push(now(selectedNote()));
   }
   // Worth saying even when something WAS placed: a point-balanced part is
   // standing on the added pad and nothing else, so the pad is load-bearing,
@@ -617,21 +643,21 @@ function updateFinReadout(built, ms) {
   if (n && built.seating?.kind === 'point') {
     lead.push(built.pad
       ? t('this part balances on one point, so the bed pad is holding it. Print with the pad on')
-      : t('this part balances on one point with nothing under it. Turn the bed pad on, or rotate until it sits down'));
+      : stop(t('this part balances on one point with nothing under it. Turn the bed pad on, or rotate until it sits down')));
   }
-  if (padNote(built)) lead.push(padNote(built));
+  lead.push(padNote(built));
   if (built.floating?.length) {
     const n = built.floating.length;
     const drop = built.floating[0].drop.toFixed(1);
-    lead.push(tn('one piece of this part isn’t joined to the rest: it starts {drop} mm up, '
-                 + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
-                 '{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, '
-                 + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
-                 n, { drop }));
+    lead.push(stop(tn('one piece of this part isn’t joined to the rest: it starts {drop} mm up, '
+                      + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
+                      '{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, '
+                      + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
+                      n, { drop })));
   }
   if (built.sagRisk) {
-    lead.push(t('coverage is below the anti-sag guide, so a broad overhang may sag '
-                + 'between supports — nudge the slider right if the surface bows'));
+    lead.push(check(t('coverage is below the anti-sag guide, so a broad overhang may sag '
+                      + 'between supports — nudge the slider right if the surface bows')));
   }
   // Full coverage (fins/fill.js): what it added, and -- must-see, in the panel --
   // the red it couldn't reach, never hidden.
@@ -670,11 +696,11 @@ function updateFinReadout(built, ms) {
     const bare = Math.round(Math.max(0, fl.unservedArea - kept));
     if (fl.stopped) {
       // Stop on a live build (ui/livebuild.js): the walls shown, not the best layout
-      lead.push(t('Full coverage was stopped early, with {area} mm² of overhang still bare — change any setting to build it in full', { area: bare }));
+      lead.push(check(t('Full coverage was stopped early, with {area} mm² of overhang still bare — change any setting to build it in full', { area: bare })));
     } else if (fl.capped) {
-      lead.push(t('Full coverage stopped at its wall limit with {area} mm² of overhang still bare — rotate the part, or add a wall by hand', { area: bare }));
+      lead.push(check(t('Full coverage stopped at its wall limit with {area} mm² of overhang still bare — rotate the part, or add a wall by hand', { area: bare })));
     } else if (bare >= 1 && !mostlyBare) {   // (else the figure warning below says it)
-      lead.push(t('{area} mm² of overhang no wall can reach this way up — tilt the part, or add a wall by hand', { area: bare }));
+      lead.push(outOfReach(bare));
     }
   }
   // Curved walls in Auto: the fill pass under the regions a forced curve won, and
@@ -687,21 +713,21 @@ function updateFinReadout(built, ms) {
     }
     const bare = Math.round(Math.max(0, cf.unservedArea - kept));
     if (cf.capped) {
-      lead.push(t('Curved walls stopped at the wall limit with {area} mm² of overhang still bare — untick it, or switch to Full coverage', { area: bare }));
+      lead.push(check(t('Curved walls stopped at the wall limit with {area} mm² of overhang still bare — untick it, or switch to Full coverage', { area: bare })));
     } else if (bare >= 1) {
-      lead.push(t('{area} mm² of overhang no wall can reach this way up — tilt the part, or add a wall by hand', { area: bare }));
+      lead.push(outOfReach(bare));
     }
   }
   // The figure warning in the panel: a build that holds under half of a figure
-  // mustn't read as done. Otherwise Auto's bare share is a fact behind the (i), not a
+  // mustn't read as done. Otherwise Auto's bare share is a fact in the notes, not a
   // warning: a tilted cube's strip past its end walls counts there and prints fine.
   // Full says its own above; a curved fill's line covers only its regions.
   if (mostlyBare) {
-    lead.push(fl
+    lead.push(check(fl
       ? t('Lots of small or tucked-in overhang here ({pct} % still bare in Full coverage). For figures and minis, slicer tree supports often do better.', { pct })
-      : t('Lots of small or tucked-in overhang here ({pct} % bare). Try Full coverage; for figures and minis, slicer tree supports often do better.', { pct }));
+      : t('Lots of small or tucked-in overhang here ({pct} % bare). Try Full coverage; for figures and minis, slicer tree supports often do better.', { pct })));
   } else if (ba && !fl && n && Math.round(ba.area) >= 1) {
-    help.push(t('Auto leaves {area} mm² ({pct} %) of overhang more than {reach} mm from a wall — Full coverage adds walls there',
+    lead.push(t('Auto leaves {area} mm² ({pct} %) of overhang more than {reach} mm from a wall — Full coverage adds walls there',
                 { area: Math.round(ba.area), pct, reach: Math.round(fillReach(built.bare.coverage)) }));
   }
   // Curved walls in Full: the straight build held more, so it was kept
@@ -711,22 +737,24 @@ function updateFinReadout(built, ms) {
   // (in Full coverage the fill's own line above says what is still bare)
   const shallow = built.unserved - (built.keepOut?.regions ?? 0);
   if (shallow > 0 && !fl) {
-    help.push(tn('{n} overhang is too shallow for a fin this way up. Tilt the part steeper so a fin can '
+    lead.push(tn('{n} overhang is too shallow for a fin this way up. Tilt the part steeper so a fin can '
                  + 'follow it (try Suggest orientation), or add a wall by hand.',
                  '{n} overhangs are too shallow for a fin this way up. Tilt the part steeper so a fin can '
                  + 'follow it (try Suggest orientation), or add a wall by hand.', shallow));
   }
   // Leave bare (ui/leavebare.js): the user's choice, said apart from what no wall reached
   if (built.leftBare?.regions) {
-    lead.push(tn('{n} overhang marked Leave bare prints with no support ({area} mm²) — click it again with Leave bare to support it',
-                 '{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it',
-                 built.leftBare.regions, { area: Math.round(built.leftBare.area) }));
+    // (with every overhang marked, nothing else is left to judge the build by)
+    lead.push((noneNeeded ? check : String)(
+      tn('{n} overhang marked Leave bare prints with no support ({area} mm²) — click it again with Leave bare to support it',
+         '{n} overhangs marked Leave bare print with no support ({area} mm²) — click one again with Leave bare to support it',
+         built.leftBare.regions, { area: Math.round(built.leftBare.area) })));
   }
   // Keep out (ui/keepout.js): what the areas cost, or that a tilt took them away
   if (built.keepOut?.bare >= 1) {
     lead.push(t('{area} mm² of overhang over your Keep out areas has no support: no fin could reach it from beside them', { area: Math.round(built.keepOut.bare) }));
   }
-  if (keepCleared) lead.push(t('tilting the part cleared your Keep out areas — Undo brings both back'));
+  if (keepCleared) lead.push(now(t('tilting the part cleared your Keep out areas — Undo brings both back')));
   if (built.smallHoleRegions) {
     lead.push(tn('{n} small-hole ceiling left unsupported for bridging — check the slicer preview and print settings.',
                  '{n} small-hole ceilings left unsupported for bridging — check the slicer preview and print settings.',
@@ -735,14 +763,14 @@ function updateFinReadout(built, ms) {
   // Plate only (#218) left these bare: say so, so the red isn't a mystery
   const onPart = built.skipped?.onPart ?? 0;
   if (onPart) {
-    help.push(tn('{n} support was cut short or left off because part of the model sits under '
+    lead.push(tn('{n} support was cut short or left off because part of the model sits under '
                  + 'the overhang and Plate only is on. Untick it to stand them on the part.',
                  '{n} supports were cut short or left off because part of the model sits under '
                  + 'the overhang and Plate only is on. Untick it to stand them on the part.', onPart));
   }
   // Sway braces were asked for, so say what they did -- and why, if nothing.
   if (sw) {
-    if (!sw.count) lead.push(`${t('no sway braces')}: ${whyText(sw)}`);
+    if (!sw.count) lead.push(now(`${t('no sway braces')}: ${whyText(sw)}`));
     else {
       help.push(t('The sway braces stand edge-on against the tall sides and are tied on '
         + 'by tines all the way up, so the top can’t drift or wobble as it prints.'));
@@ -754,7 +782,10 @@ function updateFinReadout(built, ms) {
   }
   const iface = ifaceNote();
   if (iface) lead.push(iface);
-  setFinNote(lead, help);
+  setFinNote(lead, help, {
+    placed: n > 0 || drawnOk > 0 || !!sw?.count,
+    clear: noneNeeded || bridgedOnly || nothingToHold || onlySlivers,
+  });
   renderFinActions(built);
   // ms is absent when a hand-drawn wall (Suggest + Draw mix) re-runs the readout
   // without rebuilding the auto fins -- don't touch the timing line then, and
