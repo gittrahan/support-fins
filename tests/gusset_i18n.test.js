@@ -30,6 +30,7 @@ const KEYS = {
     'Click a side of the part under an overhang, then the overhang itself, to stand a gusset off the side',
     '{n} gusset',
     '{n} gussets',
+    'gussets can fuse to the part: in a test print their tines didn’t come off clean. Try a small test print first',
     '{n} side tine',
     '{n} side tines',
   ],
@@ -55,4 +56,12 @@ Deno.test('gusset strings: in the source, and translated in every locale with th
       }
     }
   }
+});
+
+Deno.test('gusset warning: said for gussets Auto placed and for ones drawn by hand, and turns the card amber', async () => {
+  const src = await Deno.readTextFile(new URL('../web/ui/readout.js', import.meta.url));
+  assert(/const gussetNote = \(\) => check\(/.test(src), 'the warning no longer asks for a check before printing');
+  assert(src.includes('if (gussets) lead.push(gussetNote());'), 'Draw does not say it');
+  assert(/built\.fins\.some\(\(f\) => f\.kind === 'gusset' && !removedIds\.has\(f\.id\)\)[^;]*w\.kind === 'gusset'\)\)\) lead\.push\(gussetNote\(\)\);/.test(src),
+    'Auto does not say it, or says it for gussets the user removed');
 });

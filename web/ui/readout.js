@@ -137,6 +137,10 @@ const floatingNote = (pieces) => stop(
      + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
      pieces.length, { drop: pieces[0].drop.toFixed(1) }));
 
+/** A gusset starts in mid-air, so the export makes it a part of the model
+ *  (threemf/write.js strandedFrom) and the slicer runs the part's wall out into its tines. */
+const gussetNote = () => check(t('gussets can fuse to the part: in a test print their tines didn’t come off clean. Try a small test print first'));
+
 /** The red no wall could reach. A few mm² is worth a line, not an amber verdict: the same
  *  5 mm² from which Full coverage offers another orientation (renderFinActions). */
 const outOfReach = (area) => (area >= 5 ? check : String)(
@@ -398,6 +402,7 @@ function updateDrawReadout(built, ms) {
   const seatingSkipped = ok.reduce((n, w) => n + (w.info?.seatingSkipped ?? 0), 0);
   if (seatingSkipped) lead.push(tn("Landing unchanged on {n} wall; no verified correction. Inspect support starts in the slicer.",
     "Landing unchanged on {n} walls; no verified correction. Inspect support starts in the slicer.", seatingSkipped));
+  if (gussets) lead.push(gussetNote());
   const skippedAnchors = ok.reduce((n, w) => n + (w.info?.anchorsSkipped ?? 0), 0);
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
     'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors));
@@ -603,6 +608,8 @@ function updateFinReadout(built, ms) {
       : (built.pad ? check : stop)(t('It has little to stand on, though, so it needs a bed pad or fins to hold it.')));
   }
   if (n && !standing && !drawnOk) lead.push(check(t('you removed every fin here')));
+  if (built.fins.some((f) => f.kind === 'gusset' && !removedIds.has(f.id))
+      || (drawShown() && drawnWalls.some((w) => w.ok && w.kind === 'gusset'))) lead.push(gussetNote());
   if (nothingToHold) {
     // (nothing went wrong: no reason to give)
   } else if (!n && !drawnOk) {
