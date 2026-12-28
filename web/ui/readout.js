@@ -8,7 +8,7 @@ import { bareArea, fillReach } from '../fins/fill.js';
 import { keepCleared } from './keepout.js';
 import { printabilityStats } from '../fins/printability.js';
 import { PROP } from '../prop.js';
-import { clearNote, noFinsNeeded } from '../clearnote.js';
+import { noFinsNeeded, nothingRefused } from '../clearnote.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
 import { meshVolumeMM3 } from '../measurepose.js';
@@ -128,6 +128,14 @@ function onlySmallHoles(b) {
     && !b.sway?.reason
     && !(b.seating?.kind === 'point' && !b.pad);
 }
+
+/** Pieces joined to nothing: said whoever places the walls. */
+const floatingNote = (pieces) => stop(
+  tn('one piece of this part isn’t joined to the rest: it starts {drop} mm up, '
+     + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
+     '{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, '
+     + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
+     pieces.length, { drop: pieces[0].drop.toFixed(1) }));
 
 /** The red no wall could reach. A few mm² is worth a line, not an amber verdict: the same
  *  5 mm² from which Full coverage offers another orientation (renderFinActions). */
@@ -310,7 +318,7 @@ export function updateReadout(built, ms) {
   islandsBuilt(finsVisible && finMode === 'full' && built
     ? (built.fill ? { bare: built.fill.islandsBare, capped: built.fill.islandsCapped } : { all: true }) : null);
   updateReceipt();
-  showVerdict(notes, judged);
+  showVerdict(finsVisible ? notes : [], finsVisible ? judged : null);
   syncReport();
 }
 
@@ -432,6 +440,7 @@ function updateDrawReadout(built, ms) {
   }
   if (drawMsg) lead.push(now(drawMsg));
   if (selectedWall) lead.push(now(selectedNote()));
+  if (built?.floating?.length) lead.push(floatingNote(built.floating));
   if (built?.seating?.kind === 'point') {
     lead.push(built.pad
       ? t('this part balances on one point, so the bed pad is holding it. Print with the pad on')
@@ -498,6 +507,7 @@ function updateFinReadout(built, ms) {
   }
   el('s-pad').textContent = padStatus(built);
   const n = built.fins.length;
+  const standing = n - built.fins.filter((f) => removedIds.has(f.id)).length;    // removed by hand
   const kind = built.mode === 'prop' ? 'prop' : 'fin';
   // Hand-added walls (Suggest + Draw mix) count toward the tally too.
   const drawnOk = drawShown() ? drawnWalls.filter((w) => w.ok).length : 0;
@@ -538,14 +548,11 @@ function updateFinReadout(built, ms) {
   // no overhang at all this way up, and the part sits flat
   const nothingToHold = !bridged && !islands.length && !removedN && !sw?.count && !(drawShown() && drawnWalls.length)
     && noFinsNeeded(lastResult, built);
-  // no region to fin on a part that sits flat, so no fin was refused: at most slivers,
-  // shaded and counted (the green "Only small overhangs this way up."), or a start in
-  // midair, which has a card of its own (ui/islands.js) and turns the verdict amber
-  // (sway braces, asked for or placed, are about wobble: they don't change that)
-  const noneRefused = !n && !removedN && !(drawShown() && drawnWalls.length)
-    && !built.unserved && !built.floating?.length && !built.skipped?.onPart && !built.keepOut
-    && lastResult?.regions.length === 0 && clearNote({ bedArea: lastResult.bedArea, dropped: 1 }).good;
-  const onlySlivers = noneRefused && !islands.length && !sw?.count;
+  // at most slivers, shaded and counted (the green "Only small overhangs this way up.").
+  // A start in midair has a card of its own (ui/islands.js) and turns the verdict amber.
+  const refusedNone = nothingRefused(lastResult, built);
+  const onlySlivers = refusedNone && !islands.length && !sw?.count && !built.keepOut
+    && !(drawShown() && drawnWalls.length);
   box.textContent = (autoTxt + ribTxt + wavyTxt + drawnTxt + swayTxt + removedTxt) || (noneNeeded
     ? (built.leftBare?.regions
       ? t('none: every overhang is marked Leave bare')
@@ -585,20 +592,23 @@ function updateFinReadout(built, ms) {
     + (drawShown() ? drawnWalls.reduce((n, w) => n + (w.ok ? w.info?.anchorsSkipped ?? 0 : 0), 0) : 0);
   if (skippedAnchors) lead.push(tn('Line anchors skipped on {n} wall; ordinary gap-only wall retained.',
     'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors));
+  // nothing red, but up on an edge with no fin: what it lacks is a hold on the plate. (Its
+  // own flat note says the same, so that one goes: showVerdict's `stand`.)
+  const wobbly = !n && !drawnOk && !!lastResult && !lastResult.regions.length && lastResult.bedArea < FIN.padMinArea
+    && !built.unserved && !built.floating?.length && built.seating?.kind !== 'point';
+  if (wobbly) lead.push((built.pad ? check : stop)(t('It has little to stand on, though, so it needs a bed pad or fins to hold it.')));
+  if (n && !standing && !drawnOk) lead.push(check(t('you removed every fin here')));
   if (nothingToHold) {
     // (nothing went wrong: no reason to give)
   } else if (!n && !drawnOk) {
     // Nothing placed: the box names the outcome, this the why. Sway braces alone still
     // leave the overhangs bare; a small hole or a bridged counterbore is meant to be.
     const why = explainNoFins(built);
-    if (removedN) lead.push(check(t('you removed every fin here')));
-    else if (noneNeeded || bridgedOnly) help.push(why);
-    else if (noneRefused) { if (lastResult.rawRegionCount) lead.push(now(t('Only small overhangs this way up.'))); }
-    // nothing red, up on an edge: what it lacks is a hold on the plate, not a fin
-    else if (!lastResult?.regions.length && !built.unserved && !built.floating?.length && built.seating?.kind !== 'point') {
-      lead.push((built.pad ? check : stop)(t('It has little to stand on, though, so it needs a bed pad or fins to hold it.')));
-    }
-    else lead.push(stop(why));
+    if (noneNeeded || bridgedOnly) help.push(why);
+    else if (refusedNone) {
+      if (lastResult.rawRegionCount) lead.push(now(t('Only small overhangs this way up.')));
+      else if (built.keepOut) lead.push(now(t('No overhangs this way up.')));
+    } else if (!wobbly) lead.push(stop(why));
   } else if (n) {
     if (autoLike(built.mode)) {
       // Make "why no tines" legible: props never take tines, only the gripping
@@ -646,15 +656,7 @@ function updateFinReadout(built, ms) {
       : stop(t('this part balances on one point with nothing under it. Turn the bed pad on, or rotate until it sits down')));
   }
   lead.push(padNote(built));
-  if (built.floating?.length) {
-    const n = built.floating.length;
-    const drop = built.floating[0].drop.toFixed(1);
-    lead.push(stop(tn('one piece of this part isn’t joined to the rest: it starts {drop} mm up, '
-                      + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
-                      '{n} pieces of this part aren’t joined to the rest: the first starts {drop} mm up, '
-                      + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
-                      n, { drop })));
-  }
+  if (built.floating?.length) lead.push(floatingNote(built.floating));
   if (built.sagRisk) {
     lead.push(check(t('coverage is below the anti-sag guide, so a broad overhang may sag '
                       + 'between supports — nudge the slider right if the surface bows')));
@@ -683,7 +685,7 @@ function updateFinReadout(built, ms) {
   // (local issue 008's de-scope), and the user should hear that before printing.
   // Not when nothing was placed ("none possible" says why), and in Auto not under a
   // sparse slider: there the bare share is the slider's, not the shape's.
-  const mostlyBare = !!ba && n > 0 && ba.area >= MOSTLY_BARE.area && ba.area > MOSTLY_BARE.share * ba.total
+  const mostlyBare = !!ba && standing > 0 && ba.area >= MOSTLY_BARE.area && ba.area > MOSTLY_BARE.share * ba.total
     && (fl || (built.bare.coverage ?? FIN.coverDefault) >= FIN.coverDefault);
   if (fl) {
     if (fl.walls) {
@@ -783,8 +785,9 @@ function updateFinReadout(built, ms) {
   const iface = ifaceNote();
   if (iface) lead.push(iface);
   setFinNote(lead, help, {
-    placed: n > 0 || drawnOk > 0 || !!sw?.count,
+    placed: standing > 0 || drawnOk > 0 || !!sw?.count,
     clear: noneNeeded || bridgedOnly || nothingToHold || onlySlivers,
+    stand: wobbly,
   });
   renderFinActions(built);
   // ms is absent when a hand-drawn wall (Suggest + Draw mix) re-runs the readout

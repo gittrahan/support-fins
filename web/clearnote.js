@@ -33,3 +33,12 @@ export function noFinsNeeded(result, built) {
     && result.bedArea >= FIN.padMinArea && !built.keepOut && !built.skipped?.onPart
     && !built.unserved && !built.floating?.length && !built.sway?.reason;
 }
+
+/** A part that sits flat with no region to fin, so no fin was refused: there may be slivers,
+ *  a start in midair, or a Keep out area that costs nothing, but nothing went wrong.
+ *  Wider than noFinsNeeded: this keeps the verdict (verdict.js) from turning red. */
+export function nothingRefused(result, built) {
+  return !!result && !built.fins.length && !result.regions.length
+    && result.bedArea >= FIN.padMinArea && !built.unserved && !built.floating?.length
+    && !built.skipped?.onPart && !(built.keepOut?.bare >= 1);
+}

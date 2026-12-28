@@ -742,6 +742,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   background: color-mix(in srgb, var(--panel) 92%, transparent); color: var(--dim);
   font: inherit; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
 #notes-btn:hover { color: var(--text); }
+#notes-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 #notes-btn[hidden], #notes[hidden] { display: none; }
 #notes { display: flex; flex-direction: column; gap: 6px; }
 #status[data-verdict]:not([data-verdict=""]) #notes { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
@@ -751,7 +752,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 #s-fin-more:empty { display: none; }
 #notes .note { max-width: none; }
 /* the green all-clear says what the verdict above it already does */
-#status[data-verdict]:not([data-verdict=""]) #s-flat-note.good { display: none; }
+#status[data-verdict="clear"] #s-flat-note.good, #status.says-stand #s-flat-note { display: none; }
 #receipt .r-main {
   width: 100%;
   display: flex;

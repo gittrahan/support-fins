@@ -5,7 +5,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { blockTopo, loadModel, rotX } from './_util.js';
 import { analyze } from '../web/overhangs.js';
 import { buildFins, FIN } from '../web/fins.js';
-import { clearNote, noFinsNeeded } from '../web/clearnote.js';
+import { clearNote, noFinsNeeded, nothingRefused } from '../web/clearnote.js';
 
 const ALL_CLEAR = 'No supports needed this way up.';
 const build = (topo, deg, opts = {}) => {
@@ -53,6 +53,18 @@ Deno.test('clear note: a hex prism flat on its side gets fins, not called an all
   const kept = build(loadModel('hexprism'), 90, { keepOut: [KEEP] });
   assertEquals(kept.built.fins.length, 0, 'the area blocks nothing: not what this tests');
   assert(!noFinsNeeded(kept.res, kept.built));
+});
+
+Deno.test('nothing refused: a flat cube beside a Keep out area is no failure; one on its edge, or a real overhang, is', () => {
+  const beside = { corners: [[60, 60, 0], [80, 60, 0], [80, 80, 0], [60, 80, 0]], up: [0, 0, 1] };
+  const flat = build(cube(), 0, { keepOut: [beside] });
+  assert(flat.built.keepOut && !noFinsNeeded(flat.res, flat.built), 'no area on the build: not what this tests');
+  assert(nothingRefused(flat.res, flat.built));
+  const edge = build(bar(), 45);
+  assert(!nothingRefused(edge.res, edge.built));
+  assert(!nothingRefused({ ...flat.res, regions: [{}] }, flat.built));
+  assert(!nothingRefused(flat.res, { ...flat.built, floating: [{ drop: 1 }] }));
+  assert(!nothingRefused(flat.res, { ...flat.built, keepOut: { bare: 5 } }));
 });
 
 Deno.test('clear note: small overhangs are named', () => {

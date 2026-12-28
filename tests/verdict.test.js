@@ -44,8 +44,9 @@ Deno.test('the grams and the verdict come before anything that can grow', async 
   const at = (id) => { const i = card.indexOf(`id="${id}"`); assert(i > 0, `${id} is gone`); return i; };
   const order = ['r-grams', 'verdict', 's-fin-note', 'fin-actions', 'island-warn', 'notes-btn', 'notes', 's-fin-more', 'over-warn'];
   order.map(at).reduce((a, b, i) => { assert(b > a, `${order[i]} is out of order`); return b; });
+  assert(at('s-big-note') < at('notes'), 'too big to print must not be folded away');
   // each note other modules write is counted (data-note), or the "3 more notes" is wrong
-  for (const id of ['s-big-note', 's-import-note', 's-flat-note', 's-sway-note', 'over-warn']) {
+  for (const id of ['s-import-note', 's-flat-note', 's-sway-note', 'over-warn']) {
     assert(new RegExp(`id="${id}"[^>]*data-note`).test(card), `${id} isn't counted`);
   }
 });
