@@ -7,7 +7,7 @@ import { subtractProjectNegatives } from '../project-analysis.js';
 import { bakeProjectObject } from '../project-bake-input.js';
 import { bakeFixture } from './_bake-fixture.js';
 import { roofBody } from './_turning-fixture.js';
-import { xmlTree, children, child, metadata, editXML, insert } from '../project-xml.js';
+import { xmlTree, children, child, metadata, editXML, escapeXML, insert } from '../project-xml.js';
 import { readThreeMF, readThreeMFParts, meshXML } from '../../../web/threemf.js';
 import { zipStore } from '../../../web/zip.js';
 import { cutNegatives, setManifoldWasm } from '../../../web/cut.js';
@@ -49,7 +49,7 @@ async function compressed(files) {
 async function fixture({ duplicate = false, negative = false, variable = null, layer = '0.16', printable = true, mirror = false,
   app = 'BambuStudio-02.04.00.70', sequence = 'by layer', plateSequence = null,
   plateIDs = [1, 2], emptyPlates = [], together = false, sameName = false, steep = false, nozzle = ['0.4'], positions = null,
-  cutters = [], upright = false, savedSettings = {} } = {}) {
+  cutters = [], upright = false, savedSettings = {}, body = 'a' } = {}) {
   const cube = triples(positions ?? block(0, 20, 0, 20, 0, 20));
   const q = upright ? 1 : steep ? 0.5 : Math.SQRT1_2, s = upright ? 0 : steep ? Math.sqrt(3) / 2 : q;
   const resource = (id, file) => `<object id="${id}" type="model" p:UUID="original-${id}"><components>`
@@ -76,7 +76,7 @@ async function fixture({ duplicate = false, negative = false, variable = null, l
   const files = [
     { name: ROOT, data: `<model xmlns="${CORE}" xmlns:p="${PROD}" unit="millimeter" requiredextensions="p">`
       + `<metadata name="Application">${app}</metadata><resources>`
-      + resource(10, 'a') + resource(20, 'b') + '</resources><build>'
+      + resource(10, escapeXML(body)) + resource(20, 'b') + '</resources><build>'
       + `<item objectid="10" printable="1" transform="${mirror ? -1 : 1} 0 0 0 ${q} ${s} 0 ${-s} ${q} 30 40 0"/>`
       + `<item objectid="${duplicate ? 10 : 20}" printable="${printable ? 1 : 0}" transform="1 0 0 0 ${q} ${s} 0 ${-s} ${q} 400 50 0"/>`
       + '</build></model>' },
@@ -87,10 +87,10 @@ async function fixture({ duplicate = false, negative = false, variable = null, l
       wall_filament: '0', sparse_infill_filament: '0', solid_infill_filament: '0',
       filament_colour: ['#FFFFFF', '#123456'], filament_type: ['PETG', 'PETG'], enable_support: '1', print_sequence: sequence,
       ...savedSettings }) },
-    { name: '3D/Objects/a.model', data: model('4') },
+    { name: `3D/Objects/${body}.model`, data: model('4') },
     { name: '3D/Objects/b.model', data: model('8') },
     { name: '_rels/.rels', data: `<Relationships xmlns="${RELS}"><Relationship Id="root" Target="/${ROOT}" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>` },
-    { name: '3D/_rels/3dmodel.model.rels', data: `<Relationships xmlns="${RELS}"><Relationship Id="a" Target="/3D/Objects/a.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>`
+    { name: '3D/_rels/3dmodel.model.rels', data: `<Relationships xmlns="${RELS}"><Relationship Id="a" Target="/3D/Objects/${escapeXML(body)}.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>`
       + cutters.map((c, i) => c.positions == null ? '' : `<Relationship Id="cutter${i}" Target="/3D/Objects/cutter${i}.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>`).join('')
       + '</Relationships>' },
     { name: '[Content_Types].xml', data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/Metadata/plate_1.gcode" ContentType="text/x.gcode"/></Types>' },
@@ -464,6 +464,14 @@ Deno.test('project: selection retains unselected objects; override only selected
   assert(metadata(a).enable_support === '1' && metadata(b).enable_support === '0', 'wrong native support override');
   assert(metadata(child(b, 'part')).enable_support === '0', 'part-level native support stayed enabled');
   assert(!r.err.some((s) => s.includes('remain enabled')), 'misleading support warning');
+});
+
+Deno.test('project: a part file named after its object (OrcaSlicer), with & and an apostrophe, gets its fins', async () => {
+  const plain = await cli(await fixture(), ['--object', '1']);
+  const r = await cli(await fixture({ body: "Bob's nut & bolt_1" }), ['--object', '1']);
+  assert(r.code === 0, r.err.join('\n'));
+  const [a, b] = [plain, r].map((x) => x.result.objects[0].triangles);
+  assert(b > 0 && b === a, `${b} support triangles, ${a} without the name`);
 });
 
 Deno.test('project: list build ordinals/resource IDs without generating; skip nonprintable objects', async () => {

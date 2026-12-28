@@ -1,6 +1,6 @@
 // Analysis only: these meshes never replace the project's original ZIP members.
 import { cutNegatives } from '../../web/cut.js';
-import { readThreeMFParts, scanXML } from '../../web/threemf.js';
+import { decodeXML, readThreeMFParts, scanXML } from '../../web/threemf.js';
 import { child, children, attr } from './project-xml.js';
 
 const ROOT = '3D/3dmodel.model', CONFIG = 'Metadata/model_settings.config';
@@ -96,7 +96,7 @@ export async function projectModel(zip, rootBytes, configBytes, plan) {
       }
       if (tag.split(':').pop() === 'component') {
         const path = Object.entries(attrs).find(([k]) => k.split(':').pop() === 'path')?.[1];
-        if (path) paths.add(partPath(path));
+        if (path) paths.add(partPath(decodeXML(path)));
       }
     }, () => {});
     for (const path of paths) await load(path);

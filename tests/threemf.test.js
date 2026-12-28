@@ -518,6 +518,29 @@ Deno.test('3MF objects come back separately, named from model_settings.config', 
     `names ${r.objects.map((o) => o.name)}, want waffle, butter (extension stripped)`);
 });
 
+Deno.test('3MF production extension: an escaped p:path resolves, and names read as typed', async () => {
+  // OrcaSlicer names each part file after its object and escapes the name in XML only:
+  // p:path="/3D/Objects/Bob&apos;s bracket_1.model", ZIP entry "Bob's bracket_1.model".
+  const root = `<?xml version="1.0"?><model unit="millimeter" xmlns="${CORE_NS}"><resources>`
+    + '<object id="2" type="model"><components><component p:path="/3D/Objects/Bob&apos;s bracket_1.model" objectid="1"/></components></object>'
+    + '<object id="4" type="model"><components><component p:path="/3D/Objects/Nut &amp; bolt_2.model" objectid="1"/></components></object>'
+    + '<object id="6" type="model" name="1&quot; &lt;pipe&gt; &#8960;"><components><component p:path="/3D/Objects/c.model" objectid="1"/></components></object>'
+    + '</resources><build><item objectid="2"/><item objectid="4"/><item objectid="6"/></build></model>';
+  const config = '<?xml version="1.0"?><config>'
+    + '<object id="2"><metadata key="name" value="Bob&apos;s bracket.stl"/></object>'
+    + '<object id="4"><metadata key="name" value="Nut &amp; bolt.stl"/></object></config>';
+  const r = await readThreeMF(await packParts([
+    { name: '3D/3dmodel.model', data: root },
+    { name: "3D/Objects/Bob's bracket_1.model", data: triPart(1, 2) },
+    { name: '3D/Objects/Nut & bolt_2.model', data: triPart(1, 4) },
+    { name: '3D/Objects/c.model', data: triPart(1, 6) },
+    { name: 'Metadata/model_settings.config', data: config },
+  ]));
+  const got = r.objects.map((o) => [o.name, Math.round(o.bbox.size[0])]);
+  assert(JSON.stringify(got) === JSON.stringify([["Bob's bracket", 2], ['Nut & bolt', 4], ['1" <pipe> \u2300', 6]]),
+    `objects ${JSON.stringify(got)}`);
+});
+
 // --- a slicer's negative parts and modifiers (#104) -------------------------
 // Each is an ordinary mesh in the model; only a slicer config says it is not
 // printed. Read as part, a negative part comes in solid: the cut it makes is
@@ -794,6 +817,15 @@ Deno.test('3MF export: read back and written again, the settings of both slicers
   const again = await writeExtras(r.objects[0].extras);
   const s = again.r.objects[0].extras[0].settings;
   assert(JSON.stringify(s) === '{"bambu":[["wall_loops","4"]],"prusa3":{"perimeters":4}}', `settings ${JSON.stringify(s)}`);
+});
+
+Deno.test('3MF export: a slicer part whose name needs escaping comes back under the same name', async () => {
+  const name = 'Bob\'s "A & B" <cut>';
+  for (const settings of [NEG.settings, { prusa2: [] }]) {
+    let { r } = await writeExtras([{ ...NEG, name, settings }]);
+    ({ r } = await writeExtras(r.objects[0].extras));
+    assert(r.objects[0].extras[0].name === name, `name ${r.objects[0].extras[0].name}`);
+  }
 });
 
 Deno.test('3MF export: a PrusaSlicer 2 part goes back as triangle ranges of one mesh', async () => {

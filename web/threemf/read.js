@@ -1,7 +1,7 @@
 import { unzip } from '../zip.js';
 import { filamentPainter } from '../paintcode.js';
 import { decodePaint } from '../paint-tree.js';
-import { ON_PART, PAINT_ATTRS, SUPPORT_PAINT_ATTRS, REL_3DMODEL, SESSION_PART, attrLocal, compose, local, parseMatrix, partName, scanXML } from './common.js';
+import { ON_PART, PAINT_ATTRS, SUPPORT_PAINT_ATTRS, REL_3DMODEL, SESSION_PART, attrLocal, compose, decodeXML, local, parseMatrix, partName, scanXML } from './common.js';
 import { addPrusa3Parts, bambuComponentSettings, parseBambuConfig, parsePrusaConfig, stripExt } from './slicers.js';
 import { createMaterialReader } from './materials.js';
 import { readPrintSettings } from './printsettings.js';
@@ -114,7 +114,7 @@ function parseModelXML(xml, strict = false, withComponents = false) {
         if (strict && (objects.has(String(a.id)) || !/^[1-9]\d*$/.test(a.id))) {
           throw new Error('duplicate or invalid mesh object ID');
         }
-        cur = { type: a.type || 'model', name: a.name || '', verts: [], tris: [], components: [],
+        cur = { type: a.type || 'model', name: decodeXML(a.name), verts: [], tris: [], components: [],
                 pid: a.pid, pindex: a.pindex, paint: null, rgb: null, blockers: null };
         if (withComponents) cur.source = { attributes: { ...a }, vertices: cur.verts,
           indices: cur.tris, triangleAttributes: [], properties, modelAttributes };
@@ -187,7 +187,7 @@ function parseModelXML(xml, strict = false, withComponents = false) {
         // file; absent, the objectid resolves within this same file.
         if (cur) cur.components.push({
           objectid: String(a.objectid),
-          path: attrLocal(a, 'path') || null,
+          path: decodeXML(attrLocal(a, 'path')) || null,
           transform: transform(a.transform),
         });
         break;
