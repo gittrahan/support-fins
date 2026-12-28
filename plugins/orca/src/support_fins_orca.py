@@ -61,14 +61,15 @@ try:  # numpy and mini-racer are installed by Orca from the PEP 723 header above
     import numpy as np
 except ImportError:  # pragma: no cover - surfaced to the user in execute()
     np = None
+_NUMPY_MA_ERROR = None
 try:
     # np.unique imports numpy.ma on its first call, which was in the middle of the first
-    # slice, on the slicing worker and under Orca's permission checks. There it failed for a
-    # user on Linux ("cannot import name 'core' from partially initialized module
-    # 'numpy.ma'"), and every part went without fins. Loaded with the plugin instead.
+    # slice. A user on Linux got no fins from an error there, not yet explained ("cannot
+    # import name 'core' from partially initialized module 'numpy.ma'"). Loaded with the
+    # plugin instead, off the slicing worker.
     import numpy.ma  # noqa: F401
-except Exception:   # the first slice tries again, and its notification says why
-    pass
+except Exception as e:   # the first slice tries again; its log line keeps this error
+    _NUMPY_MA_ERROR = f"{type(e).__name__}: {e}"
 
 ENGINE_JS = "__FINS_ENGINE_JS__"   # replaced by build.py with the esbuild bundle
 CONFIG_PAGE = "__SF_CONFIG_PAGE__"   # replaced by build.py: src/config_page.html + config_page.js
@@ -698,6 +699,8 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
         nozzle = _nozzle(po, ctx)
         log = {"object_id": _safe(lambda: po.id()), "layer_height": lh, "nozzle": nozzle, "started": time.time(),
                "version": VERSION}
+        if _NUMPY_MA_ERROR:
+            log["numpy_ma_at_load"] = _NUMPY_MA_ERROR
         try:
             msg = inject_fins(po, cfg, lh, orca.slicing.unscale(1), log, nozzle=nozzle)
         except Exception as e:  # never break a slice over fins; report and carry on
