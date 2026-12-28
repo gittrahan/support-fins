@@ -137,8 +137,9 @@ const floatingNote = (pieces) => stop(
      + 'held only by supports. Check the model is one piece (a hole or cut may go right through)',
      pieces.length, { drop: pieces[0].drop.toFixed(1) }));
 
-/** A gusset starts in mid-air, so the export makes it a part of the model
- *  (threemf/write.js strandedFrom) and the slicer runs the part's wall out into its tines. */
+/** A gusset starts in mid-air, so unless another support fills the layers below it the
+ *  export makes it a part of the model (threemf/write.js strandedFrom), and the slicer
+ *  runs the part's wall out into its tines. */
 const gussetNote = () => check(t('gussets can fuse to the part: in a test print their tines didn’t come off clean. Try a small test print first'));
 
 /** The red no wall could reach. A few mm² is worth a line, not an amber verdict: the same

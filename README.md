@@ -187,8 +187,9 @@ reach is too short, if it would run into the part, or if it would touch another 
 
 ![The printed L with its gusset still attached](docs/images/gusset-print.jpg)
 
-**Status: printed once.** Tested on a 25 × 20 × 35 mm upside-down L (2026-10-28) with
-default settings. The angle, gap and tine spacing are the starting values, not tuned
+**Status: experimental.** One on a 25 × 20 × 35 mm upside-down L (2026-10-28) printed
+clean and held the arm. Four of Auto's on a 30 × 23 × 50 mm L (2026-12-28) fused to the part and
+didn't come off clean, so the page warns about them. The angle, gap and tine spacing are the starting values, not tuned
 from prints yet. The numbers and reasoning are in `docs/FIN-SPEC.md` ("Gussets"), the
 code is `web/gusset.js`, and `tests/gusset.test.js` pins its behaviour.
 
