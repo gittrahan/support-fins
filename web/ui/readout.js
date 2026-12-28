@@ -8,7 +8,7 @@ import { bareArea, fillReach } from '../fins/fill.js';
 import { keepCleared } from './keepout.js';
 import { printabilityStats } from '../fins/printability.js';
 import { PROP } from '../prop.js';
-import { noFinsNeeded, nothingRefused } from '../clearnote.js';
+import { littleToStandOn, noFinsNeeded, nothingRefused } from '../clearnote.js';
 import { separateSupportRoles } from '../support-roles.js';
 import { el } from './dom.js';
 import { meshVolumeMM3 } from '../measurepose.js';
@@ -596,9 +596,12 @@ function updateFinReadout(built, ms) {
     'Line anchors skipped on {n} walls; ordinary gap-only walls retained.', skippedAnchors));
   // nothing red, but up on an edge with no fin: what it lacks is a hold on the plate. (Its
   // own flat note says the same, so that one goes: showVerdict's `flatSaid`.)
-  const wobbly = !n && !drawnOk && !!lastResult && !lastResult.regions.length && lastResult.bedArea < FIN.padMinArea
-    && !built.unserved && !built.floating?.length && built.seating?.kind !== 'point';
-  if (wobbly) lead.push((built.pad ? check : stop)(t('It has little to stand on, though, so it needs a bed pad or fins to hold it.')));
+  const wobbly = !drawnOk && littleToStandOn(lastResult, built);
+  if (wobbly) {
+    lead.push(built.seating?.kind === 'point'
+      ? check(t('this part balances on one point, so the bed pad is holding it. Print with the pad on'))
+      : (built.pad ? check : stop)(t('It has little to stand on, though, so it needs a bed pad or fins to hold it.')));
+  }
   if (n && !standing && !drawnOk) lead.push(check(t('you removed every fin here')));
   if (nothingToHold) {
     // (nothing went wrong: no reason to give)

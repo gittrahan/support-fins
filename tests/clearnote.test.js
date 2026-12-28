@@ -5,7 +5,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { blockTopo, loadModel, rotX } from './_util.js';
 import { analyze } from '../web/overhangs.js';
 import { buildFins, FIN } from '../web/fins.js';
-import { clearNote, noFinsNeeded, nothingRefused } from '../web/clearnote.js';
+import { clearNote, littleToStandOn, noFinsNeeded, nothingRefused } from '../web/clearnote.js';
 
 const ALL_CLEAR = 'No supports needed this way up.';
 const build = (topo, deg, opts = {}) => {
@@ -70,6 +70,21 @@ Deno.test('nothing refused: a flat cube beside a Keep out area is no failure; on
   assert(!nothingRefused({ ...flat.res, regions: [{}] }, flat.built));
   assert(!nothingRefused(flat.res, { ...flat.built, floating: [{ drop: 1 }] }));
   assert(!nothingRefused(flat.res, { ...flat.built, keepOut: { bare: 5 } }));
+});
+
+Deno.test('little to stand on: a cone on its tip that the pad holds is not a failed build; with the pad off its own message says so', () => {
+  const held = build(loadModel('cone'), 180);
+  assertEquals([held.built.fins.length, !!held.built.pad, held.built.seating.kind], [0, true, 'point'], 'not what this tests');
+  assert(littleToStandOn(held.res, held.built), 'the card would stay red with a reason that is not the problem');
+  const off = build(loadModel('cone'), 180, { bedPad: false });
+  assert(!littleToStandOn(off.res, off.built));
+  // on an edge: pad or no pad, as before
+  for (const bedPad of [true, false]) { const b = build(bar(), 45, { bedPad }); assert(littleToStandOn(b.res, b.built)); }
+  const flat = build(cube(), 0);
+  assert(!littleToStandOn(flat.res, flat.built));
+  assert(!littleToStandOn({ ...held.res, regions: [{}] }, held.built), 'a real overhang with no fin is a failure');
+  const src = Deno.readTextFileSync(new URL('../web/ui/readout.js', import.meta.url));
+  assert(src.includes('!drawnOk && littleToStandOn(lastResult, built)'));
 });
 
 Deno.test('clear note: small overhangs are named', () => {
