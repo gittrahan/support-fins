@@ -835,7 +835,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 /* A one-control field: label left, control right, one line instead of two. */
 /* Placement: three joined buttons, the chosen one filled, and a note under them. */
 #fin-opts .mode-seg { display: flex; }
-#fin-opts .mode-seg .btn { flex: 1 1 auto; padding: 5px 8px; font-size: 12px; white-space: nowrap; text-align: center;
+#fin-opts .mode-seg .btn { flex: 1 1 auto; padding: 5px 6px; font-size: 12px; white-space: nowrap; text-align: center;
   border-radius: 0; box-shadow: none; }
 #fin-opts .mode-seg .btn + .btn { margin-left: -1px; }
 #fin-opts .mode-seg .btn:first-child { border-radius: 6px 0 0 6px; }
@@ -880,7 +880,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 #fin-opts .sec[open] > summary::before { transform: rotate(90deg); }
 #fin-opts .sec-title { color: var(--text); font-weight: 600; white-space: nowrap; }
 #fin-opts label.sec-title { font-weight: 600; }
-#fin-opts .sec-title .mut { font-weight: 400; color: var(--dim); }
+#fin-opts .sec-title .mut { font-weight: 400; color: var(--dim); white-space: normal; }   /* German: too long for one line */
 #fin-opts .sec:not([open]) .sec-title .mut { display: none; }   /* room for the recap */
 /* The one-line recap of a section's values, only while it's collapsed. */
 #fin-opts .sec-sum {
@@ -893,7 +893,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#fin-opts .sec[open] > summary > .sec-sum { visibility: hidden; }
+#fin-opts .sec[open] > summary > .sec-sum:not(.more-count) { display: none; }
 #fin-opts .sec > :not(summary) { margin-top: 8px; }
 #fin-opts .sec[open] { display: flex; flex-direction: column; }
 /* Printer row (local issue 42): one line with an icon and Edit in place of the
@@ -918,7 +918,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 #fin-opts.searching .hit:not(summary *) { box-shadow: -10px 0 0 -6px var(--accent); }
 /* More settings (local issue 42): headed groups that don't fold, a count of the
    changed settings on the line (shown open or shut), and a dot by each changed one. */
-#fin-opts .more[open] > summary > .more-count, #fin-opts .more > summary > .more-count { visibility: visible; color: var(--accent); }
+#fin-opts .more > summary > .more-count { color: var(--accent); }
 #fin-opts .more .group { display: flex; flex-direction: column; gap: 8px; }
 #fin-opts .more .group + .group { margin-top: 14px; }
 #fin-opts .more .group h5 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em;
