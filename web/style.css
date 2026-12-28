@@ -893,7 +893,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#fin-opts .sec[open] > summary > .sec-sum { visibility: hidden; }
+#fin-opts .sec[open] > summary > .sec-sum:not(.more-count) { display: none; }
 #fin-opts .sec > :not(summary) { margin-top: 8px; }
 #fin-opts .sec[open] { display: flex; flex-direction: column; }
 /* Printer row (local issue 42): one line with an icon and Edit in place of the
@@ -918,7 +918,7 @@ body:has(#sway:checked, #anchor:checked, #resin-note:not([hidden])) #s-sway-note
 #fin-opts.searching .hit:not(summary *) { box-shadow: -10px 0 0 -6px var(--accent); }
 /* More settings (local issue 42): headed groups that don't fold, a count of the
    changed settings on the line (shown open or shut), and a dot by each changed one. */
-#fin-opts .more[open] > summary > .more-count, #fin-opts .more > summary > .more-count { visibility: visible; color: var(--accent); }
+#fin-opts .more > summary > .more-count { color: var(--accent); }
 #fin-opts .more .group { display: flex; flex-direction: column; gap: 8px; }
 #fin-opts .more .group + .group { margin-top: 14px; }
 #fin-opts .more .group h5 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em;
