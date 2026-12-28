@@ -7,4 +7,4 @@
  */
 export { meshXML, mergeColors, SEPARATE_CENTRE, strandedFrom, splitAt, splitMaterialAt, negativesReach, PLATE_Z, writeThreeMF, writePlate3MF } from './threemf/write.js';
 export { readThreeMF, readThreeMFParts } from './threemf/read.js';
-export { PAINT_ATTRS, SESSION_PART, scanXML } from './threemf/common.js';
+export { PAINT_ATTRS, SESSION_PART, decodeXML, scanXML } from './threemf/common.js';

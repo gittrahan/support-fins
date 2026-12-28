@@ -2,7 +2,7 @@
  *  record about each part in their own config files (kind, name, settings,
  *  filament), read so the part and its non-printing parts come in as the slicer had them. */
 
-import { local, ON_PART, scanXML } from './common.js';
+import { decodeXML, local, ON_PART, scanXML } from './common.js';
 
 /**
  * A slicer's non-printing parts (GitHub #104). Bambu Studio, OrcaSlicer and
@@ -116,10 +116,10 @@ export function parseBambuConfig(configXML, filaments) {
       }
       if (selfClosing) curPart = null;
     } else if (t === 'metadata' && curId && a.key === 'name' && a.value) {
-      if (curPart) curPart.name ||= stripExt(a.value);
+      if (curPart) curPart.name ||= stripExt(decodeXML(a.value));
       // The object-level <metadata key="name"> comes before any <part>'s, and we
       // keep only the first, so a part filename never shadows the object name.
-      else if (!names.has(curId)) names.set(curId, stripExt(a.value));
+      else if (!names.has(curId)) names.set(curId, stripExt(decodeXML(a.value)));
     } else if (t === 'metadata' && curPart && a.key && !PLACEMENT_KEY.test(a.key)) {
       curPart.settings.bambu.push([a.key, a.value ?? '']);
     }
@@ -189,7 +189,7 @@ export function parsePrusaConfig(configXML, filaments) {
       }
       if (a.key === 'volume_type') cur.kind = PART_KIND[a.value] ?? null;
       else if (a.key === 'modifier' && a.value === '1') cur.legacy = 'modifier';
-      else if (a.key === 'name' && a.value) cur.name = stripExt(a.value);
+      else if (a.key === 'name' && a.value) cur.name = stripExt(decodeXML(a.value));
       else if (a.key && !PLACEMENT_KEY.test(a.key)) cur.settings.push([a.key, a.value ?? '']);
     }
   }, (tag) => {

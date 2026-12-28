@@ -2,17 +2,12 @@
  * display colours are labels, never identity or a nearest-colour lookup.
  * Raw source paint and the ordinary reader/exporter are not changed here.
  */
-import { local, scanXML } from './common.js';
+import { decodeXML, local, scanXML } from './common.js';
 import { decodePaint } from '../paint-tree.js';
 
 const WHOLE = [[0, 0], [1, 0], [0, 1]];
 const text = (parts, name) => parts.has(name) ? new TextDecoder().decode(parts.get(name)) : null;
 const integer = (v) => /^\d+$/.test(String(v)) && Number.isSafeInteger(Number(v)) ? Number(v) : null;
-const decode = (v) => String(v ?? '').replace(/&(#x[\da-f]+|#\d+|amp|quot|apos|lt|gt);/gi, (all, key) => {
-  if (key[0] !== '#') return ({ amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' })[key] ?? all;
-  const n = key[1].toLowerCase() === 'x' ? parseInt(key.slice(2), 16) : Number(key.slice(1));
-  return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all;
-});
 
 // Keep duplicate records: conflicting settings must not turn into last-wins.
 function xmlSettings(xml, flavor) {
@@ -30,7 +25,7 @@ function xmlSettings(xml, flavor) {
       object.parts.push(part);
       if (closed) part = null;
     } else if (object && name === 'metadata' && a.key !== undefined) {
-      (part ?? object).settings.push([a.key, decode(a.value)]);
+      (part ?? object).settings.push([a.key, decodeXML(a.value)]);
     }
   }, (tag) => {
     const name = local(tag);
@@ -192,7 +187,7 @@ export function createMaterialReader(parts, rootPath) {
     if (!entry || local(entry.name) !== (kind === 'basematerials' ? 'base' : 'color')) throw new Error('core material index is out of range');
     const id = `resource:${JSON.stringify([component.path, String(pid), index])}`;
     if (!catalog.has(id)) catalog.set(id, { id, kind, path: component.path, resourceId: String(pid), index,
-      name: decode(entry.attributes.name), displayColor: decode(entry.attributes.displaycolor ?? entry.attributes.color) || null });
+      name: decodeXML(entry.attributes.name), displayColor: decodeXML(entry.attributes.displaycolor ?? entry.attributes.color) || null });
     return id;
   }
 

@@ -92,6 +92,17 @@ export function scanXML(xml, onOpen, onClose) {
   }
 }
 
+/**
+ * scanXML hands attribute values over as the file has them; this gives the text they
+ * stand for. OrcaSlicer names an object's part file after the object, so "Bob's box"
+ * is p:path="/3D/Objects/Bob&apos;s box_1.model" beside a ZIP entry with a plain '.
+ */
+export const decodeXML = (v) => String(v ?? '').replace(/&(#x[\da-f]+|#\d+|amp|quot|apos|lt|gt);/gi, (all, key) => {
+  if (key[0] !== '#') return ({ amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' })[key] ?? all;
+  const n = key[1].toLowerCase() === 'x' ? parseInt(key.slice(2), 16) : Number(key.slice(1));
+  return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all;
+});
+
 // Strip any namespace prefix: a writer may emit <m:object>, and the core
 // elements are unambiguous by local name.
 export const local = (tag) => {
