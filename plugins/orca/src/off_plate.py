@@ -23,11 +23,42 @@ _TOL = 0.05      # mm past the edge that is noise, not an overhang
 _LINES = 3
 _KEPT = 256      # outlines kept; a rotated part is a new one
 _STRIDE = 1.2    # 1 + LOGICAL_PART_PLATE_GAP
+_ROWS = 100000   # points tested at once by _outer
+
+
+def _outer(points):
+    """The points that can be on the hull: not clearly inside the polygon of the ones reaching
+    furthest in 32 directions. Keeps the Python loop below off a big mesh's insides."""
+    if len(points) < 1000:
+        return points
+    a = np.linspace(0, 2 * np.pi, 32, endpoint=False)
+    ways = np.c_[np.cos(a), np.sin(a)]
+    far = np.zeros(32, dtype=np.intp)
+    best = np.full(32, -np.inf)
+    for start in range(0, len(points), _ROWS):
+        reach = points[start:start + _ROWS] @ ways.T
+        i = reach.argmax(axis=0)
+        better = reach[i, range(32)] > best
+        far[better], best[better] = start + i[better], reach[i, range(32)][better]
+    poly = points[far]   # counter-clockwise, as the directions are
+    d = np.roll(poly, -1, axis=0) - poly
+    length = np.linalg.norm(d, axis=1)
+    poly, d, length = poly[length > 1e-9], d[length > 1e-9], length[length > 1e-9]
+    if len(poly) < 3:
+        return points
+    n = np.c_[d[:, 1], -d[:, 0]] / length[:, None]
+    c = np.einsum("ij,ij->i", n, poly) - 1e-3   # on or near an edge: kept
+    keep = [p[(p @ n.T > c).any(axis=1)]
+            for p in (points[s:s + _ROWS] for s in range(0, len(points), _ROWS))]
+    return np.concatenate(keep)
 
 
 def hull(points):
     """Convex hull, counter-clockwise (Andrew's monotone chain)."""
-    pts = sorted(set(map(tuple, np.round(np.asarray(points, dtype=np.float64), 4).tolist())))
+    points = _outer(np.asarray(points, dtype=np.float64).reshape(-1, 2))
+    points = np.round(points, 4)
+    z = np.unique(points[:, 0] + 1j * points[:, 1])   # sorted by x, then y; each once
+    pts = list(zip(z.real.tolist(), z.imag.tolist()))
     if len(pts) < 3:
         return np.array(pts, dtype=np.float64).reshape(-1, 2)
     def half(seq):
@@ -136,59 +167,109 @@ def _digest(trafo, soup_xy):
     return hashlib.sha1(np.round(trafo[:3, :3], 6).tobytes() + np.round(soup_xy, 4).tobytes()).hexdigest()
 
 
+def _supports(print_object):
+    return _truthy(print_object.config_value("enable_support"))
+
+
 class OffPlate:
-    """Each sliced part's outline, kept while Orca is open. A moved part isn't sliced again."""
+    """Each sliced part's outline, kept while Orca is open. A moved part isn't sliced again.
+
+    Orca slices identical objects once and runs no posSlice for the others, so an outline is
+    also kept by shape: the posed part and whether its supports are on (Orca doesn't share a
+    slice across that). A part's own entry counts only while its shape is still the same."""
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._parts = {}    # PrintObject id -> (part hull, part + fins hull, shape key), or None: no fins
-        self._shapes = {}   # posed shape -> the same, for copies Orca slices only once
+        self._parts = {}     # PrintObject id -> (shape, (part hull, part + fins hull) or None: no fins)
+        self._shapes = {}    # shape -> the hulls
+        self._pending = {}   # a plate's model object ids -> its lines, until a slice shows them
 
     def _keep(self, book, key, value):
-        with self._lock:
-            book.pop(key, None)
-            book[key] = value
-            while len(book) > _KEPT:
-                del book[next(iter(book))]
+        """Under the lock."""
+        book.pop(key, None)
+        book[key] = value
+        while len(book) > _KEPT:
+            del book[next(iter(book))]
 
-    def clear(self, print_object):
-        """posSlice is about to run for this part: what it had is gone."""
+    def _shape(self, po, soup):
+        return _digest(np.asarray(po.trafo()), soup[:, :, :2].reshape(-1, 2)), _supports(po)
+
+    def clear(self, print_object, soup_of):
+        """posSlice is about to run for this part: no fins, for it or a copy, until record()."""
         with self._lock:
-            old = self._parts.get(print_object.id())
-            if old:   # and its copies': they are sliced again with it
-                self._shapes.pop(old[2], None)
-        self._keep(self._parts, print_object.id(), None)
+            self._parts.pop(print_object.id(), None)
+            if not self._shapes:
+                return
+        soup = soup_of(print_object)
+        if not len(soup):
+            return
+        shape = self._shape(print_object, soup)
+        with self._lock:
+            self._shapes.pop(shape, None)
+            self._keep(self._parts, print_object.id(), (shape, None))
 
     def record(self, print_object, soup, fins):
         """The fins went into the layers. soup and fins: po.trafo() space, x and y."""
-        soup_xy = np.asarray(soup)[:, :, :2].reshape(-1, 2)
-        part = hull(soup_xy)
-        key = _digest(np.asarray(print_object.trafo()), soup_xy)
-        outlines = (part, hull(np.r_[part, hull(np.asarray(fins)[:, :, :2].reshape(-1, 2))]), key)
-        self._keep(self._parts, print_object.id(), outlines)
-        self._keep(self._shapes, key, outlines)
+        soup = np.asarray(soup)
+        part = hull(soup[:, :, :2].reshape(-1, 2))
+        outlines = (part, hull(np.r_[part, hull(np.asarray(fins)[:, :, :2].reshape(-1, 2))]))
+        shape = self._shape(print_object, soup)
+        with self._lock:
+            self._keep(self._parts, print_object.id(), (shape, outlines))
+            self._keep(self._shapes, shape, outlines)
+
+    def supports_step(self, print_object):
+        """posSupportMaterial. Turning supports on or off reruns this and not posSlice, so
+        the part keeps its fins under its new shape."""
+        supports = _supports(print_object)
+        with self._lock:
+            entry = self._parts.get(print_object.id())
+            if not entry or entry[0][1] == supports:
+                return
+            shape = (entry[0][0], supports)
+            self._keep(self._parts, print_object.id(), (shape, entry[1]))
+            if entry[1]:
+                self._keep(self._shapes, shape, entry[1])
+            else:
+                self._shapes.pop(shape, None)
 
     def _outlines(self, po, soup_of):
         with self._lock:
-            if po.id() in self._parts:
-                return self._parts[po.id()]
-            if not self._shapes:
+            if po.id() not in self._parts and not self._shapes:
                 return None
         soup = soup_of(po)
         if not len(soup):
             return None
-        key = _digest(np.asarray(po.trafo()), soup[:, :, :2].reshape(-1, 2))
+        shape = self._shape(po, soup)
         with self._lock:
-            return self._shapes.get(key)
+            entry = self._parts.get(po.id())
+            if entry and entry[0] == shape:
+                return entry[1]
+            return self._shapes.get(shape)
+
+    def take(self, on_plates):
+        """The lines no slice has shown yet, for parts still in the project (None: unknown)."""
+        with self._lock:
+            pending, self._pending = self._pending, {}
+        return list(dict.fromkeys(line for ids, lines in pending.items()
+                                  if on_plates is None or ids <= on_plates for line in lines))
+
+    def drop(self):
+        with self._lock:
+            self._pending = {}
 
     def check(self, print_, soup_of):
-        """psSkirtBrim. -> (lines to show, what to log or None)."""
-        with self._lock:
-            if not any(self._parts.values()):
-                return [], None
+        """psSkirtBrim. Holds the lines for take(), in place of this plate's last ones.
+        -> (the lines, what to log or None)."""
         by_model = {}
         for po in print_.objects():
             by_model.setdefault(po.model_object().id(), []).append(po)
+        plate = frozenset(by_model)
+        with self._lock:
+            for ids in [ids for ids in self._pending if ids & plate]:
+                del self._pending[ids]
+            if not self._shapes and not any(e[1] for e in self._parts.values()):
+                return [], None
         area, lines, unread = parse_area(print_.config_value("printable_area")), [], []
         if area is None:
             return [], {"off_plate": "the plate's printable_area could not be read"}
@@ -221,6 +302,8 @@ class OffPlate:
             lines = lines[:_LINES] + [f"{len(lines) - _LINES} more reach past the plate (see support_fins_log.jsonl)."]
         log = {}
         if lines:
+            with self._lock:
+                self._keep(self._pending, plate, lines)
             log["off_plate_lines"] = lines
         if unread:
             log["off_plate"] = unread

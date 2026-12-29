@@ -981,6 +981,7 @@ def _plate_cap(config=SWAY):
 
 def _plate_slice(cap, parts, area=BED, slice_parts=True):
     """One slicing job: posSlice for the parts (not for a move), then psSkirtBrim."""
+    ORCA.project = [po.model_object() for po in parts]
     cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
     if slice_parts:
         for po in parts:
@@ -1030,6 +1031,7 @@ def test_an_identical_object_orca_slices_only_once_is_still_checked():
     cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
     cap.execute(fake_orca.Ctx(a))
     cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
     _complete(cap)
     assert any("on b go past" in t for _, t in ORCA.notifications)
 
@@ -1056,7 +1058,7 @@ def test_a_round_bed_is_judged_by_its_outline():
 
 
 def _tall_outline(po):
-    return SF._OFF_PLATE._parts[po.id()][1]
+    return SF._OFF_PLATE._parts[po.id()][1][1]
 
 
 def test_too_wide_for_the_plate_says_it_does_not_fit():
@@ -1091,6 +1093,119 @@ def test_fins_off_or_supports_on_say_nothing_about_the_plate():
     cap._config = SWAY
     po._cfg["enable_support"] = "1"
     assert not any("sway" in line for line in _plate_slice(cap, [po]))
+
+
+def _twins(supports):
+    pair = _tall((128, 250), name="a"), _tall((128, 250), name="b")
+    for po in pair:
+        po._cfg["enable_support"] = supports
+    return pair
+
+
+def test_an_old_parts_outline_never_warns_a_new_finless_pair():
+    cap, old = _plate_cap(), _tall((128, 250))
+    assert _plate_slice(cap, [old])
+    a, b = _twins("0")
+    cap._config = json.dumps({"sway.on": True, "apply_to": "default"})
+    for po in (a, b):
+        po._cfg["enable_support"] = "1"
+    cap.execute(fake_orca.Ctx(a))   # Orca slices the pair once
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
+    ORCA.notifications.clear()
+    _complete(cap)
+    assert not any("plate" in t for _, t in ORCA.notifications)
+
+
+def test_a_finless_slice_clears_the_shape_for_copies_that_share_it():
+    """Same shape and supports, sliced again without fins (the pad and braces turned off)."""
+    cap, old = _plate_cap(), _tall((128, 250))
+    assert _plate_slice(cap, [old])
+    a, b = _twins("0")
+    cap._config = json.dumps({"sway.on": False, "bedPad": False})
+    cap.execute(fake_orca.Ctx(a))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
+    ORCA.notifications.clear()
+    _complete(cap)
+    assert not any("plate" in t for _, t in ORCA.notifications)
+
+
+def test_a_copy_that_had_its_own_slice_follows_the_one_it_now_shares():
+    cap, (a, b) = _plate_cap(), _twins("0")
+    assert len(_plate_slice(cap, [a, b])) == 2
+    for po in (a, b):   # supports on: a is sliced again, b now shares that slice
+        po._cfg["enable_support"] = "1"
+    cap.execute(fake_orca.Ctx(a))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
+    ORCA.notifications.clear()
+    _complete(cap)
+    assert not any("plate" in t for _, t in ORCA.notifications)
+
+
+def test_supports_turned_on_after_the_fins_still_warns():
+    cap, po = _plate_cap(), _tall((10, 128))
+    assert _plate_slice(cap, [po])
+    po._cfg["enable_support"] = "1"   # Orca reruns the support step, not posSlice
+    cap.execute(fake_orca.Ctx(po, fake_orca.Step.posSupportMaterial))
+    assert _plate_slice(cap, [po], slice_parts=False)
+
+
+def test_a_supports_on_twin_does_not_take_the_warning_from_a_finned_one():
+    cap, (a, b) = _plate_cap(), _twins("0")
+    cap._config = json.dumps({"sway.on": True, "apply_to": "default"})
+    b._cfg["enable_support"] = "1"
+    lines = _plate_slice(cap, [a, b])
+    assert len(lines) == 1 and "on a go past" in lines[0]
+
+
+def _skirt_then_complete(cap, po, code):
+    cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
+    cap.execute(fake_orca.Ctx(po))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([po])))
+    ORCA.project = [po.model_object()]
+    return "\n".join(t for _, t in _complete(cap, code))
+
+
+def test_a_slice_that_fails_at_export_still_warns():
+    text = _skirt_then_complete(_plate_cap(), _tall((10, 128)), ORCA.LifecycleEvtCode.Error)
+    assert "go past the plate" in text
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_cancelled_slice_warns_on_the_next_one_if_still_true(moved):
+    cap, po = _plate_cap(), _tall((10, 128))
+    assert _skirt_then_complete(cap, po, ORCA.LifecycleEvtCode.Warn) == ""
+    if moved:   # Orca reruns psSkirtBrim for a move
+        po.place((128, 128))
+        assert _plate_slice(cap, [po], slice_parts=False) == []
+    else:       # and doesn't otherwise
+        cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
+        assert "go past the plate" in _complete(cap)[0][1]
+        assert _complete(cap) == []
+
+
+def test_a_part_deleted_after_a_cancelled_slice_is_not_named():
+    cap, po = _plate_cap(), _tall((10, 128))
+    _skirt_then_complete(cap, po, ORCA.LifecycleEvtCode.Warn)
+    ORCA.project = []
+    assert _complete(cap) == []
+
+
+def test_a_big_outline_is_the_same_hull_as_every_point_of_it():
+    rng = np.random.default_rng(1)
+    disc = rng.normal(size=(200000, 2)) * (30, 10)
+    ring = np.c_[np.cos(a := np.linspace(0, 6.28, 5000)), np.sin(a)] * 100
+    for pts in (disc, ring, np.r_[disc, disc], np.c_[disc[:, 0], disc[:, 0]]):
+        got = SF.hull(pts)
+        want = SF.hull.__globals__["_outer"]
+        SF.hull.__globals__["_outer"] = lambda p: p
+        try:
+            every = SF.hull(pts)
+        finally:
+            SF.hull.__globals__["_outer"] = want
+        assert np.array_equal(got, every)
 
 
 def test_a_failing_check_never_costs_the_fins_or_the_slice(monkeypatch):
