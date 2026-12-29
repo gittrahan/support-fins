@@ -88,12 +88,14 @@ def _links():
 
 
 def _this_install(link):
-    """Whether a "name;uuid;capability" reference is this file: Orca keeps a cloud plugin in a
-    folder named by its uuid, and names a local one after its file. A miss only means the list
-    is written again."""
+    """Whether a "name;uuid;capability" reference is this file. Orca finds a cloud plugin
+    (_subscribed/<user>/<uuid>/) by its uuid only, and a local one by its file name. A miss
+    only means the list is written again; a wrong match would leave the part without fins."""
     name, uuid = (link.rsplit(";", 2) + ["", ""])[:2]
     folder, file = os.path.split(os.path.abspath(__file__))
-    return uuid == os.path.basename(folder) if uuid else name == os.path.splitext(file)[0]
+    if os.path.basename(os.path.dirname(os.path.dirname(folder))) == "_subscribed":
+        return uuid == os.path.basename(folder)
+    return not uuid and name == os.path.splitext(file)[0]
 
 
 def _on(value):
@@ -104,7 +106,7 @@ def turn_on(settings):
     """-> (message, needs a look, what happened). `settings` is the plugin's own config."""
     names, links = _listed(), _links()
     listed = CAPABILITY in names
-    if not (listed and any(_this_install(link) for link in links)):
+    if not (listed and links and _this_install(links[0])):   # a slice follows the first
         orca.host.preset.process.update(_LIST_KEY, join_names(names if listed else names + [CAPABILITY]))
         if CAPABILITY not in _listed() or not _links():
             raise RuntimeError("Orca did not keep the change")

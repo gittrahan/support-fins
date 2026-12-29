@@ -76,6 +76,16 @@ def test_a_cloud_install_is_known_by_its_folder(monkeypatch):
     assert "already on" in on()[1] and p.writes and p.config == p.saved
 
 
+def test_a_link_to_a_local_copy_is_not_the_cloud_install(monkeypatch):
+    """From a hand-installed copy to the cloud one: same file name, but Orca finds a cloud
+    plugin by its uuid only, so the old link would run nothing."""
+    p = ORCA.use_presets(fake_orca.FakePresets('"Support Fins"', f'"{OURS}"'))
+    p.loaded["Support Fins"] = "Support Fins;u-42;Support Fins"
+    monkeypatch.setattr(SF, "__file__", "/orca_plugins/_subscribed/me/u-42/support_fins_orca.py")
+    assert "not linked to this install" in on()[1]
+    assert p.config["plugins"] == '"Support Fins;u-42;Support Fins"'
+
+
 def test_turning_off_says_when_the_presets_own_settings_go_too():
     mine = json.dumps([{"capability": "Support Fins", "cap_config": {"gap": 0.3}}])
     ORCA.use_presets(fake_orca.FakePresets('"Support Fins"', f'"{OURS}"', print_plugin_config_overrides=mine))
@@ -90,7 +100,8 @@ def test_a_saved_preset_that_has_us_is_left_as_saved():
 
 @pytest.mark.parametrize("links", ['"Support Fins;some-other-uuid;Support Fins"', ""])
 def test_a_preset_not_linked_to_this_install_is_relinked(links):
-    """Named in the list, but a slice would run another install, or nothing: no fins."""
+    """Named in the list, but a slice looks for another install (with no link at all, it
+    goes by the name)."""
     p = ORCA.use_presets(fake_orca.FakePresets('"Support Fins"', links))
     _, text, _ = on()
     assert p.config["plugins"] == f'"{OURS}"'
