@@ -59,9 +59,14 @@ Install and turn on (OrcaSlicer 2.5):
    (or Plugins ▸ Install plugin). Open **Plugins** from the main menu and tick
    **Support Fins**. Orca's bundled `uv` installs `numpy` and `mini-racer` from the
    PEP 723 header on that first activation.
-2. Switch the process settings to **Advanced**, open **Others ▸ Slicing Pipeline
-   Plugin ▸ Add plugin** and pick **Support Fins**. Activating the plugin alone does
-   nothing; the process preset has to reference it.
+2. In **Plugins**, run **Turn on Support Fins**. Activating the plugin alone does
+   nothing: the process preset has to list it, and this adds it to the current one,
+   keeping any other plugins there. A notification says what it did, and whether Orca's
+   own supports would keep fins away. Save the preset to keep it on. **Turn off Support
+   Fins** takes it out again, with any Support Fins settings kept in that preset. If fins
+   still don't come, check that **Support Fins** itself is ticked in **Plugins**: these
+   two can't see that. By hand, it is the process settings, **Advanced**, **Others
+   ▸ Slicing Pipeline Plugin ▸ Add plugin**.
 3. Slice. Recent builds usually ask nothing: the engine now starts while the plugin
    loads, before Orca's permission checks are on. If Orca does show a **Plugin
    permission request** (reading Python's own library files, or `socket.__new__`,
@@ -84,6 +89,12 @@ Install and turn on (OrcaSlicer 2.5):
    listed. If the slice fails for another reason, only the parts that got no fins are
    listed. The full diagnostics still go to `support_fins_log.jsonl` next to the plugin;
    past 1 MB it is set aside as `support_fins_log.old.jsonl` and a new one starts.
+
+**Turn on** also repairs a preset saved with another install of Support Fins: it names
+the plugin, but Orca looks for the other install and adds no fins. When the preset
+already points at this one, nothing is written (`src/turn_on.py` says how Orca keeps
+that list). A script that fails makes Orca unload the whole plugin, so
+these two never do: a problem is a notification with the reason and the steps by hand.
 
 Fins are cached in memory for the Orca session: a re-slice of the same part (any spot on
 the plate, same way up) with the same fin settings, layers and nozzle reuses them
@@ -143,6 +154,8 @@ with nothing under it.
   part + fins, including off-centre placement and XY/Z shrinkage compensation;
   supports-on parts, other steps and a disabled config change nothing; errors come
   back as `RecoverableError`, never an exception mid-slice.
+* `tests/test_turn_on.py` — turning on and off edits only our entry in the preset's list,
+  a second click changes nothing, and a problem never comes back as a failure.
 * `plugins/shared/ENGINE-SENSITIVITY.md` — an upstream engine finding (tine placement moves under
   1e-13 mm of noise) and how the plugin neutralises it.
 
