@@ -85,9 +85,15 @@ Install and turn on (OrcaSlicer 2.5):
    that leaves fewer of them, checked by building the fins in it, for Orca's **Lay on
    face** (F) or rotate tool: `...; laying it on its left side (-X) leaves none of them`.
    It comes from the site's orientation suggester (plugins/shared/engine/tilt.js) and
-   is named only when it really helps. Parts left to Orca's supports aren't
-   listed. If the slice fails for another reason, only the parts that got no fins are
-   listed. The full diagnostics still go to `support_fins_log.jsonl` next to the plugin;
+   is named only when it really helps. Parts skipped because
+   Orca's supports are on are named in one line, once per part while Orca is open, and
+   again if its supports go off and back on (`src/no_fins.py`). To get fins on them where
+   they are needed, turn off **Enable support**, rotate each part a little around Z, and slice
+   again: Orca doesn't slice a part again when only its supports change, so without the
+   rotation it has neither, and Orca may refuse the slice for an empty first layer. A
+   warning then says to rotate it, once per time its supports go off. If numpy didn't load, one warning says no fins can be made and
+   what to try. With `"enabled": false` nothing is said. If the slice fails for another reason, only
+   the parts that got no fins because of a problem are listed. The full diagnostics still go to `support_fins_log.jsonl` next to the plugin;
    past 1 MB it is set aside as `support_fins_log.old.jsonl` and a new one starts.
 
 **Turn on** also repairs a preset saved with another install of Support Fins: it names
@@ -154,6 +160,9 @@ with nothing under it.
   part + fins, including off-centre placement and XY/Z shrinkage compensation;
   supports-on parts, other steps and a disabled config change nothing; errors come
   back as `RecoverableError`, never an exception mid-slice.
+* `tests/test_no_fins.py` — a part skipped for its supports and a missing numpy each say
+  so once, never from the slicing hook; a cancelled slice doesn't lose the message, and a
+  part that is gone by then isn't named.
 * `tests/test_turn_on.py` — turning on and off edits only our entry in the preset's list,
   a second click changes nothing, and a problem never comes back as a failure.
 * `plugins/shared/ENGINE-SENSITIVITY.md` — an upstream engine finding (tine placement moves under
@@ -179,7 +188,7 @@ Compared the plugin's G-code with the website's finned STL sliced the normal way
     It's approximate, since Orca's own routine is flow-aware.
 * **Auto brim** is decided from the plain part, so Orca adds a brim around the pad
   that it wouldn't add for a finned STL. Set Brim type to *No brim* if you don't want it.
-* Parts with **Enable support** on are skipped. The log reads `skipped (Orca supports are on for this part)`.
+* Parts with **Enable support** on when they are sliced are skipped. The log reads `skipped (Orca supports are on for this part)`.
 
 ---
 

@@ -40,8 +40,10 @@ SF = load_plugin()
 
 @pytest.fixture(autouse=True)
 def _fresh_fin_cache():
-    """Tests that stub the engine must not meet another test's cached fins."""
+    """Tests that stub the engine must not meet another test's cached fins, nor a part
+    another test left skipped (its message waits for the next finished slice)."""
     SF._FIN_CACHE.clear()
+    SF._NO_FINS = SF.NoFins()
     yield
     SF._FIN_CACHE.clear()
 
@@ -448,16 +450,6 @@ def test_a_part_that_needs_no_fins_is_not_announced(monkeypatch):
 ])
 def test_what_needs_a_look(stats, touched, want):
     assert SF._attention(stats, touched) is want
-
-
-def test_parts_left_to_orca_supports_or_disabled_are_not_announced():
-    po = fake_orca.FakePrintObject(trimesh.load(MODELS / "cube.stl"), rot_x(45), config={"enable_support": "1"})
-    cap = SF.SupportFinsSlicing()
-    _slice(cap, po)
-    assert _complete(cap) == []
-    cap._config = json.dumps({"enabled": False})
-    _slice(cap, fake_orca.FakePrintObject(trimesh.load(MODELS / "cube.stl"), rot_x(45)))
-    assert _complete(cap) == []
 
 
 def test_many_parts_are_counted_past_the_line_limit():
