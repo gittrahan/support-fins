@@ -118,6 +118,8 @@ class _Slicing:
 
 @pytest.mark.parametrize("cfg,supports,says,level", [
     ({}, "1", "Orca's own supports are on", "WarningNotificationLevel"),
+    # Orca keeps a skipped part's old slice when only its supports go off
+    ({}, "1", "turn off Enable support, and rotate any part already sliced", "WarningNotificationLevel"),
     ({}, "0", None, "ImportantNotificationLevel"),
     ({"apply_to": "all"}, "1", None, "ImportantNotificationLevel"),   # every part gets fins then
     ({"enabled": False}, "1", "turned off in its own settings", "WarningNotificationLevel"),

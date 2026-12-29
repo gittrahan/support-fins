@@ -33,6 +33,7 @@ INLINE = {
 # plugin-local module -> its marker line in src/support_fins_orca.py (from src/)
 INLINE_LOCAL = {
     "fincache.py": "# __FINCACHE__",
+    "no_fins.py": "# __NO_FINS__",
     "turn_on.py": "# __TURN_ON__",
 }
 

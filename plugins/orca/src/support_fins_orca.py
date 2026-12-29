@@ -47,6 +47,8 @@ RESULTS
   When slicing finishes, one Orca notification lists each re-sliced part's result: walls and
   tines added, and -- quality first -- overhangs left bare and why. A warning when
   something needs a look, a serious warning when a part got no fins (a bad config).
+  Parts skipped for their Orca supports are named once, and so is a missing numpy
+  (src/no_fins.py).
   The full diagnostics still go to support_fins_log.jsonl next to the plugin.
 
 LIMITS (spike)
@@ -62,10 +64,12 @@ import time
 
 import orca
 
+_NUMPY_ERROR = None
 try:  # numpy and mini-racer are installed by Orca from the PEP 723 header above
     import numpy as np
-except ImportError:  # pragma: no cover - surfaced to the user in execute()
+except ImportError as e:   # the first slice says so (src/no_fins.py)
     np = None
+    _NUMPY_ERROR = f"{type(e).__name__}: {e}"
 _NUMPY_MA_ERROR = None
 try:
     # np.unique imports numpy.ma on its first call, which was in the middle of the first
@@ -665,6 +669,12 @@ def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
     return report
 
 
+# ---------------------------------------------------------------------------------
+# Why a part got no fins
+# ---------------------------------------------------------------------------------
+# __NO_FINS__ (build.py inlines src/no_fins.py here)
+
+
 class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
     def get_name(self):
         return "Support Fins"
@@ -692,17 +702,30 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
             return ""
 
     def execute(self, ctx):
-        if ctx.step != orca.slicing.Step.posSlice or ctx.object is None:
+        slicing = ctx.step == orca.slicing.Step.posSlice
+        if ctx.object is None or not (slicing or ctx.step == orca.slicing.Step.posSupportMaterial):
             return orca.ExecutionResult.success()
         cfg = _cfg(self)
-        if not _truthy(cfg["enabled"]):
-            return orca.ExecutionResult.success("Support Fins: disabled in plugin config")
-        if np is None:
-            return orca.ExecutionResult.failure(orca.PluginResult.RecoverableError,
-                                                "Support Fins needs numpy (install failed?)")
         po = ctx.object
-        if cfg["apply_to"] != "all" and _truthy(po.config_value("enable_support")):
+        if not _truthy(cfg["enabled"]):
+            return orca.ExecutionResult.success("Support Fins: disabled in plugin config" if slicing else "")
+        if np is None:   # before the supports: turning those off would not bring fins
+            if not slicing:
+                return orca.ExecutionResult.success()
+            _NO_FINS.numpy_missing()
+            _write_log({"error": f"numpy did not load: {_NUMPY_ERROR}", "time": time.time(), "version": VERSION})
+            return orca.ExecutionResult.failure(orca.PluginResult.RecoverableError,
+                                                f"Support Fins needs numpy, which did not load ({_NUMPY_ERROR})")
+        part, name = _safe(lambda: po.model_object().id()), _part_name(po)
+        supports = _truthy(po.config_value("enable_support"))
+        skip = supports and cfg["apply_to"] != "all"
+        if not slicing:
+            _NO_FINS.supports_step(part, name, supports, skip)
+            return orca.ExecutionResult.success()
+        if skip:
+            _NO_FINS.skipped(part, name)
             return orca.ExecutionResult.success("Support Fins: skipped (Orca supports are on for this part)")
+        _NO_FINS.sliced(part, supports)
         try:
             lh = float(po.config_value("layer_height") or ctx.config_value("layer_height") or 0.2)
         except (TypeError, ValueError):
@@ -755,9 +778,17 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
                     # cancelled: say nothing. Failed for another reason: a part that got
                     # no fins still says why, the rest wait for a slice that finishes
                     notes = [n for n in notes if n[2] == "error"] if ctx.code == code.Error else []
-                if notes:
-                    _show_notes(notes)
-                    entry["shown"] = len(notes)
+                why, shown = [], None
+                if not _truthy(_cfg(self)["enabled"]):
+                    _NO_FINS.drop()
+                elif code is None or ctx.code in (code.Ok, code.Error):
+                    why, shown = _NO_FINS.lines(finished=code is None or ctx.code == code.Ok, on_plates=_part_ids())
+                if why or notes:
+                    _show_notes(why + notes)
+                    entry["shown"] = len(why) + len(notes)
+                    if why:
+                        entry["why"] = [text for _, text, _ in why]
+                        shown()
         except Exception as e:  # never break Orca over a notification; say why in the log
             entry["error"] = f"{type(e).__name__}: {e}"
         if entry:
@@ -772,8 +803,17 @@ _NOTES_LOCK = threading.Lock()
 _NOTE_LINES = 6   # one line per part; more than this and the rest are counted
 
 
+def _part_ids():
+    """The ids of the parts in the open project (UI thread only), None if Orca can't say."""
+    return _safe(lambda: {o.id() for o in orca.host.model().objects()})
+
+
+def _part_name(print_object):
+    return _safe(lambda: print_object.model_object().name) or "part"
+
+
 def _note(print_object, text, level):
-    name = _safe(lambda: print_object.model_object().name) or "part"
+    name = _part_name(print_object)
     with _NOTES_LOCK:
         _NOTES.append((name, text, level))
 
@@ -787,8 +827,11 @@ def _take_notes():
 
 def notification_text(notes):
     """One line per part: 'Support Fins, <part>: <result>'. Past _NOTE_LINES, the rest
-    are counted and left to the log."""
-    lines = [f"Support Fins, {name}: {text}" for name, text, _ in notes[:_NOTE_LINES]]
+    are counted and left to the log. Notes about no one part (name None: _NO_FINS) come
+    first and are never counted out."""
+    lines = [f"Support Fins: {text}" for name, text, _ in notes if name is None]
+    notes = [n for n in notes if n[0] is not None]
+    lines += [f"Support Fins, {name}: {text}" for name, text, _ in notes[:_NOTE_LINES]]
     rest = len(notes) - _NOTE_LINES
     if rest > 0:
         lines.append(f"... and {rest} more part{'' if rest == 1 else 's'} (see support_fins_log.jsonl)")

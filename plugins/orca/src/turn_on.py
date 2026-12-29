@@ -126,7 +126,8 @@ def turn_on(settings):
     elif settings.get("apply_to") != "all" and _on(preset.config_value("enable_support")):
         look = True
         lines.append("Orca's own supports are on in this preset, and parts that use them get no fins. "
-                     "Turn off Enable support to get fins.")
+                     "To get fins, turn off Enable support, and rotate any part already sliced with it on "
+                     "a little around Z (or Orca keeps its old slice).")
     if preset.is_dirty:
         lines.append("The preset has unsaved changes: save it to keep this on." if done == "already on"
                      else "Save the preset to keep it on.")

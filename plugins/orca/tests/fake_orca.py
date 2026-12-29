@@ -11,6 +11,7 @@ PrusaSlicer-style frame: centred on the XY footprint, scaled 1e6 per mm, object
 bottom at z = 0 -- so the plugin's frame calibration is actually exercised.
 """
 import enum
+import itertools
 import json
 import re
 import sys
@@ -185,9 +186,12 @@ class FakeVolume:
         return self._part
 
 
+_IDS = itertools.count(1)   # Orca's ObjectIDs: one per object, never used twice
+
+
 class FakeModelObject:
-    def __init__(self, volumes, oid=1, name="part"):
-        self._v, self._id, self.name = volumes, oid, name
+    def __init__(self, volumes, name="part"):
+        self._v, self._id, self.name = volumes, next(_IDS), name
 
     def volumes(self):
         return self._v
@@ -285,6 +289,7 @@ class _CapBase:
 class Step(enum.Enum):
     posSlice = 0
     posPerimeters = 1
+    posSupportMaterial = 7
 
 
 class Ctx:
@@ -384,9 +389,11 @@ def install():
         return presets
 
     m.use_presets = use_presets
+    m.project = []   # the FakeModelObjects in the open project: orca.host.model().objects()
     m.host = types.SimpleNamespace(ExPolygon=ExPolygon, SurfaceType=SurfaceType,
                                    ui=types.SimpleNamespace(NotificationLevel=NotificationLevel,
                                                             push_notification=push_notification))
+    m.host.model = lambda: types.SimpleNamespace(objects=lambda: list(m.project))
     m.LifecycleEvent = LifecycleEvent
     m.LifecycleEvtCode = LifecycleEvtCode
     m.slicing = types.SimpleNamespace(SlicingPipelineCapabilityBase=_CapBase, Step=Step,
