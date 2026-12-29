@@ -44,6 +44,7 @@ def _fresh_fin_cache():
     another test left skipped (its message waits for the next finished slice)."""
     SF._FIN_CACHE.clear()
     SF._NO_FINS = SF.NoFins()
+    SF._OFF_PLATE = SF.OffPlate()
     yield
     SF._FIN_CACHE.clear()
 
@@ -956,3 +957,276 @@ def test_log_that_cannot_be_set_aside_is_still_written(tmp_path, monkeypatch):
     SF._write_log({"n": 1})
     SF._write_log({"n": 2})
     assert len((tmp_path / "support_fins_log.jsonl").read_text().splitlines()) == 2
+
+
+# ------------------------------------------------------------------ fins past the plate
+SWAY = json.dumps({"sway.on": True})
+BED = "0x0,256x0,256x256,0x256"
+
+
+def _tall(*at, name="tall", **kw):
+    """A tall box whose only additions are sway braces, 25.5 mm each way, at each (x, y)."""
+    import trimesh
+    box = trimesh.creation.box((10, 10, 150))
+    po = fake_orca.FakePrintObject(box, rot_x(0, (0, 0, 75)), name=name, **kw)
+    return po.place(*at)
+
+
+def _plate_cap(config=SWAY):
+    cap = SF.SupportFinsSlicing()
+    cap._config = config
+    ORCA.notifications.clear()
+    return cap
+
+
+def _plate_slice(cap, parts, area=BED, slice_parts=True):
+    """One slicing job: posSlice for the parts (not for a move), then psSkirtBrim."""
+    ORCA.project = [po.model_object() for po in parts]
+    cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
+    if slice_parts:
+        for po in parts:
+            cap.execute(fake_orca.Ctx(po))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint(parts, area)))
+    ORCA.notifications.clear()
+    _complete(cap)
+    text = "\n".join(t for _, t in ORCA.notifications)
+    return [line for line in text.split("\n") if "plate" in line]
+
+
+def test_braces_past_the_plate_edge_say_which_side_and_how_far():
+    cap, po = _plate_cap(), _tall((10, 128))
+    lines = _plate_slice(cap, [po])
+    assert lines == ["Support Fins: the fins, pad or sway braces on tall go past the plate's left edge. "
+                     "Move it at least 21 mm to the right and slice again."]
+    assert ORCA.notifications[0][0] == ORCA.host.ui.NotificationLevel.WarningNotificationLevel
+
+
+def test_the_stated_move_clears_it_without_a_new_part_slice():
+    cap, po = _plate_cap(), _tall((10, 250))
+    lines = _plate_slice(cap, [po])
+    assert "left and back edges" in lines[0]
+    assert "21 mm to the right and 25 mm toward the front" in lines[0]
+    po.place((10 + 21, 250 - 25))
+    assert _plate_slice(cap, [po], slice_parts=False) == []
+
+
+def test_it_is_said_again_only_while_still_true():
+    cap, po = _plate_cap(), _tall((10, 128))
+    assert _plate_slice(cap, [po]) and _plate_slice(cap, [po], slice_parts=False)
+    po.place((128, 128))
+    assert _plate_slice(cap, [po], slice_parts=False) == []
+
+
+def test_a_part_in_the_middle_is_not_warned_about():
+    assert _plate_slice(_plate_cap(), [_tall((128, 128))]) == []
+
+
+def test_every_copy_is_checked_where_it_is():
+    lines = _plate_slice(_plate_cap(), [_tall((128, 128), (128, 250))])
+    assert len(lines) == 1 and "on a copy of tall" in lines[0] and "back edge" in lines[0]
+
+
+def test_an_identical_object_orca_slices_only_once_is_still_checked():
+    cap, a, b = _plate_cap(), _tall((128, 128), name="a"), _tall((128, 250), name="b")
+    cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
+    cap.execute(fake_orca.Ctx(a))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
+    _complete(cap)
+    assert any("on b go past" in t for _, t in ORCA.notifications)
+
+
+@pytest.mark.parametrize("at,move", [((10 + 307.2, 128), "21 mm to the right"),
+                                     ((128, 250 - 307.2), "25 mm toward the front")])
+def test_another_plate_is_measured_from_its_own_corner(at, move):
+    lines = _plate_slice(_plate_cap(), [_tall(at)])
+    assert len(lines) == 1 and move in lines[0]
+    centre = tuple(np.add(at, (21, 0) if at[0] > 256 else (0, -25)))
+    assert _plate_slice(_plate_cap(), [_tall(centre)]) == []
+
+
+def test_a_round_bed_is_judged_by_its_outline():
+    round_bed = ",".join(f"{100 * np.cos(a):.3f}x{100 * np.sin(a):.3f}" for a in np.linspace(0, 2 * np.pi, 73)[:-1])
+    cap, po = _plate_cap(), _tall((60, 60))
+    lines = _plate_slice(cap, [po], area=round_bed)
+    assert len(lines) == 1 and "plate's edge" in lines[0]
+    assert "to the left and" in lines[0] and "toward the front" in lines[0]
+    area = SF.parse_area(round_bed)
+    fins = _tall_outline(po)
+    move = SF.move_for(area, fins + (60, 60))
+    assert SF._room(area, fins + (60, 60) + move)[1].min() >= -0.05
+
+
+def _tall_outline(po):
+    return SF._OFF_PLATE._parts[po.id()][1][1]
+
+
+def test_too_wide_for_the_plate_says_it_does_not_fit():
+    lines = _plate_slice(_plate_cap(), [_tall((30, 30))], area="0x0,60x0,60x60,0x60")
+    assert len(lines) == 1 and "don't fit on the plate" in lines[0] and "Move" not in lines[0]
+
+
+@pytest.mark.parametrize("po,area", [
+    (lambda: _tall((10, 128)), None),                               # no printable_area
+    (lambda: _tall((10, 128)), "nonsense"),
+    (lambda: _tall((2, 128)), BED),                                 # the part itself is off
+    (lambda: _tall((600, 128)), "1x1,257x1,257x257,1x257"),         # plate 2 of an offset bed
+])
+def test_what_cannot_be_read_is_logged_not_guessed(po, area, monkeypatch):
+    lines = []
+    monkeypatch.setattr(SF, "_write_log", lines.append)
+    assert _plate_slice(_plate_cap(), [po()], area=area) == []
+    assert any("off_plate" in e for e in lines)
+
+
+def test_an_instance_orca_reports_itself_is_left_to_orca():
+    po = _tall((2, 128))
+    po.model_object().instances()[0].printable = False
+    assert _plate_slice(_plate_cap(), [po]) == []
+
+
+def test_fins_off_or_supports_on_say_nothing_about_the_plate():
+    cap, po = _plate_cap(), _tall((10, 128))
+    assert _plate_slice(cap, [po])
+    cap._config = json.dumps({"sway.on": True, "enabled": False})
+    assert _plate_slice(cap, [po], slice_parts=False) == []
+    cap._config = SWAY
+    po._cfg["enable_support"] = "1"
+    assert not any("sway" in line for line in _plate_slice(cap, [po]))
+
+
+def _twins(supports):
+    pair = _tall((128, 250), name="a"), _tall((128, 250), name="b")
+    for po in pair:
+        po._cfg["enable_support"] = supports
+    return pair
+
+
+def test_an_old_parts_outline_never_warns_a_new_finless_pair():
+    cap, old = _plate_cap(), _tall((128, 250))
+    assert _plate_slice(cap, [old])
+    a, b = _twins("0")
+    cap._config = json.dumps({"sway.on": True, "apply_to": "default"})
+    for po in (a, b):
+        po._cfg["enable_support"] = "1"
+    cap.execute(fake_orca.Ctx(a))   # Orca slices the pair once
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
+    ORCA.notifications.clear()
+    _complete(cap)
+    assert not any("plate" in t for _, t in ORCA.notifications)
+
+
+def test_a_finless_slice_clears_the_shape_for_copies_that_share_it():
+    """Same shape and supports, sliced again without fins (the pad and braces turned off)."""
+    cap, old = _plate_cap(), _tall((128, 250))
+    assert _plate_slice(cap, [old])
+    a, b = _twins("0")
+    cap._config = json.dumps({"sway.on": False, "bedPad": False})
+    cap.execute(fake_orca.Ctx(a))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
+    ORCA.notifications.clear()
+    _complete(cap)
+    assert not any("plate" in t for _, t in ORCA.notifications)
+
+
+def test_a_copy_that_had_its_own_slice_follows_the_one_it_now_shares():
+    cap, (a, b) = _plate_cap(), _twins("0")
+    assert len(_plate_slice(cap, [a, b])) == 2
+    for po in (a, b):   # supports on: a is sliced again, b now shares that slice
+        po._cfg["enable_support"] = "1"
+    cap.execute(fake_orca.Ctx(a))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([a, b])))
+    ORCA.project = [a.model_object(), b.model_object()]
+    ORCA.notifications.clear()
+    _complete(cap)
+    assert not any("plate" in t for _, t in ORCA.notifications)
+
+
+def test_supports_turned_on_after_the_fins_still_warns():
+    cap, po = _plate_cap(), _tall((10, 128))
+    assert _plate_slice(cap, [po])
+    po._cfg["enable_support"] = "1"   # Orca reruns the support step, not posSlice
+    cap.execute(fake_orca.Ctx(po, fake_orca.Step.posSupportMaterial))
+    assert _plate_slice(cap, [po], slice_parts=False)
+
+
+def test_a_supports_on_twin_does_not_take_the_warning_from_a_finned_one():
+    cap, (a, b) = _plate_cap(), _twins("0")
+    cap._config = json.dumps({"sway.on": True, "apply_to": "default"})
+    b._cfg["enable_support"] = "1"
+    lines = _plate_slice(cap, [a, b])
+    assert len(lines) == 1 and "on a go past" in lines[0]
+
+
+def _skirt_then_complete(cap, po, code):
+    cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
+    cap.execute(fake_orca.Ctx(po))
+    cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([po])))
+    ORCA.project = [po.model_object()]
+    return "\n".join(t for _, t in _complete(cap, code))
+
+
+def test_a_slice_that_fails_at_export_still_warns():
+    text = _skirt_then_complete(_plate_cap(), _tall((10, 128)), ORCA.LifecycleEvtCode.Error)
+    assert "go past the plate" in text
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_cancelled_slice_warns_on_the_next_one_if_still_true(moved):
+    cap, po = _plate_cap(), _tall((10, 128))
+    assert _skirt_then_complete(cap, po, ORCA.LifecycleEvtCode.Warn) == ""
+    if moved:   # Orca reruns psSkirtBrim for a move
+        po.place((128, 128))
+        assert _plate_slice(cap, [po], slice_parts=False) == []
+    else:       # and doesn't otherwise
+        cap.on_lifecycle_event(ORCA.LifecycleEvent.SliceStarted, fake_orca.LifecycleEventContext())
+        assert "go past the plate" in _complete(cap)[0][1]
+        assert _complete(cap) == []
+
+
+def test_a_part_deleted_after_a_cancelled_slice_is_not_named():
+    cap, po = _plate_cap(), _tall((10, 128))
+    _skirt_then_complete(cap, po, ORCA.LifecycleEvtCode.Warn)
+    ORCA.project = []
+    assert _complete(cap) == []
+
+
+def test_a_big_outline_is_the_same_hull_as_every_point_of_it():
+    rng = np.random.default_rng(1)
+    disc = rng.normal(size=(200000, 2)) * (30, 10)
+    ring = np.c_[np.cos(a := np.linspace(0, 6.28, 5000)), np.sin(a)] * 100
+    for pts in (disc, ring, np.r_[disc, disc], np.c_[disc[:, 0], disc[:, 0]]):
+        got = SF.hull(pts)
+        want = SF.hull.__globals__["_outer"]
+        SF.hull.__globals__["_outer"] = lambda p: p
+        try:
+            every = SF.hull(pts)
+        finally:
+            SF.hull.__globals__["_outer"] = want
+        assert np.array_equal(got, every)
+
+
+def test_a_failing_check_never_costs_the_fins_or_the_slice(monkeypatch):
+    lines = []
+    monkeypatch.setattr(SF, "_write_log", lines.append)
+    monkeypatch.setattr(SF._OFF_PLATE, "record", lambda *a: 1 / 0)
+    cap, po = _plate_cap(), _tall((10, 128))
+    cap.execute(fake_orca.Ctx(po))
+    assert lines[-1]["layers_touched"] > 0 and "ZeroDivisionError" in lines[-1]["off_plate_error"]
+    monkeypatch.setattr(SF._OFF_PLATE, "check", lambda *a: 1 / 0)
+    out = cap.execute(fake_orca.Ctx(None, fake_orca.Step.psSkirtBrim, fake_orca.FakePrint([po])))
+    assert out.status == ORCA.PluginResult.Success and "ZeroDivisionError" in lines[-1]["off_plate_error"]
+
+
+def test_fins_and_pad_past_the_edge_are_warned_about_with_default_settings():
+    import trimesh
+    slab = trimesh.creation.box((60, 20, 6))
+    turn = trimesh.transformations.rotation_matrix(np.radians(35), [0, 1, 0])
+    po = fake_orca.FakePrintObject(slab, turn, name="slab").place((128, 10.5))   # part 0.5 mm in
+    lines = _plate_slice(_plate_cap("{}"), [po])
+    assert len(lines) == 1 and "front edge" in lines[0] and "toward the back" in lines[0]
+    move = int(lines[0].split("at least ")[1].split(" mm")[0])
+    po.place((128, 10.5 + move))
+    assert _plate_slice(_plate_cap("{}"), [po]) == []

@@ -650,6 +650,11 @@ def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
             touched += 1
             log["layers"].append([round(z, 4), round(sum(e.area() for e in expolys) * unit * unit, 4)])
     log["layers_touched"] = touched
+    if touched:   # for the off-the-plate warning; never costs the fins
+        try:
+            _OFF_PLATE.record(print_object, soup, fins)
+        except Exception as e:
+            log["off_plate_error"] = f"{type(e).__name__}: {e}"
     missed = 0
     if steps:
         try:
@@ -673,6 +678,22 @@ def inject_fins(print_object, cfg, layer_height, unit, log=None, nozzle=None):
 # Why a part got no fins
 # ---------------------------------------------------------------------------------
 # __NO_FINS__ (build.py inlines src/no_fins.py here)
+
+
+# ---------------------------------------------------------------------------------
+# Fins past the edge of the plate
+# ---------------------------------------------------------------------------------
+# __OFF_PLATE__ (build.py inlines src/off_plate.py here)
+
+
+def check_off_plate(print_):
+    """Hold a warning for any part whose fins reach past the plate. Never fails the slice."""
+    try:
+        _, entry = _OFF_PLATE.check(print_, posed_part_soup)
+    except Exception as e:
+        entry = {"off_plate_error": f"{type(e).__name__}: {e}"}
+    if entry:
+        _write_log({**entry, "time": time.time(), "version": VERSION})
 
 
 class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
@@ -702,11 +723,19 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
             return ""
 
     def execute(self, ctx):
+        if ctx.step == getattr(orca.slicing.Step, "psSkirtBrim", None):   # after every slice and move
+            if _truthy(_cfg(self)["enabled"]) and np is not None:
+                check_off_plate(ctx.print)
+            return orca.ExecutionResult.success()
         slicing = ctx.step == orca.slicing.Step.posSlice
         if ctx.object is None or not (slicing or ctx.step == orca.slicing.Step.posSupportMaterial):
             return orca.ExecutionResult.success()
         cfg = _cfg(self)
         po = ctx.object
+        if slicing:   # whatever fins it had are gone with its old slice
+            _safe(lambda: _OFF_PLATE.clear(po, posed_part_soup))
+        else:
+            _safe(lambda: _OFF_PLATE.supports_step(po))
         if not _truthy(cfg["enabled"]):
             return orca.ExecutionResult.success("Support Fins: disabled in plugin config" if slicing else "")
         if np is None:   # before the supports: turning those off would not bring fins
@@ -779,14 +808,19 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
                     # cancelled: say nothing. Failed for another reason: a part that got
                     # no fins still says why, the rest wait for a slice that finishes
                     notes = [n for n in notes if n[2] == "error"] if ctx.code == code.Error else []
-                why, shown = [], None
+                why, shown, plate = [], None, []
                 if not _truthy(_cfg(self)["enabled"]):
                     _NO_FINS.drop()
+                    _OFF_PLATE.drop()
                 elif code is None or ctx.code in (code.Ok, code.Error):
-                    why, shown = _NO_FINS.lines(finished=code is None or ctx.code == code.Ok, on_plates=_part_ids())
-                if why or notes:
-                    _show_notes(why + notes)
-                    entry["shown"] = len(why) + len(notes)
+                    ids = _part_ids()
+                    why, shown = _NO_FINS.lines(finished=code is None or ctx.code == code.Ok, on_plates=ids)
+                    # psSkirtBrim isn't rerun by the next slice, so these are held past a
+                    # cancel, and shown with Orca's own error
+                    plate = [(None, line, "warning") for line in _OFF_PLATE.take(ids)]
+                if why or plate or notes:
+                    _show_notes(why + plate + notes)
+                    entry["shown"] = len(why) + len(plate) + len(notes)
                     if why:
                         entry["why"] = [text for _, text, _ in why]
                         shown()
