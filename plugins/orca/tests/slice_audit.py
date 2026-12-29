@@ -148,6 +148,7 @@ orca.LifecycleEvent = enum.Enum("LifecycleEvent", "SliceStarted SlicingJobComple
 orca.LifecycleEvtCode = enum.Enum("LifecycleEvtCode", "Ok Error")
 orca.slicing = types.SimpleNamespace(SlicingPipelineCapabilityBase=Capability, unscale=lambda v: v * UNIT,
                                      Step=enum.Enum("Step", "posSlice"))
+orca.script = types.SimpleNamespace(ScriptPluginCapabilityBase=Capability)
 levels = enum.Enum("Level", "ImportantNotificationLevel WarningNotificationLevel SeriousWarningNotificationLevel")
 orca.host = types.SimpleNamespace(
     app_info=dict, ExPolygon=ExPolygon, SurfaceType=types.SimpleNamespace(stInternal="internal"),

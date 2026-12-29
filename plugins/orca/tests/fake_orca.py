@@ -325,6 +325,41 @@ class NotificationLevel(enum.Enum):
     ErrorNotificationLevel = 8
 
 
+class FakePresets:
+    """orca.host.preset_bundle() and orca.host.preset.process for one process preset, as
+    Orca 2.5.4 behaves: update() takes the serialized list, works out "plugins" again
+    whenever the list is written (and at no other time), and leaves the preset unsaved.
+    `installed` maps a capability to the reference this Orca resolves it to."""
+
+    def __init__(self, plugins="", manifest="", name="0.20mm Standard", **config):
+        self.name, self.is_system = name, False
+        self.config = {"slicing_pipeline_plugin": plugins, "plugins": manifest, "enable_support": "0", **config}
+        self.saved = dict(self.config)
+        self.installed = {"Support Fins": "support_fins_orca;;Support Fins"}
+        self.writes, self.fail = [], None
+
+    @property
+    def is_dirty(self):
+        return self.config != self.saved
+
+    def config_value(self, key):
+        return self.config.get(key)
+
+    def current_process_preset(self):
+        return self
+
+    def update(self, key, value):
+        if self.fail:
+            raise self.fail
+        if not isinstance(value, str):
+            raise TypeError("update(): value must be str")
+        self.writes.append((key, value))
+        self.config[key] = value
+        names = [n.replace('\\"', '"') for n in value[1:-1].split('";"')] if value else []
+        self.config["plugins"] = ";".join('"%s"' % self.installed.get(n, f"other;;{n}").replace('"', '\\"')
+                                          for n in names)
+
+
 def install():
     """Register this fake as `orca` in sys.modules and return it."""
     m = types.ModuleType("orca")
@@ -337,6 +372,12 @@ def install():
             raise TypeError("push_notification(): notification_level must be NotificationLevel")
         m.notifications.append((notification_level, text))
 
+    def use_presets(presets):
+        m.host.preset_bundle = lambda: presets
+        m.host.preset = types.SimpleNamespace(process=presets)
+        return presets
+
+    m.use_presets = use_presets
     m.host = types.SimpleNamespace(ExPolygon=ExPolygon, SurfaceType=SurfaceType,
                                    ui=types.SimpleNamespace(NotificationLevel=NotificationLevel,
                                                             push_notification=push_notification))

@@ -27,6 +27,11 @@ WHY AT SLICE TIME
   just per-layer polygons. So we slice the fin mesh ourselves and hand Orca the
   polygons it would have got from a finned STL.
 
+TURNING IT ON
+  The process preset has to list the plugin (Others > Slicing Pipeline Plugin). "Turn on
+  Support Fins" in the Plugins dialog adds it to the current preset, "Turn off Support
+  Fins" takes it out (src/turn_on.py).
+
 WHICH PARTS GET FINS
   Every part on the plate whose "Enable support" is OFF. Turn Orca's supports on
   for a part and this plugin leaves it alone -- so the choice between fins and
@@ -664,6 +669,12 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
     def get_name(self):
         return "Support Fins"
 
+    def on_load(self):
+        """Keep the loaded capability: the turn-on action reads the plugin's settings through
+        it, since Orca hands each capability only its own config."""
+        global _SLICING
+        _SLICING = self
+
     def get_default_config(self):
         return dict(_DEFAULTS)
 
@@ -837,7 +848,39 @@ def _write_log(entry):
         pass
 
 
+# ---------------------------------------------------------------------------------
+# Turn on / turn off, in Orca's Plugins dialog
+# ---------------------------------------------------------------------------------
+# __TURN_ON__ (build.py inlines src/turn_on.py here)
+
+
+_SLICING = None   # the loaded SupportFinsSlicing (its on_load)
+
+
+def _run_action(action):
+    settings = (_safe(lambda: _cfg(_SLICING)) if _SLICING else None) or dict(_DEFAULTS)
+    return run(action, settings, lambda entry: _write_log({**entry, "time": time.time(), "version": VERSION}))
+
+
+class TurnOnSupportFins(orca.script.ScriptPluginCapabilityBase):
+    def get_name(self):
+        return "Turn on Support Fins"
+
+    def execute(self):
+        return _run_action(turn_on)
+
+
+class TurnOffSupportFins(orca.script.ScriptPluginCapabilityBase):
+    def get_name(self):
+        return "Turn off Support Fins"
+
+    def execute(self):
+        return _run_action(turn_off)
+
+
 @orca.plugin
 class SupportFinsPlugin(orca.base):
     def register_capabilities(self):
         orca.register_capability(SupportFinsSlicing)
+        orca.register_capability(TurnOnSupportFins)
+        orca.register_capability(TurnOffSupportFins)
