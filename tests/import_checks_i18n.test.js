@@ -18,7 +18,7 @@ const KEYS = {
   ],
   "web/ui/plugins.js": [
     "2.5 nightly or newer · Orca Cloud or manual .py · experimental",
-    "Easiest (1-click): in OrcaSlicer 2.5 open the Orca Cloud plugin hub, search \"Support Fins\" and subscribe so Orca updates it for you. Manual fallback: Plugins ▸ Install plugin, pick support_fins_orca.py and tick it. Then Process settings ▸ Advanced ▸ Others ▸ Slicing Pipeline Plugin ▸ Add plugin ▸ Support Fins. Slice; answer Yes to any first-slice permission prompt.",
+    "1. In OrcaSlicer 2.5, subscribe to Support Fins on Orca Cloud, then tick it in Plugins. 2. In Plugins, run \"Turn on Support Fins\": it adds the plugin to the current process preset (ticking alone isn't enough). 3. Turn off Enable support, then slice. Installing by hand instead: Plugins ▸ Install plugin, pick support_fins_orca.py, then tick it and do steps 2 and 3.",
     "0.50 or newer · export plugin · experimental",
     "Preferences ▸ Plugins ▸ Install plugin…, pick the zip and allow the requested memory/fuel limits. File ▸ Export ▸ Support Fins 3MF (or STL), or Model tab ▸ Support Fins.",
     "Rhino 8 (macOS + Windows) · experimental · build locally with Rhino 8",

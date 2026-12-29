@@ -39,7 +39,7 @@ const PLUGINS = [
     link: 'https://cloud.orcaslicer.com/app/plugins/shared-plugins/42520a1e-e6fd-47d6-956f-e18c2e108522',
     linkText: 'Orca Cloud',
     file: 'support_fins_orca.py',
-    install: 'Easiest (1-click): in OrcaSlicer 2.5 open the Orca Cloud plugin hub, search "Support Fins" and subscribe so Orca updates it for you. Manual fallback: Plugins ▸ Install plugin, pick support_fins_orca.py and tick it. Then Process settings ▸ Advanced ▸ Others ▸ Slicing Pipeline Plugin ▸ Add plugin ▸ Support Fins. Slice; answer Yes to any first-slice permission prompt.',
+    install: '1. In OrcaSlicer 2.5, subscribe to Support Fins on Orca Cloud, then tick it in Plugins. 2. In Plugins, run "Turn on Support Fins": it adds the plugin to the current process preset (ticking alone isn\'t enough). 3. Turn off Enable support, then slice. Installing by hand instead: Plugins ▸ Install plugin, pick support_fins_orca.py, then tick it and do steps 2 and 3.',
   },
   {
     name: 'PrusaSlicer', needs: '3.0 alpha · for tilted parts · you place each fin by hand',
@@ -215,6 +215,7 @@ function render() {
     if (file !== null) {
       const how = document.createElement('div');
       how.className = 'plugin-how';
+      how.dir = 'auto';   // Arabic steps read right to left, English left to right
       how.textContent = t(p.install);
       body.append(how);
     }
