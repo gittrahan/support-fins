@@ -67,6 +67,17 @@ Install and turn on (OrcaSlicer 2.5):
    still don't come, check that **Support Fins** itself is ticked in **Plugins**: these
    two can't see that. By hand, it is the process settings, **Advanced**, **Others
    ▸ Slicing Pipeline Plugin ▸ Add plugin**.
+
+   Until then, adding a part (or else finishing a slice) says so once for each process
+   preset that doesn't list Support Fins, or lists another install of it: `Support Fins
+   is not on in the process preset "0.20mm Standard". To get fins, open Plugins, click
+   the play button next to Turn on Support Fins, then slice.` (Orca's notification font has
+   no ▷, which shows as `?`.) Nothing is said with `"enabled":
+   false`, or for a preset where **Turn off Support Fins** was run; **Turn on** forgets
+   what was said about a preset, so it can be said once more if the preset loses it. This
+   is kept in `orca_plugins/support_fins_notice.json`, outside the plugin's own folder,
+   which an Orca Cloud update replaces. Presets are known by name: one saved under a new
+   name is told once, even if the old one had been turned off (`src/not_on.py`).
 3. Slice. Recent builds usually ask nothing: the engine now starts while the plugin
    loads, before Orca's permission checks are on. If Orca does show a **Plugin
    permission request** (reading Python's own library files, or `socket.__new__`,
@@ -165,6 +176,9 @@ with nothing under it.
 * `tests/test_no_fins.py` — a part skipped for its supports and a missing numpy each say
   so once, never from the slicing hook; a cancelled slice doesn't lose the message, and a
   part that is gone by then isn't named.
+* `tests/test_not_on.py` — a preset without Support Fins is told once, when a part is added
+  or a slice finishes, and not after Turn off; the file it remembers in can be broken or
+  unwritable.
 * `tests/test_turn_on.py` — turning on and off edits only our entry in the preset's list,
   a second click changes nothing, and a problem never comes back as a failure.
 * `plugins/shared/ENGINE-SENSITIVITY.md` — an upstream engine finding (tine placement moves under
