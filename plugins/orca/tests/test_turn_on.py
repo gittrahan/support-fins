@@ -51,13 +51,35 @@ def test_on_then_again_then_off_from_an_empty_list(_fresh):
     assert [e["done"] for e in _fresh] == ["added", "already on", "removed", "already off"]
 
 
-def test_other_plugins_stay_listed_in_order():
-    others = '"Decoy One";"Decoy \\"Two\\""'
-    p = ORCA.use_presets(fake_orca.FakePresets(others, "x"))
+def test_other_plugins_stay_listed_and_linked_in_order():
+    others, links = '"Decoy One";"Decoy \\"Two\\""', '"one;u-1;Decoy One";"two;;Decoy \\"Two\\""'
+    p = ORCA.use_presets(fake_orca.FakePresets(others, links))
+    p.loaded.update({"Decoy One": "one;u-1;Decoy One", 'Decoy "Two"': 'two;;Decoy "Two"'})
     on()
-    assert p.config[KEY] == others + ';"Support Fins"'
+    assert p.config[KEY] == others + ';"Support Fins"' and p.config["plugins"] == f'{links};"{OURS}"'
     off()
-    assert p.config[KEY] == others
+    assert p.config == p.saved
+
+
+def test_already_on_writes_nothing_even_when_another_listed_plugin_is_not_loaded():
+    """Writing the list would drop the other plugin's reference (its cloud uuid with it)."""
+    p = ORCA.use_presets(fake_orca.FakePresets('"Gone";"Support Fins"', f'"gone;u-9;Gone";"{OURS}"'))
+    assert "already on" in on()[1] and not p.writes and p.config == p.saved
+
+
+def test_a_cloud_install_is_known_by_its_folder(monkeypatch):
+    p = ORCA.use_presets(fake_orca.FakePresets('"Support Fins"', '"Support Fins;u-42;Support Fins"'))
+    p.loaded["Support Fins"] = "Support Fins;u-42;Support Fins"
+    monkeypatch.setattr(SF, "__file__", "/orca_plugins/_subscribed/me/u-42/support_fins_orca.py")
+    assert "already on" in on()[1] and not p.writes
+    monkeypatch.setattr(SF, "__file__", "/orca_plugins/x/renamed.py")   # not known: written, still right
+    assert "already on" in on()[1] and p.writes and p.config == p.saved
+
+
+def test_turning_off_says_when_the_presets_own_settings_go_too():
+    mine = json.dumps([{"capability": "Support Fins", "cap_config": {"gap": 0.3}}])
+    ORCA.use_presets(fake_orca.FakePresets('"Support Fins"', f'"{OURS}"', print_plugin_config_overrides=mine))
+    assert "settings kept in this preset went with it" in off()[1]
 
 
 def test_a_saved_preset_that_has_us_is_left_as_saved():
@@ -66,12 +88,13 @@ def test_a_saved_preset_that_has_us_is_left_as_saved():
     assert status == "Success" and "already on" in text and "Save" not in text and not p.is_dirty
 
 
-def test_a_preset_that_points_at_another_install_is_relinked():
-    """Orca works out "plugins" only when the list is written: named there, but no fins."""
-    p = ORCA.use_presets(fake_orca.FakePresets('"Support Fins"', '"Support Fins;some-other-uuid;Support Fins"'))
+@pytest.mark.parametrize("links", ['"Support Fins;some-other-uuid;Support Fins"', ""])
+def test_a_preset_not_linked_to_this_install_is_relinked(links):
+    """Named in the list, but a slice would run another install, or nothing: no fins."""
+    p = ORCA.use_presets(fake_orca.FakePresets('"Support Fins"', links))
     _, text, _ = on()
     assert p.config["plugins"] == f'"{OURS}"'
-    assert "another install" in text and "Save the preset" in text
+    assert "not linked to this install" in text and "Save the preset" in text
 
 
 class _Slicing:

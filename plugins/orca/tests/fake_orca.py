@@ -11,6 +11,8 @@ PrusaSlicer-style frame: centred on the XY footprint, scaled 1e6 per mm, object
 bottom at z = 0 -- so the plugin's frame calibration is actually exercised.
 """
 import enum
+import json
+import re
 import sys
 import types
 
@@ -327,15 +329,17 @@ class NotificationLevel(enum.Enum):
 
 class FakePresets:
     """orca.host.preset_bundle() and orca.host.preset.process for one process preset, as
-    Orca 2.5.4 behaves: update() takes the serialized list, works out "plugins" again
-    whenever the list is written (and at no other time), and leaves the preset unsaved.
-    `installed` maps a capability to the reference this Orca resolves it to."""
+    Orca 2.5.4 behaves. update() takes the serialized list and leaves the preset unsaved.
+    Writing the list works out "plugins" again from the LOADED plugins (`loaded` maps a
+    capability to its reference), so a listed plugin that isn't loaded loses its reference
+    but not its name, and drops the preset's settings for a capability no longer listed."""
 
     def __init__(self, plugins="", manifest="", name="0.20mm Standard", **config):
         self.name, self.is_system = name, False
-        self.config = {"slicing_pipeline_plugin": plugins, "plugins": manifest, "enable_support": "0", **config}
+        self.config = {"slicing_pipeline_plugin": plugins, "plugins": manifest, "enable_support": "0",
+                       "print_plugin_config_overrides": "", **config}
         self.saved = dict(self.config)
-        self.installed = {"Support Fins": "support_fins_orca;;Support Fins"}
+        self.loaded = {"Support Fins": "support_fins_orca;;Support Fins"}
         self.writes, self.fail = [], None
 
     @property
@@ -355,9 +359,11 @@ class FakePresets:
             raise TypeError("update(): value must be str")
         self.writes.append((key, value))
         self.config[key] = value
-        names = [n.replace('\\"', '"') for n in value[1:-1].split('";"')] if value else []
-        self.config["plugins"] = ";".join('"%s"' % self.installed.get(n, f"other;;{n}").replace('"', '\\"')
-                                          for n in names)
+        names = [re.sub(r"\\(.)", r"\1", n) for n in re.findall(r'"((?:[^"\\]|\\.)*)"', value)]
+        self.config["plugins"] = ";".join('"%s"' % self.loaded[n].replace("\\", "\\\\").replace('"', '\\"')
+                                          for n in names if n in self.loaded)
+        kept = [e for e in json.loads(self.config["print_plugin_config_overrides"] or "[]") if e["capability"] in names]
+        self.config["print_plugin_config_overrides"] = json.dumps(kept) if kept else ""
 
 
 def install():

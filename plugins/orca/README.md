@@ -63,7 +63,9 @@ Install and turn on (OrcaSlicer 2.5):
    nothing: the process preset has to list it, and this adds it to the current one,
    keeping any other plugins there. A notification says what it did, and whether Orca's
    own supports would keep fins away. Save the preset to keep it on. **Turn off Support
-   Fins** takes it out again. By hand, it is the process settings, **Advanced**, **Others
+   Fins** takes it out again, with any Support Fins settings kept in that preset. If fins
+   still don't come, check that **Support Fins** itself is ticked in **Plugins**: these
+   two can't see that. By hand, it is the process settings, **Advanced**, **Others
    ▸ Slicing Pipeline Plugin ▸ Add plugin**.
 3. Slice. Recent builds usually ask nothing: the engine now starts while the plugin
    loads, before Orca's permission checks are on. If Orca does show a **Plugin
@@ -89,8 +91,9 @@ Install and turn on (OrcaSlicer 2.5):
    past 1 MB it is set aside as `support_fins_log.old.jsonl` and a new one starts.
 
 **Turn on** also repairs a preset saved with another install of Support Fins: it names
-the plugin, but Orca looks for the other install and adds no fins (`src/turn_on.py` says
-how Orca keeps that list). A script that fails makes Orca unload the whole plugin, so
+the plugin, but Orca looks for the other install and adds no fins. When the preset
+already points at this one, nothing is written (`src/turn_on.py` says how Orca keeps
+that list). A script that fails makes Orca unload the whole plugin, so
 these two never do: a problem is a notification with the reason and the steps by hand.
 
 Fins are cached in memory for the Orca session: a re-slice of the same part (any spot on
