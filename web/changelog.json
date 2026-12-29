@@ -915,6 +915,36 @@
           "text": "Gussets now come with a warning: in a test print their tines fused to the part and didn't come off clean, so try a small test print first."
         }
       ]
+    },
+    {
+      "version": "1.0.30",
+      "date": "2026-12-29",
+      "entries": [
+        {
+          "pr": 602,
+          "date": "2026-12-29",
+          "check": "easy",
+          "text": "OrcaSlicer plugin: everything it needs from numpy now loads when Orca starts, not during the first slice, where it failed for a Linux user and left parts without fins."
+        },
+        {
+          "pr": 605,
+          "date": "2026-12-29",
+          "check": "easy",
+          "text": "OrcaSlicer plugin: \"Turn on Support Fins\" in the Plugins window adds it to your process preset, so you no longer have to find it at the bottom of Others. It also tells you when Orca's own supports would keep fins away."
+        },
+        {
+          "pr": 604,
+          "date": "2026-12-29",
+          "check": "easy",
+          "text": "Parts with many overhangs stacked above each other, such as an upright auger, now get their fins much faster."
+        },
+        {
+          "pr": 606,
+          "date": "2026-12-29",
+          "check": "easy",
+          "text": "OrcaSlicer plugin: when a part gets no fins, a message after slicing now says why and what to do: Orca's supports are on, Orca kept its old slice (the \"empty first layer\" error), or numpy is missing."
+        }
+      ]
     }
   ],
   "unreleased": []

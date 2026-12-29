@@ -116,7 +116,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.29</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.30</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -1040,10 +1040,17 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <details class="whatsnew-fold">
-      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.29</span></summary>
+      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.30</span></summary>
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.29</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.30</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>OrcaSlicer plugin: when a part gets no fins, a message after slicing now says why and what to do: Orca's supports are on, Orca kept its old slice (the &quot;empty first layer&quot; error), or numpy is missing.</li>
+          <li>Parts with many overhangs stacked above each other, such as an upright auger, now get their fins much faster.</li>
+          <li>OrcaSlicer plugin: &quot;Turn on Support Fins&quot; in the Plugins window adds it to your process preset, so you no longer have to find it at the bottom of Others. It also tells you when Orca's own supports would keep fins away.</li>
+          <li>OrcaSlicer plugin: everything it needs from numpy now loads when Orca starts, not during the first slice, where it failed for a Linux user and left parts without fins.</li>
+        </ul>
+        <p class="rel">v1.0.29 <span>2026-12-28</span></p>
         <ul>
           <li>Gussets now come with a warning: in a test print their tines fused to the part and didn't come off clean, so try a small test print first.</li>
           <li>The status card no longer stays on &quot;Fix this first&quot; after you turn on the bed pad for a part that balances on a point.</li>
