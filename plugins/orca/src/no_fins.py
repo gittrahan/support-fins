@@ -7,8 +7,9 @@ The slicing hook reports here from Orca's slicing worker and must never call Orc
 What Orca does (2.5.4, read and tried):
   * Turning Enable support on or off runs only the support step again, not posSlice where
     fins go in (unless the support's top Z distance is 0). So a part skipped for its
-    supports still has no fins after they go off. Rotating it makes a new print object,
-    which is sliced from the start, and the fins come.
+    supports still has no fins after they go off, and no supports either. If only those
+    held it up, its first layer is empty and Orca refuses the slice, advising supports.
+    Rotating it makes a new print object, sliced from the start, and the fins come.
   * An object keeps its id when it is renamed, moved or rotated, and no id is used twice.
     Identical copies share one slice, so the hook hears of only one of them.
   * numpy sits in the "python" folder of Orca's data folder, shared by all plugins. Orca
@@ -25,13 +26,21 @@ NUMPY_MISSING = ("no fins can be made, because numpy, a package Orca installs fo
                  "and open Orca again with the internet on.")
 
 
-def supports_on_text(names):
+def _name_list(names):
     """Each name once: parts of one name can be copies, which can't all be counted."""
     names = list(dict.fromkeys(names))
     words = names[:_NAMES_SHOWN] + (["more"] if len(names) > _NAMES_SHOWN else [])
-    listed = words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
-    return (f"no fins on {listed}, where Orca's supports are on. To get fins where they are needed, turn off "
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def supports_on_text(names):
+    return (f"no fins on {_name_list(names)}, where Orca's supports are on. To get fins where they are needed, turn off "
             "Enable support, rotate each part a little around Z (or Orca keeps its old slice), and slice again.")
+
+
+def bare_text(names):
+    return (f"no supports and no fins on {_name_list(names)} yet: Orca kept its old slice. Rotate each part "
+            "a little around Z and slice again.")
 
 
 class NoFins:
@@ -40,33 +49,37 @@ class NoFins:
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._waiting = {}   # part id -> name
+        self._waiting = {}   # part id -> name: skipped for its supports
+        self._bare = {}      # part id -> name: skipped, and its supports then went off
         self._said = {}      # part id -> whether its supports were on when last seen
         self._numpy = None   # None, "waiting" or "said"
 
     def skipped(self, part, name):
         """posSlice left the part to its supports."""
         with self._lock:
+            self._bare.pop(part, None)
             if not self._said.get(part):
                 self._waiting[part] = name
 
-    def sliced(self, part, supports):
+    def sliced(self, part):
         """posSlice handed the part to the fin engine."""
         with self._lock:
-            self._waiting.pop(part, None)
-            if not supports:
-                self._said.pop(part, None)
+            for known in (self._waiting, self._bare, self._said):
+                known.pop(part, None)
 
-    def supports_step(self, part, name, supports, skip):
+    def supports_step(self, part, name, supports):
         """The support step ran, alone when only the supports changed: the one sign of them
-        going off and back on for a part nobody rotates. A part with fins is not in _said,
-        and keeps them, so its supports going on is not a skip."""
+        going off and back on for a part nobody rotates. A part with fins is in neither
+        _waiting nor _said, and keeps them, so its supports changing is not news."""
         with self._lock:
             if not supports:
-                if self._waiting.pop(part, None) is not None or part in self._said:
+                if self._waiting.pop(part, None) is not None or self._said.get(part):
                     self._said[part] = False
-            elif skip and self._said.get(part) is False:
-                self._waiting[part] = name
+                    self._bare[part] = name
+            else:
+                self._bare.pop(part, None)
+                if self._said.get(part) is False:
+                    self._waiting[part] = name
 
     def numpy_missing(self):
         with self._lock:
@@ -76,6 +89,7 @@ class NoFins:
         """Fins were switched off in the plugin's settings: nothing waits any more."""
         with self._lock:
             self._waiting.clear()
+            self._bare.clear()
             if self._numpy == "waiting":
                 self._numpy = None
 
@@ -83,13 +97,17 @@ class NoFins:
         """-> (notes for _show_notes, a function to call once they are on screen). on_plates:
         the ids of the parts in the project now (None: not known), so a part deleted or
         closed since a cancelled slice is not named. A slice that failed (finished False)
-        leaves the skipped parts for one that finishes."""
+        leaves the skipped parts for one that finishes, but not the bare ones: they can be
+        why it failed."""
         with self._lock:
             if on_plates is not None:
                 self._waiting = {p: n for p, n in self._waiting.items() if p in on_plates}
+                self._bare = {p: n for p, n in self._bare.items() if p in on_plates}
             numpy = self._numpy == "waiting"
-            parts = dict(self._waiting) if finished else {}
+            parts, bare = dict(self._waiting) if finished else {}, dict(self._bare)
         notes = [(None, NUMPY_MISSING, "warning")] if numpy else []
+        if bare:
+            notes.append((None, bare_text(bare.values()), "warning"))
         if parts:
             notes.append((None, supports_on_text(parts.values()), "info"))
 
@@ -100,6 +118,8 @@ class NoFins:
                 for part in parts:
                     if self._waiting.pop(part, None) is not None:
                         self._said[part] = True
+                for part in bare:
+                    self._bare.pop(part, None)
         return notes, shown
 
 

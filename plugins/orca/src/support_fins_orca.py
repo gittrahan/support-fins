@@ -720,12 +720,13 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
         supports = _truthy(po.config_value("enable_support"))
         skip = supports and cfg["apply_to"] != "all"
         if not slicing:
-            _NO_FINS.supports_step(part, name, supports, skip)
+            if cfg["apply_to"] != "all":   # else supports don't keep fins away
+                _NO_FINS.supports_step(part, name, supports)
             return orca.ExecutionResult.success()
         if skip:
             _NO_FINS.skipped(part, name)
             return orca.ExecutionResult.success("Support Fins: skipped (Orca supports are on for this part)")
-        _NO_FINS.sliced(part, supports)
+        _NO_FINS.sliced(part)
         try:
             lh = float(po.config_value("layer_height") or ctx.config_value("layer_height") or 0.2)
         except (TypeError, ValueError):

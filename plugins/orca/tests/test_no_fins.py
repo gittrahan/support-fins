@@ -43,6 +43,11 @@ def says(names):
             "turn off Enable support, rotate each part a little around Z (or Orca keeps its old slice), and slice again.")
 
 
+def bare(names):
+    return (WARNING, f"Support Fins: no supports and no fins on {names} yet: Orca kept its old slice. "
+                     "Rotate each part a little around Z and slice again.")
+
+
 def supports(po, on):
     po._cfg["enable_support"] = "1" if on else "0"
 
@@ -127,10 +132,72 @@ def test_it_shows_again_when_only_the_support_step_saw_supports_go_off():
     s, arm = Session(), part("arm")
     [first] = s.run([arm])
     supports(arm, False)
-    assert s.run(support_step=[arm]) == []
+    assert s.run(support_step=[arm]) == [bare("arm")]
     supports(arm, True)
     assert s.run(support_step=[arm]) == [first]
     assert s.run(support_step=[arm]) == [] and s.run([arm]) == []
+
+
+@pytest.mark.parametrize("code", [CODE.Ok, CODE.Error])
+def test_supports_off_without_a_new_slice_says_the_parts_are_bare(code):
+    """Also when that slice fails: Orca refuses a part whose first layer only its supports
+    filled, and its message advises turning them on again."""
+    s, parts = Session(), [part("arm"), part("leg")]
+    s.run(parts)
+    for _ in range(2):   # once per time supports go off
+        for po in parts:
+            supports(po, False)
+        assert s.run(support_step=parts, code=code) == [bare("arm and leg")]
+        assert s.run(code=code) == [] and s.run(support_step=parts, code=code) == []
+        for po in parts:
+            supports(po, True)
+        s.run(support_step=parts)
+
+
+def test_a_bare_part_is_still_said_after_a_cancelled_slice():
+    s, arm = Session(), part("arm")
+    s.run([arm])
+    supports(arm, False)
+    assert s.run(support_step=[arm], code=CODE.Warn) == []
+    assert s.run(code=CODE.Error) == [bare("arm")]
+
+
+@pytest.mark.parametrize("again", ["sliced", "supports on", "deleted", "switched off"])
+def test_a_bare_part_is_not_said_once_it_is_no_longer_so(again):
+    s, arm = Session(), part("arm")
+    s.run([arm])
+    supports(arm, False)
+    s.run(support_step=[arm], code=CODE.Warn)
+    if again == "sliced":
+        assert s.run([arm]) == [(INFO, "Support Fins, arm: 1 wall, 2 tines")]
+    elif again == "supports on":
+        supports(arm, True)
+        assert s.run(support_step=[arm]) == [(INFO, says("arm"))]
+    elif again == "deleted":
+        ORCA.project.clear()
+    else:
+        s.cap._config = json.dumps({"enabled": False})
+    assert s.run() == []
+
+
+@pytest.mark.parametrize("sliced_again", [True, False])
+@pytest.mark.parametrize("config", [{"apply_to": "all"}, {"enabled": False}])
+def test_a_part_supports_do_not_decide_for_is_never_called_bare(config, sliced_again):
+    s, arm = Session(), part("arm")
+    s.run([arm])
+    s.cap._config = json.dumps(config)
+    if sliced_again:
+        s.run([arm])
+    supports(arm, False)
+    assert s.run(support_step=[arm]) == [] and s.run() == []
+
+
+def test_supports_off_over_fins_is_not_bare():
+    s, arm = Session(), part("arm", supports=False)
+    s.run([arm])
+    for on in (True, False):
+        supports(arm, on)
+        assert s.run(support_step=[arm]) == []
 
 
 @pytest.mark.parametrize("skipped_before", [False, True])
@@ -158,11 +225,11 @@ def test_a_cancelled_or_failed_slice_keeps_the_message_for_the_next_one():
     assert s.run() == []
 
 
-def test_supports_turned_off_after_a_cancelled_slice_drops_the_message():
+def test_supports_turned_off_after_a_cancelled_slice_replaces_the_message():
     s, arm = Session(), part("arm")
     s.run([arm], code=CODE.Warn)
     supports(arm, False)
-    assert s.run(support_step=[arm]) == []
+    assert s.run(support_step=[arm]) == [bare("arm")]
 
 
 def test_a_part_gone_since_a_cancelled_slice_is_not_named():

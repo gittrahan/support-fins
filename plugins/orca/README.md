@@ -90,7 +90,8 @@ Install and turn on (OrcaSlicer 2.5):
    again if its supports go off and back on (`src/no_fins.py`). To get fins on them where
    they are needed, turn off **Enable support**, rotate each part a little around Z, and slice
    again: Orca doesn't slice a part again when only its supports change, so without the
-   rotation it has neither. If numpy didn't load, one warning says no fins can be made and
+   rotation it has neither, and Orca may refuse the slice for an empty first layer. A
+   warning then says to rotate it, once per time its supports go off. If numpy didn't load, one warning says no fins can be made and
    what to try. With `"enabled": false` nothing is said. If the slice fails for another reason, only
    the parts that got no fins because of a problem are listed. The full diagnostics still go to `support_fins_log.jsonl` next to the plugin;
    past 1 MB it is set aside as `support_fins_log.old.jsonl` and a new one starts.
