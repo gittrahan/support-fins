@@ -34,6 +34,7 @@ INLINE = {
 INLINE_LOCAL = {
     "fincache.py": "# __FINCACHE__",
     "no_fins.py": "# __NO_FINS__",
+    "off_plate.py": "# __OFF_PLATE__",
     "turn_on.py": "# __TURN_ON__",
 }
 

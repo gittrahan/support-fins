@@ -199,6 +199,9 @@ class FakeModelObject:
     def id(self):
         return self._id
 
+    def instances(self):
+        return getattr(self, "placed", [])
+
 
 class FakePrintObject:
     """Slices `trimesh_part` (already in OBJECT coords) through `trafo` like Orca.
@@ -215,6 +218,7 @@ class FakePrintObject:
         self._trafo = np.array(trafo, dtype=np.float64)
         self._mo = FakeModelObject([FakeVolume(np.asarray(trimesh_part.vertices),
                                                np.asarray(trimesh_part.faces))], name=name)
+        self._id = next(_IDS)
         self._cfg = {"enable_support": "0", "layer_height": str(layer_height)}
         self._cfg.update(config or {})
         posed = trimesh_part.copy()
@@ -265,6 +269,22 @@ class FakePrintObject:
     def model_object(self):
         return self._mo
 
+    def id(self):
+        return self._id
+
+    def place(self, *at, printable=True):
+        """Put an instance of the part at each (x, y), turned as this PrintObject is. trafo()
+        then has no x or y, as Orca's: each instance carries its own."""
+        turn = self._trafo.copy()
+        turn[:2, 3] = 0
+        self._trafo = turn
+        self._mo.placed = []
+        for x, y in at:
+            m = turn.copy()
+            m[:2, 3] = x, y
+            self._mo.placed.append(FakeInstance(m, printable))
+        return self
+
     def trafo(self):
         return self._trafo.copy()
 
@@ -290,11 +310,34 @@ class Step(enum.Enum):
     posSlice = 0
     posPerimeters = 1
     posSupportMaterial = 7
+    psSkirtBrim = 11
+
+
+class FakeInstance:
+    def __init__(self, matrix, printable=True):
+        self._m, self.printable = np.array(matrix, dtype=np.float64), printable
+
+    def matrix(self):
+        return self._m.copy()
+
+    def is_printable(self):
+        return self.printable
+
+
+class FakePrint:
+    def __init__(self, objects, printable_area="0x0,256x0,256x256,0x256"):
+        self._objects, self._cfg = list(objects), {"printable_area": printable_area}
+
+    def objects(self):
+        return self._objects
+
+    def config_value(self, key):
+        return self._cfg.get(key)
 
 
 class Ctx:
-    def __init__(self, obj, step=Step.posSlice):
-        self.object, self.step = obj, step
+    def __init__(self, obj, step=Step.posSlice, print_=None):
+        self.object, self.step, self.print = obj, step, print_
 
     def config_value(self, key):
         return self.object.config_value(key) if self.object else None
