@@ -73,7 +73,7 @@ Install and turn on (OrcaSlicer 2.5):
    is not on in the process preset "0.20mm Standard". To get fins, open Plugins, click
    the play button next to Turn on Support Fins, then slice.` (Orca's notification font has
    no ▷, which shows as `?`.) Nothing is said with `"enabled":
-   false`, or for a preset where **Turn off Support Fins** was run; **Turn on** forgets
+   false`, on a resin printer, or for a preset where **Turn off Support Fins** was run; **Turn on** forgets
    what was said about a preset, so it can be said once more if the preset loses it. This
    is kept in `orca_plugins/support_fins_notice.json`, outside the plugin's own folder,
    which an Orca Cloud update replaces. Presets are known by name: one saved under a new

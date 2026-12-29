@@ -6,6 +6,13 @@ slice finishes (the part was there before the plugin loaded). Once per preset, r
 across restarts; Turn off Support Fins silences its preset for good, Turn on forgets it.
 
 It only reads the preset: Orca supports editing one from a running Script action alone.
+A preset that names us with no reference in "plugins" gets its fins: at slice time Orca
+resolves the name to the loaded plugin (2.5.4, execute_capabilities_from_refs). One with a
+reference runs that install and no other. That install can't be us if it isn't ours, and no
+other copy of Support Fins is loaded beside us: Orca refuses to load a second plugin with a
+capability of the same name ("Capability collision"), so an old copy still on disk runs
+nothing either.
+
 Orca sends both events on its UI thread, and to every loaded capability whether or not the
 preset lists it (2.5.4, PluginManager::dispatch_lifecycle_event).
 
@@ -90,6 +97,9 @@ def say_not_on(settings):
     -> the preset's name if it was shown. UI thread only. `settings` is the plugin's config."""
     if not _on(settings.get("enabled", True)) or not hasattr(orca.host, "preset_bundle"):
         return None
+    printer = getattr(orca.host.preset_bundle(), "current_printer_preset", None)
+    if printer and printer().config_value("printer_technology") == "SLA":   # resin: no fins
+        return None
     preset = _preset()
     text = preset.config_value(_LIST_KEY)
     if text is None:   # no such setting: not a preset that could list us
@@ -97,7 +107,7 @@ def say_not_on(settings):
     listed = CAPABILITY in split_names(text)
     if listed:
         links = _links()
-        if links and _this_install(links[0]):
+        if not links or _this_install(links[0]):
             return None
     name = preset.name
     if _TOLD.get(name):

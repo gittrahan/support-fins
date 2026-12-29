@@ -1,6 +1,7 @@
 """A process preset that doesn't list Support Fins is told so (src/not_on.py), in the
 built plugin against fake_orca."""
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -84,12 +85,25 @@ def test_a_listed_preset_is_left_alone_supports_on_or_off():
     assert add() == [] and done() == [] and not p.writes and p.config == p.saved
 
 
-@pytest.mark.parametrize("links", ['"Support Fins;u-9;Support Fins"', ""])
-def test_a_preset_linked_to_another_install_is_told_to_turn_on(links):
-    p = use('"Support Fins"', links)
+def test_a_listed_preset_with_no_link_gets_fins_so_nothing_is_said():
+    """Orca resolves a listed name to the loaded plugin when "plugins" doesn't have it."""
+    use('"Support Fins"', "")
+    assert add() == [] and done() == []
+
+
+def test_a_preset_linked_to_another_install_is_told_to_turn_on():
+    p = use('"Support Fins"', '"Support Fins;u-9;Support Fins"')
     [(_, text)] = add()
     assert "lists Support Fins but is not linked to this install" in text and "play button next to Turn on" in text
     assert not p.writes and add() == []
+
+
+def test_a_resin_printer_is_told_nothing():
+    p = use()
+    p.current_printer_preset = lambda: SimpleNamespace(config_value={"printer_technology": "SLA"}.get)
+    assert add() == [] and done() == []
+    p.current_printer_preset = lambda: SimpleNamespace(config_value={"printer_technology": "FFF"}.get)
+    assert add() == [says()]
 
 
 def test_only_the_preset_is_read():
