@@ -829,6 +829,26 @@ class SupportFinsSlicing(orca.slicing.SlicingPipelineCapabilityBase):
         if entry:
             entry.update({"time": time.time(), "version": VERSION})
             _write_log(entry)
+        self._tell_if_not_on(event, ctx)
+
+    def _tell_if_not_on(self, event, ctx):
+        """A preset that doesn't list us runs none of execute(), so it is said here: when a
+        part is added, or after a finished slice (src/not_on.py)."""
+        entry = {}
+        try:
+            ev = getattr(orca, "LifecycleEvent", None)
+            if ev is None:
+                return
+            code = getattr(orca, "LifecycleEvtCode", None)
+            if event == ev.ObjectAdded or (event == ev.SlicingJobComplete and (code is None or ctx.code == code.Ok)):
+                name = say_not_on(_cfg(self))
+                if name:
+                    entry = {"notice": "not on", "preset": name}
+        except Exception as e:
+            entry = {"notice_error": f"{type(e).__name__}: {e}"}
+        if entry:
+            entry.update({"time": time.time(), "version": VERSION})
+            _write_log(entry)
 
 
 # Results kept for the notification shown when slicing completes (see on_lifecycle_event).
@@ -932,12 +952,22 @@ def _write_log(entry):
 # __TURN_ON__ (build.py inlines src/turn_on.py here)
 
 
+# ---------------------------------------------------------------------------------
+# A preset that doesn't list us
+# ---------------------------------------------------------------------------------
+# __NOT_ON__ (build.py inlines src/not_on.py here)
+
+
 _SLICING = None   # the loaded SupportFinsSlicing (its on_load)
 
 
 def _run_action(action):
     settings = (_safe(lambda: _cfg(_SLICING)) if _SLICING else None) or dict(_DEFAULTS)
-    return run(action, settings, lambda entry: _write_log({**entry, "time": time.time(), "version": VERSION}))
+
+    def done(entry):
+        remember_click(entry)
+        _write_log({**entry, "time": time.time(), "version": VERSION})
+    return run(action, settings, done)
 
 
 class TurnOnSupportFins(orca.script.ScriptPluginCapabilityBase):

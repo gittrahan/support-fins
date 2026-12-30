@@ -12,7 +12,8 @@ KEY = "slicing_pipeline_plugin"
 
 
 @pytest.fixture(autouse=True)
-def _fresh(monkeypatch):
+def _fresh(monkeypatch, tmp_path):
+    monkeypatch.setattr(SF, "_TOLD", SF.Memory(str(tmp_path / "notice.json")))
     ORCA.notifications.clear()
     lines = []
     monkeypatch.setattr(SF, "_write_log", lines.append)
