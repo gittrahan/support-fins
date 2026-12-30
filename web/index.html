@@ -116,7 +116,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.30</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.31</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -1040,10 +1040,16 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <details class="whatsnew-fold">
-      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.30</span></summary>
+      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.31</span></summary>
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.30</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.31</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>OrcaSlicer plugin: when Support Fins isn't on in your process preset, Orca now says so and tells you how to turn it on.</li>
+          <li>OrcaSlicer plugin: when fins, the pad or sway braces reach past the plate, a warning names the part and says which way and how far to move it.</li>
+          <li>The Plugins menu has the new, shorter OrcaSlicer steps, and its Arabic install steps now read right to left.</li>
+        </ul>
+        <p class="rel">v1.0.30 <span>2026-12-29</span></p>
         <ul>
           <li>OrcaSlicer plugin: when a part gets no fins, a message after slicing now says why and what to do: Orca's supports are on, Orca kept its old slice (the &quot;empty first layer&quot; error), or numpy is missing.</li>
           <li>Parts with many overhangs stacked above each other, such as an upright auger, now get their fins much faster.</li>

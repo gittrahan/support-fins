@@ -945,6 +945,30 @@
           "text": "OrcaSlicer plugin: when a part gets no fins, a message after slicing now says why and what to do: Orca's supports are on, Orca kept its old slice (the \"empty first layer\" error), or numpy is missing."
         }
       ]
+    },
+    {
+      "version": "1.0.31",
+      "date": "2026-12-30",
+      "entries": [
+        {
+          "pr": 607,
+          "date": "2026-12-29",
+          "check": "easy",
+          "text": "The Plugins menu has the new, shorter OrcaSlicer steps, and its Arabic install steps now read right to left."
+        },
+        {
+          "pr": 608,
+          "date": "2026-12-29",
+          "check": "easy",
+          "text": "OrcaSlicer plugin: when fins, the pad or sway braces reach past the plate, a warning names the part and says which way and how far to move it."
+        },
+        {
+          "pr": 609,
+          "date": "2026-12-30",
+          "check": "easy",
+          "text": "OrcaSlicer plugin: when Support Fins isn't on in your process preset, Orca now says so and tells you how to turn it on."
+        }
+      ]
     }
   ],
   "unreleased": []
