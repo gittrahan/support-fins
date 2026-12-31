@@ -240,7 +240,7 @@ checked inside the part. **Not tested on a resin printer.**
   `<name> interface` (an object of its own starts in mid-air, and Orca refuses it:
   "empty first layer"); the readout says when the mode is on and no wall got one. The
   gap is the Support gap unless **Interface gap** (`PROP.ifaceGap`, Flat contacts only,
-  #428) is None: then a flat contact's crest touches the part, still one layer, and the
+  #428) is 0 mm: then a flat contact's crest touches the part, still one layer, and the
   body rises with it. Under a tilted "flat" face its nearer edge touches and the rest
   stays below, so it never enters the part. Slopes, tines and feet keep the Support gap.
   Which walls exist is still judged at the Support gap (heights, weld checks), so the

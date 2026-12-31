@@ -88,11 +88,11 @@ Deno.test('interface gap: translated in every locale', async () => {
   const tip = html.match(/id="iface-gap-fld"[^>]*title="([^"]+)"/);
   assert(tip, 'the Interface gap field has a tooltip');
   const src = await Deno.readTextFile(new URL('../web/ui/export.js', import.meta.url));
-  const said = [...src.matchAll(/t\('(Interface gap is None[^']+|Change the interface filament)'\)/g)].map((m) => m[1]);
-  assert(said.length === 3, `${said.length} export strings found, want 3`);
+  const said = [...src.matchAll(/t\('(Interface gap is 0 mm[^']+|Change the interface filament|Use 3MF instead)'\)/g)].map((m) => m[1]);
+  assert(said.length === 4, `${said.length} export strings found, want 4`);
   for (const lang of ['nl', 'de', 'pt', 'zh', 'ar']) {
     const { default: dict } = await import(`../web/i18n/${lang}.js`);
-    for (const key of ['Interface gap', 'Same as Support gap', 'None (touching)', tip[1], ...said]) {
+    for (const key of ['Interface gap', 'Same', tip[1], ...said]) {
       assert(dict[key] && dict[key] !== key, `${lang}: missing ${key}`);
     }
   }

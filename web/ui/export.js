@@ -96,7 +96,7 @@ function modelGeometry({ mesh, topology, rot, offset, name: partName, added, has
   const savedNozzle = model ? Number(model.form.nozzle ?? nozzle) : nozzle;
   const savedFirstLayer = model ? Number(model.form['first-layer'] ?? 0.2) : el('first-layer').valueAsNumber;
   const name = (stem, ext) => exportName(`${base}-${stem}`, ext, { nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer });
-  // Interface gap: None (GitHub #428): the flat contacts' interface touches the part, so
+  // Interface gap: 0 mm (GitHub #428): the flat contacts' interface touches the part, so
   // it must print in a material of its own
   const val = (id) => (model ? model.form[id] : el(id).value);
   const touching = val('iface') === 'flat' && val('iface-gap') === '0' && val('tine-dir') !== 'vertical'
@@ -345,9 +345,13 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
       ` — ${t('Give each named support part (bodies, tines, interfaces) its filament in the slicer’s object list.')}`);
   }
 
-  if (touching && format !== 'export-stl' && format !== 'export-fins') {
+  // an STL has no parts, so its interface can't be given a filament of its own
+  if (touching && (format === 'export-stl' || format === 'export-fins')) {
+    addItem(bold(t('Use 3MF instead')),
+      ` — ${t('Interface gap is 0 mm, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same.')}`);
+  } else if (touching) {
     addItem(bold(t('Change the interface filament')),
-      ` — ${t('Interface gap is None, so the interface part touches the model. In the model’s own material it will fuse.')}`);
+      ` — ${t('Interface gap is 0 mm, so the interface part touches the model. In the model’s own material it will fuse.')}`);
   }
 
   box.hidden = false;
@@ -398,10 +402,6 @@ for (const [id, write] of Object.entries(FORMATS)) {
       });
     }
     if (!gs?.length) return;
-    // an STL has no parts to give the interface a filament of its own
-    if (id !== 'export-3mf' && gs.some((g) => g.touching)) {
-      exportWarnings.push(t('Interface gap is None, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same as Support gap.'));
-    }
     const [blob, filename] = await write(gs);
     download(blob, filename);
     const first = gs[0];
