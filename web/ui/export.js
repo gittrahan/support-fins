@@ -96,8 +96,13 @@ function modelGeometry({ mesh, topology, rot, offset, name: partName, added, has
   const savedNozzle = model ? Number(model.form.nozzle ?? nozzle) : nozzle;
   const savedFirstLayer = model ? Number(model.form['first-layer'] ?? 0.2) : el('first-layer').valueAsNumber;
   const name = (stem, ext) => exportName(`${base}-${stem}`, ext, { nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer });
+  // Interface gap: 0 mm (GitHub #428): the flat contacts' interface touches the part, so
+  // it must print in a material of its own
+  const val = (id) => (model ? model.form[id] : el(id).value);
+  const touching = val('iface') === 'flat' && val('iface-gap') === '0' && val('tine-dir') !== 'vertical'
+    && finTris.some((v) => v[3] === 1);
   const capturedSession = sessionOf(partTris, model);
-  return { partTris, finTris, hasPad, base, name, nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
+  return { partTris, finTris, hasPad, touching, base, name, nozzle: savedNozzle, layerHeight, firstLayer: savedFirstLayer, colors: mesh.geometry.userData.colors ?? null, slicer: kept,
            materialFormat: model ? model.form['material-format'] ?? 'components' : el('material-format').value,
            session: () => capturedSession };
 }
@@ -280,7 +285,7 @@ btn.addEventListener('click', () => setOpen(menu.hidden));
 /** Own the entire user action, including parked builds, partition and serialization.
  * Export-all stages its files before downloading, so a failure writes nothing. */
 let materialExport = false, exportWarnings = [];
-let exportedPlates = 0, handoffMaterial = false, exportedPad = false, exportedHeights = [];
+let exportedPlates = 0, handoffMaterial = false, exportedPad = false, exportedTouching = false, exportedHeights = [];
 
 const fmtMm = (v) => String(+Number(v).toFixed(2));
 
@@ -289,7 +294,7 @@ function hideHandoff() {
   if (box) box.hidden = true;
 }
 
-function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: fl, hasPad, materialParts }) {
+function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: fl, hasPad, materialParts, touching }) {
   const box = el('export-handoff');
   const titleEl = el('handoff-title');
   const listEl = el('handoff-list');
@@ -338,6 +343,15 @@ function showHandoff({ title, format, nozzle: noz, layerHeight: lh, firstLayer: 
   if (materialParts) {
     addItem(bold(t('Assign filaments')),
       ` — ${t('Give each named support part (bodies, tines, interfaces) its filament in the slicer’s object list.')}`);
+  }
+
+  // an STL has no parts, so its interface can't be given a filament of its own
+  if (touching && (format === 'export-stl' || format === 'export-fins')) {
+    addItem(bold(t('Use 3MF instead')),
+      ` — ${t('Interface gap is 0 mm, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same.')}`);
+  } else if (touching) {
+    addItem(bold(t('Change the interface filament')),
+      ` — ${t('Interface gap is 0 mm, so the interface part touches the model. In the model’s own material it will fuse.')}`);
   }
 
   box.hidden = false;
@@ -399,6 +413,7 @@ for (const [id, write] of Object.entries(FORMATS)) {
       firstLayer: first.firstLayer,
       hasPad: gs.some((g) => g.hasPad),
       materialParts: materialExport,
+      touching: gs.some((g) => g.touching),
     });
   }));
 }
@@ -433,13 +448,13 @@ el('export-project').addEventListener('click', () => runExport(async () => {
   const filename = g.name('fins-project', '.3mf');
   download(blob, filename);
   showHandoff({ title: t('Exported {name} — Next in your slicer', { name: filename }), format: 'export-project',
-    nozzle: g.nozzle, layerHeight: g.layerHeight, firstLayer: g.firstLayer, hasPad: g.hasPad, materialParts: materialExport });
+    nozzle: g.nozzle, layerHeight: g.layerHeight, firstLayer: g.firstLayer, hasPad: g.hasPad, materialParts: materialExport, touching: g.touching });
 }));
 
 // Every plate, one 3MF each (ui/plates.js); shown only with more than one plate.
 el('export-all').addEventListener('click', () => runExport(async () => {
   exportedPlates = 0;
-  handoffMaterial = exportedPad = false;
+  handoffMaterial = exportedPad = exportedTouching = false;
   exportedHeights = [];
   await exportAll();
   if (exportedPlates > 0) {
@@ -451,6 +466,7 @@ el('export-all').addEventListener('click', () => runExport(async () => {
       firstLayer: exportedHeights.map((g) => g.firstLayer),
       hasPad: exportedPad,
       materialParts: handoffMaterial,
+      touching: exportedTouching,
     });
   }
 }));
@@ -464,6 +480,7 @@ export const plate3MF = async (gs) => {
     exportedPlates++;
     exportedHeights.push({ layerHeight: gs[0].layerHeight, firstLayer: gs[0].firstLayer });
     exportedPad ||= gs.some((g) => g.hasPad);
+    exportedTouching ||= gs.some((g) => g.touching);
     if (materialExport) handoffMaterial = true;
   }
   return res;

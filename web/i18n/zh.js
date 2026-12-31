@@ -535,6 +535,13 @@ export default {
   "Interface material": "接触层材料",
   "Flat contacts": "平面接触",
   "Interface material: no flat contacts here, so every support prints in one material": "接触层材料：此处没有平面接触，因此所有支撑都用同一种材料打印",
+  "Interface gap": "接触层间隙",
+  "Same": "相同",
+  "The gap over flat contacts. 0 mm lets the interface touch the part for the smoothest underside, so print it in a material that won’t bond to the part. Slopes, tines and feet keep the Support gap.": "平面接触处的间隙。设为 0 mm 时，接触层会贴住零件，底面最光滑，因此请用不会与零件粘合的材料打印接触层。斜面、齿和底脚仍使用支撑间隙。",
+  "Use 3MF instead": "请改用 3MF",
+  "Change the interface filament": "更换接触层耗材",
+  "Interface gap is 0 mm, so the interface part touches the model. In the model’s own material it will fuse.": "接触层间隙为 0 mm，因此接触层会贴住模型。若使用与模型相同的材料，两者会熔合。",
+  "Interface gap is 0 mm, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same.": "接触层间隙为 0 mm，但 STL 无法将接触层保留为单独的部件。若与模型用同一种材料打印，这些支撑会与模型熔合。请导出 3MF，或将接触层间隙设为“相同”。",
   "Everywhere": "全部",
   "For a printer with two or more toolheads. The top layer of a wall exports as its own part of the supports, shown purple: give it a material that won't bond to the part (PETG under PLA) for a clean release. Flat contacts: only under flat undersides, where it works and costs a few tool changes. Everywhere: every wall top and the tines too, a tool change every layer on a tilted part. 3MF only.": "适用于有两个及以上喷头的打印机。墙的顶层会作为支撑的独立部分导出，显示为紫色：给它指定一种不会与零件粘合的材料（PLA 下面用 PETG），即可干净分离。平面接触：只在平整底面下方生成，效果好且只需几次换头。全部：每堵墙的顶面以及齿都生成，倾斜零件会每层换一次头。仅支持 3MF。",
 

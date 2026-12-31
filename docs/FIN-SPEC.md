@@ -239,10 +239,16 @@ checked inside the part. **Not tested on a resin printer.**
   a crest. The 3MF export writes the interface as a second part of the supports object,
   `<name> interface` (an object of its own starts in mid-air, and Orca refuses it:
   "empty first layer"); the readout says when the mode is on and no wall got one. The
-  gap stays the material's: what it should be over PETG (0 / 0.1 / 0.2) is a coupon
-  question. Not split: a sway rib's own inner edge (a vertical contact the full height
-  of the rib), the foot of a wall standing on the part, and a wedge whose contact line
-  steps straight up.
+  gap is the Support gap unless **Interface gap** (`PROP.ifaceGap`, Flat contacts only,
+  #428) is 0 mm. Everything is still built and measured at the Support gap; then
+  `web/prop/crestlift.js` raises each finished crest, and the body top under it, until it
+  touches the part, so the field never changes which walls exist. The interface stays one
+  layer. The rise is the least room found over the crest's whole width (sampled every
+  0.1 mm), so under a tilted, curved or stepped underside the nearest point touches and
+  nothing enters by more than 0.01 mm. Slopes, tines and feet keep the Support gap. 0
+  versus one layer over PETG is not print-tested here. Not split: a sway rib's own inner
+  edge (a vertical contact the full height of the rib), the foot of a wall standing on
+  the part, and a wedge whose contact line steps straight up.
 
   **Independent tine material (optional, FDM only; #428).** `iface: 'tines'`
   keeps the ordinary wall top and separates only the sideways tines.

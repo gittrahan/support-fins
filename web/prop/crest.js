@@ -29,6 +29,9 @@
  * solids are tagged, and their vertices are their own arrays, never shared with an
  * untagged solid. The export splits on it (splitInterface).
  *
+ * THE GAP. Every crest is built at `PROP.gap`, as any wall top. Interface gap 0 raises
+ * the flat ones to the part once the whole build is done (prop/crestlift.js).
+ *
  * Off (the default) nothing here runs and every wall is what it was.
  *
  * Split out of prop.js, which re-exports the public names.
@@ -41,7 +44,7 @@ import { levelCut, levelsOn } from './levels.js';
 
 // how far the crest reaches down into the body, so the two overlap: a slicer
 // samples each layer at mid-height, so 0.01 mm of double material never prints
-const CREST_OVERLAP = 0.01;
+export const CREST_OVERLAP = 0.01;
 
 /** Is the crest on (either mode)? */
 export const crestOn = () => ['flat', 'all'].includes(PROP.iface) && PROP.ifaceLayers > 0;

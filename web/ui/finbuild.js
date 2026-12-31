@@ -183,7 +183,7 @@ export function finOpts(isl = islands) {
                        bottomAnchors: el('bottom-anchors').checked,
                        tallRibsHeight: BRACE.tallH,
                        cutout: CUT.pattern,
-                       iface: PROP.iface,
+                       iface: PROP.iface, ifaceGap: PROP.ifaceGap,
                        separateTines: PROP.separateTines,
                        // tine direction (#309): resin pins instead of the comb
                        tineDir: PROP.tineDir, pinDepth: PROP.pinDepth,

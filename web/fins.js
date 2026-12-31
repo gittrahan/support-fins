@@ -45,6 +45,7 @@
 import { turnBuilt } from './prop/turn.js';
 import { floatingPieces } from './pieces.js';
 import { findWallPatches } from './planes.js';
+import { liftCrests, liftsCrests } from './prop/crestlift.js';
 import { BRACE, buildProps, crestOn, crestPart, noProps, PROP } from './prop.js';
 import { buildSwayBraces } from './sway.js';
 import { amongFins } from './fins/swayroom.js';
@@ -134,6 +135,8 @@ export function applyTunables(t = {}) {
   if (CUTOUT_PATTERNS.includes(t.cutout)) CUT.pattern = t.cutout;
   // So is the interface crest's mode (GitHub #21, prop/crest.js).
   if ([false, 'flat', 'all', 'tines'].includes(t.iface)) PROP.iface = t.iface;
+  // ...and the gap over its flat contacts (null: the support gap)
+  if (t.ifaceGap === null || (Number.isFinite(t.ifaceGap) && t.ifaceGap >= 0)) PROP.ifaceGap = t.ifaceGap;
   // Page controls also send partial patches (for example, just clearances).
   if (Object.hasOwn(t, 'separateTines')) PROP.separateTines = t.separateTines === true;
   // And the tine direction (#309): 'vertical' lays resin pins (prop/pins.js).
@@ -186,7 +189,13 @@ export function buildFins(topo, result, rot, opts = {}) {
 
 function buildFinsLevelled(topo, result, rot, opts) {
   const build = (o) => buildLevelled(topo, result, rot, o);
-  return opts.autoGussets ? pickGussets(opts, build) : build(opts);
+  const built = opts.autoGussets ? pickGussets(opts, build) : build(opts);
+  // Interface gap 0 (#428): last, so everything above has measured the plain build
+  if (liftsCrests()) {
+    built.triangles = liftCrests(built.triangles, seatedPartTris(topo, rot, result.offset));
+    forgetSeated(topo);
+  }
+  return built;
 }
 
 function buildLevelled(topo, result, rot, opts) {

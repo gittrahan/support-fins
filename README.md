@@ -43,6 +43,10 @@ This FDM option is off by default; STL cannot retain material parts. A different
 grip: check stability and removal on a test print. Source-colour matching is not
 automatic.
 
+With **Flat contacts**, **Interface gap → 0 mm** lets the interface touch the part, for a
+material that won't bond to it (PETG or HIPS under PLA). Export 3MF and give the
+interface its own filament: in the part's own material it fuses.
+
 Material parts are complementary, adjacent volumes: their combined shape preserves
 the original supports, without deliberate overlap between body, tine and interface
 parts. Geometric adjacency does not prove that different polymers will bond or

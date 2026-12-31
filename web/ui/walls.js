@@ -11,6 +11,7 @@ import { paintedLines } from '../paintwalls.js';
 import { nudgedWall } from '../nudge.js';
 import { standingWalls, sameLedge, wallsClear } from '../standing.js';
 import { PROP } from '../prop.js';
+import { liftCrests } from '../prop/crestlift.js';
 import { GUSSET, gussetAt, gussetDir, sideNormal } from '../gusset.js';
 import { arcThrough, arcStations } from '../drawarc.js';
 import { planGrid } from '../fins/tall.js';
@@ -396,7 +397,7 @@ export function sweepDrawn({ topology, res, rot, tris, walls, toWorld, auto: bui
     if (r.ok) for (const t of r.tris) out.push(t);
     w.triEnd = out.length / 3;
   }
-  return out;
+  return liftCrests(out, tris);   // Interface gap 0 (#428), once every wall stands
 }
 
 // ---- selecting a hand-placed support, to remove it -------------------------

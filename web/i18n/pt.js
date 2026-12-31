@@ -472,6 +472,13 @@ export default {
   "Interface material": "Material de interface",
   "Flat contacts": "Contatos planos",
   "Interface material: no flat contacts here, so every support prints in one material": "Material de interface: não há contatos planos aqui, então todo suporte imprime num material só",
+  "Interface gap": "Folga da interface",
+  "Same": "Igual",
+  "The gap over flat contacts. 0 mm lets the interface touch the part for the smoothest underside, so print it in a material that won’t bond to the part. Slopes, tines and feet keep the Support gap.": "A folga sobre os contatos planos. 0 mm deixa a interface encostar na peça, para a face inferior mais lisa; por isso, imprima-a num material que não grude na peça. Inclinações, dentes e pés mantêm a Folga do suporte.",
+  "Use 3MF instead": "Use 3MF em vez disso",
+  "Change the interface filament": "Troque o filamento da interface",
+  "Interface gap is 0 mm, so the interface part touches the model. In the model’s own material it will fuse.": "A Folga da interface é 0 mm, então a interface encosta no modelo. No mesmo material do modelo, ela vai fundir.",
+  "Interface gap is 0 mm, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same.": "A Folga da interface é 0 mm, mas um STL não consegue manter a interface como parte separada. Impressos num só material com o modelo, estes suportes vão fundir nele. Exporte em 3MF ou mude a Folga da interface para Igual.",
   "Everywhere": "Em todo lugar",
   "For a printer with two or more toolheads. The top layer of a wall exports as its own part of the supports, shown purple: give it a material that won't bond to the part (PETG under PLA) for a clean release. Flat contacts: only under flat undersides, where it works and costs a few tool changes. Everywhere: every wall top and the tines too, a tool change every layer on a tilted part. 3MF only.": "Para impressora com dois ou mais cabeçotes. A camada de cima de cada parede é exportada como uma parte própria dos suportes, mostrada em roxo: use nela um material que não grude na peça (PETG sob PLA) para soltar limpo. Contatos planos: só sob partes de baixo planas, onde funciona e custa poucas trocas de ferramenta. Em todo lugar: todo topo de parede e os dentes também, uma troca de ferramenta por camada numa peça inclinada. Só 3MF.",
 
