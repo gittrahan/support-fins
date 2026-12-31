@@ -240,11 +240,12 @@ checked inside the part. **Not tested on a resin printer.**
   `<name> interface` (an object of its own starts in mid-air, and Orca refuses it:
   "empty first layer"); the readout says when the mode is on and no wall got one. The
   gap is the Support gap unless **Interface gap** (`PROP.ifaceGap`, Flat contacts only,
-  #428) is 0 mm: then a flat contact's crest touches the part, still one layer, and the
-  body rises with it. Under a tilted "flat" face its nearer edge touches and the rest
-  stays below, so it never enters the part. Slopes, tines and feet keep the Support gap.
-  Which walls exist is still judged at the Support gap (heights, weld checks), so the
-  field never adds or drops one. 0 versus one layer over PETG is not print-tested here. Not split: a sway rib's own inner edge (a vertical contact the full height
+  #428) is 0 mm. Everything is still built and measured at the Support gap; then
+  `web/prop/crestlift.js` raises each finished crest, and the body top under it, until it
+  touches the part, so the field never changes which walls exist. The interface stays one
+  layer. The rise is the least room found over the crest's whole width (sampled every
+  0.1 mm), so under a tilted, curved or stepped underside the nearest point touches and
+  nothing enters by more than 0.01 mm. Slopes, tines and feet keep the Support gap. 0 versus one layer over PETG is not print-tested here. Not split: a sway rib's own inner edge (a vertical contact the full height
   of the rib), the foot of a wall standing on the part, and a wedge whose contact line
   steps straight up.
 

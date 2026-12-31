@@ -9,7 +9,7 @@
  */
 import { cutWall } from '../cutout.js';
 import { findWallPatches, patchPoint, patchProbe, zAt } from '../planes.js';
-import { crestKinds, crestTop, emitCrest, emitTines, flatCrestRing, flatCut, PROP, surfaceHitsAt, surfaceZAt, tineStepFor } from '../prop.js';
+import { crestKinds, emitCrest, emitTines, flatCrestRing, flatCut, PROP, surfaceHitsAt, surfaceZAt, tineStepFor } from '../prop.js';
 import { seatedPartTris } from './seating.js';
 import { nearArea, trisInAreas } from './keepout.js';
 import { boxExtrude, roundedPolygon } from '../solids.js';
@@ -378,18 +378,16 @@ export function buildPerpFins(p, topo, rot, offset, opts = {}) {
     partTris ??= seatedPartTris(topo, rot, offset);
     contact = clearRun(contact, uDir, half, partTris, opts.areas);
     if (contact.length < 2) continue;
-    if (Math.max(...contact.map((w) => w[2])) - PERP.gap < PERP.minH) continue;
+    const top = contact.map((w) => [w[0], w[1], w[2] - PERP.gap]);
+    if (Math.max(...top.map((q) => q[2])) < PERP.minH) continue;
 
     // With the interface crest on (prop/crest.js) the blade stops at the crest's
     // cut and the crest rides on it -- the whole blade or none of it: its top is
     // flat, so it can't step down where the crest ends. 'flat' crests a wedge only
     // under a level contact (a wedge serves a leaning face, so rarely). A vertical
     // step in the contact has no run to sweep the crest along: one body.
-    const kinds = crestKinds(contact), whole = kinds?.every(Boolean);
-    const topsAt = (ks) => contact.map((w, i) => [w[0], w[1], crestTop(w, ks?.[i], PERP.gap, half)]);
-    let top = topsAt(whole ? kinds : null);
-    const crest = whole ? crestSections(top, uDir, half) : null;
-    if (!crest) top = topsAt(null);   // one body, so it keeps the support gap
+    const kinds = crestKinds(contact);
+    const crest = kinds?.every(Boolean) ? crestSections(top, uDir, half) : null;
     const blade = crest ? top.map((q) => [q[0], q[1], flatCut(q[2])]) : top;
     // ring: up the bed edge, along the top, down the bed edge (closes along the bed)
     const ring = [[blade[0][0], blade[0][1], 0], ...blade,

@@ -45,6 +45,7 @@
 import { turnBuilt } from './prop/turn.js';
 import { floatingPieces } from './pieces.js';
 import { findWallPatches } from './planes.js';
+import { liftCrests, liftsCrests } from './prop/crestlift.js';
 import { BRACE, buildProps, crestOn, crestPart, noProps, PROP } from './prop.js';
 import { buildSwayBraces } from './sway.js';
 import { amongFins } from './fins/swayroom.js';
@@ -256,6 +257,8 @@ function buildLevelled(topo, result, rot, opts) {
   }
   built.seatingSkipped = built.fins.reduce((n, f) => n + (f.seatingSkipped ?? 0), 0);
   built.anchorsSkipped = built.fins.reduce((n, f) => n + (f.anchorsSkipped ?? 0), 0);
+  // Interface gap 0 (#428), after everything above has measured the plain build
+  if (liftsCrests()) built.triangles = liftCrests(built.triangles, seatedPartTris(topo, rot, result.offset));
   // Synchronous hosts explicitly opt in. The browser instead calls inspectFins
   // in a second worker message after displaying this build.
   if (opts.diagnostics) Object.assign(built, inspectFins(topo, result, rot, built, opts));

@@ -11,7 +11,7 @@ import { longestRun, stationCertified, stationIsClear, welds } from './clearance
 import { PROP } from './config.js';
 import { settleTop } from './contact.js';
 import { stemHalf } from './sweep.js';
-import { atPlainGap, crestCut, crestGap, crestKinds, crestTop, dropCollapsed, emitCrest } from './crest.js';
+import { crestCut, crestKinds, dropCollapsed, emitCrest } from './crest.js';
 import { windowedFlange } from './resinfoot.js';
 
 /**
@@ -41,9 +41,9 @@ export function sweepSquat(line, zBed, out, inset = null) {
     rx /= rn; ry /= rn;
     const sx = ry, sy = -rx;                 // horizontal, across the wall
 
-    const top = crestTop(p, kinds?.[i]);
-    // at the plain gap: a crest's own gap must not change which walls exist
-    if (p[2] - PROP.gap - zBed < PROP.minHeightSquat) return false;
+    const top = p[2] - PROP.gap;
+    const h = top - zBed;
+    if (h < PROP.minHeightSquat) return false;
     // neck to the tip over whatever height is left above the brim
     const ztip = Math.max(top - PROP.tipH, brimTop + 0.05);
     const P = (o, z) => [p[0] + sx * o, p[1] + sy * o, z];
@@ -146,10 +146,7 @@ export function buildSquatBed(line, regionTris, topo, rot, offset, out, claimed 
 
     // Same acceptance as the plate path: an approach from above is the breakaway
     // interface (must clear the gap), anything else is a flank weld.
-    // A crest that touches the part on purpose is measured at the plain gap.
-    let built = out.slice(before);
-    if (crestGap() !== null) atPlainGap(() => sweepSquat(settled, zBed, built = []));
-    const hit = solidClearance(topo, rot, offset, built, 0.25);
+    const hit = solidClearance(topo, rot, offset, out.slice(before), 0.25);
     if (hit && welds(hit)) {
       out.length = before;
       continue;

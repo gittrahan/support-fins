@@ -10,7 +10,6 @@ import { buildPartAttached } from './attached.js';
 import { bodyMask, insertFloorStations, longestRun, minSpanFor, stationCertified, stationIsClear, tallBody, tallSpan, welds, withLowTails } from './clearance.js';
 import { PROP } from './config.js';
 import { contourTop, lowerSag, settleTop, straightness } from './contact.js';
-import { atPlainGap, crestGap } from './crest.js';
 import { rasterRest } from './raster.js';
 import { buildSquatBed } from './squat.js';
 import { sweep } from './sweep.js';
@@ -49,13 +48,7 @@ export function placeLine(lines, li, patch, pass) {
     // A small tube's line is new to this path, so hold its wall to the same
     // measured clearance the plate path demands (see the sweep below): on
     // 3DBenchy at Y35 an unchecked one fused 0.09 mm into the cabin roof.
-    let built = out.slice(tri0, pa.bodyEnd);
-    if (crestGap() !== null) {   // a crest that touches on purpose: measured at the plain gap
-      const plain = [];
-      const was = atPlainGap(() => buildPartAttached(line, partTris, topo, rot, off, plain, !!opts.turning, tineHeight, pass.keepClear));
-      if (was.ok) built = plain.slice(0, was.bodyEnd);
-    }
-    const hit = solidClearance(topo, rot, off, built, 0.25);
+    const hit = solidClearance(topo, rot, off, out.slice(tri0, pa.bodyEnd), 0.25);
     if (hit && welds(hit)) {
       out.length = tri0;
       skipped.weld++;
@@ -194,10 +187,7 @@ export function placeLine(lines, li, patch, pass) {
     // 0.25 reach: the tightest threshold below is 0.205, and every extra
     // tenth of reach widens the broad phase for nothing. Isolated struts
     // also use tighter triangle bounds: long tilted walls have huge boxes.
-    // A crest that touches the part on purpose is measured at the plain gap.
-    let built = out.slice(before);
-    if (crestGap() !== null) atPlainGap(() => sweep(settled, zBed, built = [], PROP.minHeightSquat));
-    const hit = solidClearance(topo, rot, off, built, 0.25, opts.strutWalls === true);
+    const hit = solidClearance(topo, rot, off, out.slice(before), 0.25, opts.strutWalls === true);
     // Same acceptance as stationCertified: an approach from above is the
     // breakaway interface, anything else is a flank. Interpenetration
     // measures 0 and fails the flank test, which is what retires the old

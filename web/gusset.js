@@ -36,7 +36,6 @@ import { kissEnds } from './kiss.js';
 import { PROP, emitTines, tineStepFor, crestOn, crestPart } from './prop.js';
 import { clearBetween, trimmedEnds } from './prop/attached.js';
 import { welds } from './prop/clearance.js';
-import { atPlainGap, crestGap } from './prop/crest.js';
 import { surfaceHitsAt } from './prop/surface.js';
 import { sweepBetween } from './prop/sweep.js';
 import { refused } from './refused.js';
@@ -186,14 +185,7 @@ export function gussetAt(w, o, side, tris, opts) {
   // ...and then the swept body is MEASURED against the whole part, as Auto's walls are
   // (prop.js): the stations above are a mm apart, and a rib thinner than that between
   // two of them is seen only by the solid's own triangles (solidClearance).
-  // A crest that touches the part on purpose is measured at the plain gap.
-  let built = out.slice(0, details.bodyEnd);
-  if (crestGap() !== null) {
-    const plain = [], d = {};
-    atPlainGap(() => sweepBetween(top, floors, plain, PROP.minHeightSquat, null, null, tris, d));
-    built = plain.slice(0, d.bodyEnd);
-  }
-  const hit = solidClearance(topo, rot, offset, built, 0.25);
+  const hit = solidClearance(topo, rot, offset, out.slice(0, details.bodyEnd), 0.25);
   if (hit && welds(hit)) return intoPart();
   let height = 0;
   for (let k = 0; k < top.length; k++) height = Math.max(height, top[k][2] - PROP.gap - floors[k][2]);
