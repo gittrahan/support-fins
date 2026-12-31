@@ -18,7 +18,7 @@ const table = join(block(0, 30, 0, 8, 0, 50), block(0, 30, 8, 23, 44, 50));     
 const shelf = join(block(0, 30, 0, 30, 0, 5), block(0, 30, 0, 6, 5, 40), block(0, 30, 6, 30, 35, 40));  // over its own base
 
 /** A Bambu project of two objects (ids 10 and 20, on a plate each), both with supports on. */
-async function project({ shape = table, sequence = 'by layer', z = 0, copies = 1, negative = null, turn = '1 0 0 0 1 0 0 0 1', printable = 1 } = {}) {
+async function project({ shape = table, sequence = 'by layer', z = 0, copies = 1, negative = null, turn = '1 0 0 0 1 0 0 0 1', printable = 1, assemble = '' } = {}) {
   const obj = (id, extra = '') => `<object id="${id}" type="model"><components><component objectid="1" p:path="/3D/Objects/o${id}.model"/>${extra}</components></object>`;
   const mesh = (id, tris) => `<object id="${id}" type="model">${meshXML(triples(tris))}</object>`;
   const model = (objects) => `<model unit="millimeter" xmlns="${CORE}" xmlns:p="${PROD}"><resources>${objects}</resources><build/></model>`;
@@ -33,7 +33,7 @@ async function project({ shape = table, sequence = 'by layer', z = 0, copies = 1
       + `${at(20, 300)}${Array.from({ length: copies }, (_, i) => at(10, 50 + 60 * i)).join('')}` + '</build></model>' },
     { name: '3D/Objects/o10.model', data: model(mesh(1, shape) + (negative ? mesh(2, negative) : '')) },
     { name: '3D/Objects/o20.model', data: model(mesh(1, block(0, 10, 0, 10, 0, 10))) },
-    { name: 'Metadata/model_settings.config', data: `<config>${cfg(10, negative ? '<part id="2" subtype="negative_part"><metadata key="name" value="cut"/></part>' : '')}${cfg(20)}${plate(1, 10, copies)}${plate(2, 20)}</config>` },
+    { name: 'Metadata/model_settings.config', data: `<config>${cfg(10, negative ? '<part id="2" subtype="negative_part"><metadata key="name" value="cut"/></part>' : '')}${cfg(20)}${plate(1, 10, copies)}${plate(2, 20)}${assemble}</config>` },
     { name: 'Metadata/project_settings.config', data: JSON.stringify({ enable_support: '1', print_sequence: sequence, filament_colour: ['#FFF', '#000'], printer_model: 'Bambu Lab A1' }) },
     { name: 'Metadata/plate_1.gcode', data: 'an old toolpath' },
     { name: 'Auxiliaries/note.txt', data: 'keep me' },
@@ -144,4 +144,75 @@ Deno.test('keep project: fins line up with an object turned and sized in the pro
   assertClose(part.bbox.size[2], 75, 1e-3, 'the part is not sized');
   const lo = [0, 1, 2].map((k) => page.tris.reduce((m, p) => Math.min(m, p[k]), 1e9) - page.offset[['x', 'y', 'z'][k]] + page.centre[k]);
   lo.forEach((v, k) => assertClose(sup.bbox.lo[k], v, 1e-3, `side ${k}`));
+});
+
+// Bambu's Assemble view stands every object by a pose of its own, saved in <assemble>;
+// one that isn't there is taken from the plate (#610).
+const stale = '<assemble_item object_id="10" instance_id="0" transform="0 1 0 -1 0 0 0 0 1 306 -126 50" offset="1 2 3" />';
+const around = '<assemble_item object_id="20" instance_id="0" transform="1 0 0 0 1 0 0 0 1 5 6 7" offset="0 0 0" />'
+  + '<assemble_item object_id="10" volume_id="0" transform="0.82 0 0 0 0.82 0 0 0 0.82 0 0 0" />';
+
+/** Where a slicer draws point `q` of object `id`'s mesh in its Assemble view, given that
+ *  it moves a one-part object's origin to its mesh's centre, and scales a pose as the plate. */
+const inAssembly = (pose, build, origin, q) => [0, 1, 2].map((k) => pose[9 + k] + [0, 1, 2].reduce((sum, axis) => {
+  const length = (m) => Math.hypot(...m.slice(3 * axis, 3 * axis + 3));
+  return sum + (q[axis] - origin[axis]) * pose[3 * axis + k] * length(build) / length(pose);
+}, 0));
+const numbers = (text) => text.split(' ').map(Number);
+
+Deno.test('keep project: the fins stand with the model in the Assemble view (#610)', async () => {
+  // a turned pose, saved before the object was sized to 0.82 and turned on the plate
+  for (const turn of ['1 0 0 0 1 0 0 0 1', '0.82 0 0 0 0.82 0 0 0 0.82', '0 0.82 0 -0.82 0 0 0 0 0.82']) {
+    const assemble = `<assemble>\n   ${stale}${around}\n  </assemble>`;
+    const { zip, named, joined, root } = await kept({ assemble, turn });
+    assert(joined === null, 'the case needs fins that are an object of their own');
+    const id = named('Part 10 supports').attrs.id, text = await zip.text('Metadata/model_settings.config');
+    const entry = text.match(new RegExp(`<assemble_item object_id="${id}"[^>]*>`))?.[0];
+    assert(entry && text.includes(assemble.replace(stale, stale + entry)), `not one entry added, all others as they were: ${text.slice(text.indexOf('<assemble>'))}`);
+    assert(/ instance_id="0" .* offset="1 2 3"\/>$/.test(entry), entry);
+    const build = numbers(children(child(root, 'build'), 'item').at(-1).attrs.transform);
+    const xyz = [...(await zip.text('3D/SupportFins/supports.model')).matchAll(/<vertex x="([^"]*)" y="([^"]*)" z="([^"]*)"/g)].map((m) => m.slice(1).map(Number));
+    const centre = [0, 1, 2].map((k) => (Math.min(...xyz.map((v) => v[k])) + Math.max(...xyz.map((v) => v[k]))) / 2);
+    assert(Math.hypot(...centre) > 5, 'the case needs fins off the middle of the model');
+    const model = numbers(xmlTree(stale).attrs.transform), fins = numbers(xmlTree(entry).attrs.transform);
+    for (const q of [[0, 0, 0], [40, 0, 0], [0, 40, 0], [0, 0, 40]]) {
+      const want = inAssembly(model, build, [0, 0, 0], q);
+      inAssembly(fins, build, centre, q).forEach((v, k) => assertClose(v, want[k], 1e-3, `turn ${turn}, point ${q}, side ${k}`));
+    }
+  }
+});
+
+Deno.test('keep project: fins of several parts take the model\'s pose as it is', async () => {
+  // the slicer keeps the origin of an object of several parts
+  const bytes = await project({ assemble: `<assemble>${stale}</assemble>` }), { objects } = await readThreeMF(bytes);
+  const o = objects.find((x) => x.name === 'Part 10'), page = onPage(o), half = Math.floor(page.tris.length / 6) * 3;
+  const r = await keepProject(bytes, { index: o.buildIndex, offset: page.offset, centre: page.centre,
+    parts: [{ triangles: page.tris.slice(0, half), role: 'body' }, { triangles: page.tris.slice(half), role: 'tine' }] });
+  const text = await new ProjectZip(new Uint8Array(await r.blob.arrayBuffer())).text('Metadata/model_settings.config');
+  const poses = [...text.matchAll(/<assemble_item [^>]*transform="([^"]*)"/g)].map((m) => m[1]);
+  assert(poses.length === 2 && poses[0] === poses[1], poses.join(' | '));
+});
+
+Deno.test('keep project: an Assemble pose that can\'t be read adds none and stops nothing', async () => {
+  for (const transform of ['', '1 0 0', '0 0 0 0 0 0 0 0 0 1 2 3']) {
+    const assemble = `<assemble><assemble_item object_id="10" instance_id="0" transform="${transform}"/></assemble>`;
+    const { zip } = await kept({ assemble });
+    assert((await zip.text('Metadata/model_settings.config')).includes(`${assemble}</config>`), transform);
+  }
+});
+
+Deno.test('keep project: no Assemble pose saved for the model, none added for the fins', async () => {
+  // the slicer takes both from the plate, where they are together
+  for (const assemble of ['', '<assemble/>', `<assemble>${around}</assemble>`]) {
+    const { zip, named } = await kept({ assemble });
+    assert(named('Part 10 supports'), 'no supports object');
+    const text = await zip.text('Metadata/model_settings.config');
+    assert(text.includes(`${assemble}</config>`), `the assembly changed: ${assemble}`);
+  }
+});
+
+Deno.test('keep project: fins that joined the model add nothing to the Assemble view', async () => {
+  const assemble = `<assemble>${stale}${around}</assemble>`;
+  const { zip, joined } = await kept({ sequence: 'by object', assemble });
+  assert(joined === 'all' && (await zip.text('Metadata/model_settings.config')).includes(`${assemble}</config>`), `joined ${joined}`);
 });

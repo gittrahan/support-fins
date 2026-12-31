@@ -1689,6 +1689,21 @@ for (const zero of [false, true]) Deno.test(`project sequential: stale assembly/
   if (zero) assert(cutXML === cuts, 'zero-fin cut metadata changed');
 });
 
+Deno.test('project: each object\'s fins take its pose in the Assemble view (#610)', async () => {
+  const source = new ProjectZip(await fixture());
+  const pose = (id, x, end = ' offset="0 0 0"/>') => `<assemble_item object_id="${id}" instance_id="0" transform="1 0 0 0 1 0 0 0 1 ${x} 2 3"${end}`;
+  const volume = '<assemble_item object_id="10" volume_id="0" transform="1 0 0 0 1 0 0 0 1 2 3 4"/>';
+  const input = new Uint8Array(await (await source.patch(new Map([[CONFIG, (await source.text(CONFIG))
+    .replace('<assemble/>', `<assemble>${pose(10, 306)}${volume}${pose(20, -40)}</assemble>`)]]))).arrayBuffer());
+  const r = await cli(input); assert(r.code === 0, r.err.join('\n'));
+  const text = await new ProjectZip(r.fs.get(r.result.output)).text(CONFIG), config = xmlTree(text);
+  const id = (n) => children(config, 'object').find((o) => metadata(o).name === `Part ${n} supports`).attrs.id;
+  // where in the pose is the site's test (tests/browser_project_3mf.test.js)
+  const added = (n) => text.match(new RegExp(`<assemble_item object_id="${id(n)}" instance_id="0" transform="1 0 0 0 1 0 0 0 1 [^"]*" offset="0 0 0"/>`))?.[0];
+  assert(added(10) && added(20) && text.includes(`<assemble>${pose(10, 306)}${added(10)}${volume}${pose(20, -40)}${added(20)}</assemble>`),
+    text.slice(text.indexOf('<assemble>')));
+});
+
 Deno.test('project sequential: malformed cut-editing manifest fails without output; listings stay lightweight', async () => {
   const source = new ProjectZip(await fixture({ sequence: 'by object', cutters: [cavity()] }));
   const input = new Uint8Array(await (await source.patch(new Map([['Metadata/cut_information.xml', '<broken>']]))).arrayBuffer());

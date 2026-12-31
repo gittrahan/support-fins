@@ -45,7 +45,27 @@ function supportMesh({ triangles, vertexIds }, m) {
     [points[j + 1], points[j + 2]] = [points[j + 2], points[j + 1]];
     if (ids) [ids[j + 1], ids[j + 2]] = [ids[j + 2], ids[j + 1]];
   }
-  return meshXML(points, null, null, ids ? { precise: true, vertexIds: ids } : undefined);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const q of points) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q[k]); hi[k] = Math.max(hi[k], q[k]); }
+  return { xml: meshXML(points, null, null, ids ? { precise: true, vertexIds: ids } : undefined), centre: lo.map((v, k) => (v + hi[k]) / 2) };
+}
+
+/**
+ * The Assemble pose that stands an object where `pose` stands its neighbour of the same
+ * local frame and build transform. The slicer moves the origin of an object of one part
+ * to its mesh's `centre`, in the build transform but not in the pose, so the pose has to
+ * be for that origin. It also gives a pose the build transform's scale,
+ * and drops its mirror (a mirrored pose isn't handled here).
+ */
+function poseAt(pose, build, centre) {
+  const a = matrix(pose), origin = a.slice(9);
+  for (let axis = 0; axis < 3; axis++) {
+    const length = (m) => Math.hypot(m[3 * axis], m[3 * axis + 1], m[3 * axis + 2]);
+    const scale = length(build) / length(a);
+    for (let k = 0; k < 3; k++) origin[k] += centre[axis] * a[3 * axis + k] * scale;
+  }
+  if (!origin.every(Number.isFinite)) throw new Error('invalid assembly pose');
+  return [...pose.trim().split(/\s+/).slice(0, 9), ...origin.map((v) => +v.toFixed(6))].join(' ');
 }
 
 /** The filament slot (1-based) an object's fins take: its own base filament. */
@@ -177,16 +197,20 @@ export class ProjectEdit {
   }
 
   /** `materials` ({ triangles in the project's world mm, filament, role?, vertexIds? })
-   *  as solids of `p`'s frame: the component and part entries that place them. */
+   *  as solids of `p`'s frame: the component and part entries that place them, and the
+   *  mesh's `centre` in that frame when there is only one. */
   solids(own, p, materials, { onPart = false, pinFeatures = true } = {}) {
     const { prefix } = this, components = [], parts = [];
+    let centre = null;
     for (const material of materials) {
       const { role, filament } = material;
       const id = this.allocate(), suffix = role ? ` ${ROLE_NAMES[role]}` : '';
       // The ON_PART suffix keeps joined supports out of the model on reimport.
       const label = onPart ? `${p.name}${suffix} supports on part` : `${p.name} supports${suffix}`;
+      const mesh = supportMesh(material, p.transform);
+      centre = materials.length === 1 ? mesh.centre : null;
       own.supports.push(`<object id="${id}" type="model" name="${esc(label)}" p:UUID="${crypto.randomUUID()}">`
-        + `${supportMesh(material, p.transform)}</object>`);
+        + `${mesh.xml}</object>`);
       components.push(`<component objectid="${id}" ${prefix}:path="/${SUPPORTS}" ${prefix}:UUID="${crypto.randomUUID()}" transform="${identity.join(' ')}"/>`);
       parts.push(`<part id="${id}" subtype="normal_part">${meta('name', label)}${meta('extruder', filament)}`
         // Saved feature filaments can otherwise override the part's extruder.
@@ -194,14 +218,14 @@ export class ProjectEdit {
           .map((key) => meta(key, filament)).join('') : '')
         + `${meta('matrix', '1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1')}</part>`);
     }
-    return { component: components.join(''), part: parts.join('') };
+    return { component: components.join(''), part: parts.join(''), centre };
   }
 
   /** `materials` as an object of their own, as the site's 3MF does: its own perimeters,
    *  so a tine only touches the part. Same build transform and plate as `p`, so it
    *  opens in register. Returns its id. */
   standAlone(own, p, materials, options) {
-    const { component, part } = this.solids(own, p, materials, options), { prefix } = this;
+    const { component, part, centre } = this.solids(own, p, materials, options), { prefix } = this;
     const id = this.allocate();
     own.resources.push(`<object id="${id}" ${prefix}:UUID="${crypto.randomUUID()}" type="model">`
       + `<components>${component}</components></object>`);
@@ -211,7 +235,24 @@ export class ProjectEdit {
       + `${meta('extruder', p.slot)}${meta('enable_support', '0')}${part}</object>`]);
     own.instances.push(`<model_instance>${meta('object_id', id)}${meta('instance_id', '0')}`
       + `${meta('identify_id', this.nextIdentify++)}</model_instance>`);
+    this.assemble(own, p, id, centre);
     return id;
+  }
+
+  /** Object `id` (in `p`'s own frame; `centre` as solids() gives it) where `p` stands in
+   *  the slicer's Assemble view.
+   *  That view has a pose of its own per object, and one it isn't told is taken from the
+   *  plate: beside a saved pose, the fins stood away from the model (#610). No saved
+   *  pose: the slicer takes both from the plate, together. `p`'s own pose is kept. */
+  assemble(own, p, id, centre) {
+    const pose = children(this.project.config, 'assemble').flatMap((a) => children(a, 'assemble_item'))
+      .filter(({ attrs: a }) => a.object_id === p.id && a.volume_id === undefined && (a.instance_id ?? '0') === String(p.instance)).at(-1);
+    if (!pose?.attrs.transform) return;
+    const { offset } = pose.attrs;
+    let transform;
+    try { transform = poseAt(pose.attrs.transform, p.transform, centre ?? [0, 0, 0]); } catch { return; }   // unreadable: add none
+    own.config.push([pose.end, pose.end, `<assemble_item object_id="${id}" instance_id="0" transform="${esc(transform)}"`
+      + `${offset === undefined ? '' : ` offset="${esc(offset)}"`}/>`]);
   }
 
   /** `materials` as more parts of `p`'s own object: they print as one with it. */
