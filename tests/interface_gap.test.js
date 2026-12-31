@@ -191,6 +191,25 @@ Deno.test('interface gap 0: cutouts, thicker walls, auto gussets and a first lay
   }
 });
 
+Deno.test('interface gap 0: a wall split by cutouts rises whole -- waved, bent and long ones too', () => {
+  const part = new Float32Array([...block(-24, -20, -10, 10, 0, 25), ...block(-24, 20, -14, 14, 20, 25)]);
+  for (const cutout of ['honeycomb', 'diamond']) {
+    try {
+      fins.applyTunables({ cutout });
+      for (const [what, a, b, opts] of [['arc', [-12, -4, 20], [12, -4, 20], { through: [0, 5, 20] }], ['wavy', [-12, -7, 20], [12, 9, 20], { wavy: true }]]) {
+        const { plain, on } = drawn(part, a, b, opts), { iface, body } = splitInterface(on);
+        assert(isClosed(iface) && isClosed(body), `${what} ${cutout}: not closed`);
+        assert(slit({ iface, body }) <= slit(splitInterface(plain)) + 0.003, `drawn ${what} ${cutout}: the interface stands ${slit({ iface, body })} mm off its wall`);
+      }
+      for (const [name, rot, o] of [['ushape', rotY(95), { mode: 'full', opts: { longWalls: true } }], ['portal', rotX(90), { opts: { wavyFins: true } }]]) {
+        const plain = build(name, rot, { ...o, cutout, ifaceGap: null }), on = build(name, rot, { ...o, cutout });
+        checkOnlyRaised({ ...plain, gap: 0.2 }, on);
+        assert(slit(on) <= slit(plain) + 0.003, `${name} ${cutout}: the interface stands ${slit(on)} mm off its wall`);
+      }
+    } finally { fins.applyTunables({ cutout: 'none' }); }
+  }
+});
+
 Deno.test('interface gap 0: with Separate tine material, the parts still partition', async () => {
   const on = build('lbracket', rotY(8), { separateTines: true });
   const { parts } = await partitionSupportMaterials(on.triangles.filter((v) => v[4]));

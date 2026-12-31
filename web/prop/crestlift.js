@@ -24,8 +24,9 @@ import { surfaceZsAt } from './surface.js';
 const SAMPLE = 0.1;       // mm between room samples: a ridge between two is missed by under 0.01
 const MOST = 1.5;         // a crest rises at most this many gaps: a wall top that sits
                           // lower than that was settled there for something else
+const BESIDE = 0.12;      // mm the body's top may stand out past its crest (an arc wall with cutouts)
+const LEVEL = 0.005;      // mm its height may differ from the crest's bottom there
 const xy = (p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
-const same = (a, b) => Math.abs(a - b) < 1e-5;
 
 /** Is there a gap of its own to give the flat contacts? */
 export const liftsCrests = () => PROP.iface === 'flat' && Number.isFinite(PROP.ifaceGap)
@@ -50,6 +51,19 @@ function columnsOf(crest) {
     return c;
   });
   return { at, cols: [...cols.values()] };
+}
+
+/** The barycentrics of the point of triangle p q r nearest (x, y) in plan; `here` its own. */
+function nearest(x, y, p, q, r, here) {
+  if (here.every((v) => v >= 0)) return here;
+  let best = null, far = Infinity;
+  for (const [a, b, i, j] of [[p, q, 0, 1], [q, r, 1, 2], [r, p, 2, 0]]) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(a.x + t * dx - x, a.y + t * dy - y);
+    if (d < far) { far = d; best = [0, 0, 0]; best[i] = 1 - t; best[j] = t; }
+  }
+  return best;
 }
 
 /** The least room over top face A B C: from it up to the part. */
@@ -81,13 +95,11 @@ export function liftCrests(tris, part) {
   // A top face between two sections is two triangles, [a, B, b] then [a, A, B] (solids.js
   // ribbon: a b one section's corners, A B the next's), which says whose corners pair up.
   const isTop = (i) => i + 2 < at.length && [0, 1, 2].every((k) => crest[i + k][2] === at[i + k].top);
-  const edges = [];                                             // the crest's long edges
   for (let i = 0; i < at.length; i += 3) {
     if (!isTop(i)) continue;
     const [a, B, b] = [at[i], at[i + 1], at[i + 2]], A = at[i + 4];
     if (!isTop(i + 3) || at[i + 3] !== a || at[i + 5] !== B) continue;
     a.mate = b; b.mate = a; A.mate = B; B.mate = A;
-    edges.push([a, A], [b, B]);
     const room = Math.min(roomOver(a, B, b, part), roomOver(a, A, B, part));
     for (const c of [a, b, A, B]) c.lift = Math.min(c.lift, room);
     i += 3;
@@ -101,26 +113,45 @@ export function liftCrests(tris, part) {
   });
   cols.forEach((c, i) => { c.lift = rise[i]; });
 
-  // The body's top corners lie along those edges: at the sections, and between them where
-  // a cutout has split the wall (cutout.js)
+  // The body rises with the crest's bottom face over it: every corner of its top face, not
+  // only those at a section -- a cutout or a wave splits that face anywhere in it, and on
+  // an arc it stands a little wider than the crest.
   const grid = new Map(), cell = (v) => Math.floor(v / 2);
-  for (const e of edges) {
-    const [p, q] = e, x1 = cell(Math.max(p.x, q.x) + 1e-5), y1 = cell(Math.max(p.y, q.y) + 1e-5);
-    for (let x = cell(Math.min(p.x, q.x) - 1e-5); x <= x1; x++) for (let y = cell(Math.min(p.y, q.y) - 1e-5); y <= y1; y++) {
+  for (let i = 0; i < at.length; i += 3) {
+    const f = [at[i], at[i + 1], at[i + 2]], [p, q, r] = f;
+    const area = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    if (Math.abs(area) < 1e-9 || !f.every((c, k) => crest[i + k][2] === c.bot)) continue;
+    const span = (k) => [cell(Math.min(p[k], q[k], r[k]) - BESIDE), cell(Math.max(p[k], q[k], r[k]) + BESIDE)];
+    const [x0, x1] = span('x'), [y0, y1] = span('y');
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
       const k = `${x},${y}`;
       if (!grid.has(k)) grid.set(k, []);
-      grid.get(k).push(e);
+      grid.get(k).push({ f, area });
     }
   }
-  const under = ([x, y, z]) => {
-    for (const [p, q] of grid.get(`${cell(x)},${cell(y)}`) ?? []) {
-      const dx = q.x - p.x, dy = q.y - p.y;
-      const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / (dx * dx + dy * dy || 1)));
-      const on = (k) => p[k] + t * (q[k] - p[k]);
-      if (same(x, on('x')) && same(y, on('y')) && same(z, on('bot') + CREST_OVERLAP)) return on('lift');
+  /** How far the crest over body corner `v` rises there; null when `v` isn't under one.
+   *  Where two walls cross, the higher: neither crest is left standing on air. */
+  const riseOver = ([x, y, z]) => {
+    let best = null;
+    for (const { f: [p, q, r], area } of grid.get(`${cell(x)},${cell(y)}`) ?? []) {
+      const v = ((x - p.x) * (r.y - p.y) - (y - p.y) * (r.x - p.x)) / area;
+      const w = ((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) / area;
+      const at = ([u, v, w], k) => u * p[k] + v * q[k] + w * r[k];
+      const here = [1 - v - w, v, w], near = nearest(x, y, p, q, r, here);
+      if (Math.hypot(at(near, 'x') - x, at(near, 'y') - y) > BESIDE) continue;
+      if (Math.abs(at(here, 'bot') + CREST_OVERLAP - z) > LEVEL) continue;
+      best = Math.max(best ?? 0, at(near, 'lift'));
     }
-    return 0;
+    return best;
   };
+  // Its top faces are the triangles with all three corners there (a tine's reach out)
+  const top = new Map(), key = (p) => `${xy(p)},${p[2].toFixed(6)}`;
+  for (let i = 0; i < tris.length; i += 3) {
+    if (isCrest(tris[i])) continue;
+    const up = [];
+    for (let k = 0; k < 3; k++) { const l = riseOver(tris[i + k]); if (l === null) break; up.push(l); }
+    if (up.length === 3) up.forEach((l, k) => top.set(key(tris[i + k]), l));
+  }
   const moved = new Map();                                      // a shared vertex stays shared
   const raise = (p, lift) => {
     if (!(lift > 0)) return p;
@@ -129,5 +160,5 @@ export function liftCrests(tris, part) {
   };
   let n = 0;
   return tris.map((p) => (isCrest(p) ? raise(p, at[n++].lift)
-    : raise(p, under(p))));
+    : raise(p, top.get(key(p)) ?? 0)));
 }
