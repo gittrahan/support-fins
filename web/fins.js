@@ -189,7 +189,13 @@ export function buildFins(topo, result, rot, opts = {}) {
 
 function buildFinsLevelled(topo, result, rot, opts) {
   const build = (o) => buildLevelled(topo, result, rot, o);
-  return opts.autoGussets ? pickGussets(opts, build) : build(opts);
+  const built = opts.autoGussets ? pickGussets(opts, build) : build(opts);
+  // Interface gap 0 (#428): last, so everything above has measured the plain build
+  if (liftsCrests()) {
+    built.triangles = liftCrests(built.triangles, seatedPartTris(topo, rot, result.offset));
+    forgetSeated(topo);
+  }
+  return built;
 }
 
 function buildLevelled(topo, result, rot, opts) {
@@ -257,8 +263,6 @@ function buildLevelled(topo, result, rot, opts) {
   }
   built.seatingSkipped = built.fins.reduce((n, f) => n + (f.seatingSkipped ?? 0), 0);
   built.anchorsSkipped = built.fins.reduce((n, f) => n + (f.anchorsSkipped ?? 0), 0);
-  // Interface gap 0 (#428), after everything above has measured the plain build
-  if (liftsCrests()) built.triangles = liftCrests(built.triangles, seatedPartTris(topo, rot, result.offset));
   // Synchronous hosts explicitly opt in. The browser instead calls inspectFins
   // in a second worker message after displaying this build.
   if (opts.diagnostics) Object.assign(built, inspectFins(topo, result, rot, built, opts));

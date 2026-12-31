@@ -4,7 +4,7 @@
 //     the body tops under them moved straight up;
 //   - the interface touches the part and never enters it, sampled over its faces, under
 //     tilted, curved and stepped undersides;
-//   - it is still one layer, closed, with the body that layer off the part;
+//   - it is still one layer, closed, on its wall, with the body that layer off the part;
 //   - everything that is not a flat contact is unchanged: slopes, Everywhere, off;
 //   - the page's strings are translated.
 import { WEB, assert, block, loadModel, analyze, fins, prop, rotX, rotY, isClosed } from './_util.js';
@@ -28,20 +28,38 @@ function build(name, rot, { ifaceGap = 0, iface = 'flat', mode = 'auto', layerHe
 }
 const same = (a, b) => a.length === b.length && a.every((v, i) => v[0] === b[i][0] && v[1] === b[i][1] && v[2] === b[i][2]);
 
-/** How far the crest's faces reach into the part, sampled every 0.1 mm: the deepest
- *  underside found between the crest's bottom and its face. */
-function depthIn(iface, part) {
-  let deep = 0;
-  for (let i = 0; i < iface.length; i += 3) {
-    const [A, B, C] = [iface[i], iface[i + 1], iface[i + 2]];
-    if (Math.max(A[2], B[2], C[2]) - Math.min(A[2], B[2], C[2]) > 0.15) continue;   // a side
-    const n = Math.ceil(Math.max(...[[A, B], [B, C], [C, A]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]))) / 0.1);
+/** `f(x, y, z)` at samples every `step` mm over the faces of `tris` facing up (1) or down (-1). */
+function overFaces(tris, facing, step, f) {
+  for (let i = 0; i < tris.length; i += 3) {
+    const [A, B, C] = [tris[i], tris[i + 1], tris[i + 2]];
+    if (((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) * facing < 1e-6) continue;
+    const n = Math.ceil(Math.max(...[[A, B], [B, C], [C, A]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]))) / step);
     for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) {
       const a = u / n, b = v / n, c = 1 - a - b, at = (k) => a * A[k] + b * B[k] + c * C[k];
-      for (const z of surfaceZsAt(part, at(0), at(1))) if (z < at(2) && z > at(2) - 0.19) deep = Math.max(deep, at(2) - z);
+      f(at(0), at(1), at(2));
     }
   }
+}
+
+/** How deep the crest's top reaches into the part. */
+function depthIn(iface, part) {
+  let deep = 0;
+  overFaces(iface, 1, 0.07, (x, y, top) => {
+    for (const z of surfaceZsAt(part, x, y)) if (z < top && z > top - 0.6) deep = Math.max(deep, top - z);
+  });
   return deep;
+}
+
+/** The furthest a crest's bottom face stands off the 0.01 mm it overlaps its own body by. */
+function slit({ iface, body }) {
+  const flat = Float64Array.from(body.flatMap((v) => v.slice(0, 3)));
+  let worst = 0, n = 0;
+  overFaces(iface, -1, 0.3, (x, y, bot) => {
+    const off = Math.min(...surfaceZsAt(flat, x, y).map((z) => Math.abs(z - bot - 0.01)));
+    if (off < 0.3) { worst = Math.max(worst, off); n++; }   // past its body's edge: no body to stand on
+  });
+  assert(n > 0, 'no crest over a body');
+  return worst;
 }
 
 /** `on` is `plain` with crests and the body tops under them moved up, nothing else. */
@@ -64,6 +82,8 @@ const CASES = [
   ['portal', rotX(90)], ['plus', rotX(90)], ['lowledge', rotX(0)], ['lbracket', rotY(8)], ['staircase', rotY(8)], ['plate', rotX(5)],
   // curved undersides, and the poses where raising during the build changed the rows picked
   ['tube', rotX(90)], ['tube', rotX(8)], ['tube', R96], ['ramp', R96], ['torus', rotX(8)], ['cylinder', rotX(99)], ['arch', rotY(95)], ['portal', rotX(99)],
+  // sections that twisted when their two corners rose apart
+  ['bar', rotX(5)], ['torus', rotX(5)], ['plate', rotX(9.5)],
 ];
 const WAYS = { auto: { mode: 'auto' }, prop: { mode: 'prop' }, 'full + long walls': { mode: 'full', opts: { longWalls: true } },
   'full + separate walls': { mode: 'full', opts: { separateWalls: true } }, 'full + curved walls': { mode: 'full', opts: { curvedWalls: true } } };
@@ -81,6 +101,8 @@ for (const [name, rot] of CASES) {
         assert(isClosed(on.body) && isClosed(on.iface), `${way}: not closed`);
         const near = solidClearance(on.topo, rot, on.off, on.iface, 0.3);
         assert(near && near.d < 0.01, `${way}: the interface stops ${near?.d} mm off the part`);
+        const gap = slit(on), gap0 = slit(plain);
+        assert(gap <= gap0 + 0.003, `${way}: the interface stands ${gap} mm off its wall (${gap0} plain)`);
         const deep = depthIn(on.iface, on.part), was = depthIn(plain.iface, plain.part);
         assert(deep <= was + 0.01, `${way}: the interface runs ${deep} mm into the part (${was} plain)`);
       }
@@ -141,8 +163,26 @@ Deno.test('interface gap 0: a ceiling step or a rib beside a drawn line stops th
     const { plain, on } = drawn(part, a, b, opts);
     const { iface, body } = splitInterface(on);
     assert(iface.length > 0 && isClosed(iface) && isClosed(body), 'no closed interface to test');
+    const gap = slit({ iface, body }), gap0 = slit(splitInterface(plain));
+    assert(gap <= gap0 + 0.003, `the interface stands ${gap} mm off its wall (${gap0} plain)`);
     const deep = depthIn(iface, part), was = depthIn(splitInterface(plain).iface, part);
     assert(deep <= was + 0.01, `${deep} mm into the part (${was} plain)`);
+  }
+});
+
+Deno.test('interface gap 0: cutouts, thicker walls, auto gussets and a first layer of its own', () => {
+  for (const o of [{ cutout: 'hex' }, { wallLines: 4 }, { opts: { autoGussets: true } }, { opts: { levels: [0, 0.28, 0.48] } }]) {
+    for (const [name, rot] of [['portal', rotX(8)], ['lbracket', rotY(8)], ['torus', rotX(8)]]) {
+      try {
+        const plain = build(name, rot, { ...o, ifaceGap: null }), on = build(name, rot, o), what = `${name} ${JSON.stringify(o)}`;
+        if (!plain.iface.length) continue;
+        checkOnlyRaised({ ...plain, gap: 0.2 }, on);
+        assert(isClosed(on.body) && isClosed(on.iface), `${what}: not closed`);
+        assert(slit(on) <= slit(plain) + 0.003, `${what}: the interface stands ${slit(on)} mm off its wall`);
+        const deep = depthIn(on.iface, on.part), was = depthIn(plain.iface, plain.part);
+        assert(deep <= was + 0.01, `${what}: ${deep} mm into the part (${was} plain)`);
+      } finally { fins.applyTunables({ cutout: 'none', wallLines: 2, nozzle: 0.4 }); }
+    }
   }
 });
 

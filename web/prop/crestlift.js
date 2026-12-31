@@ -9,8 +9,8 @@
  * walls exist can't depend on it.
  *
  * A crest and the top of the body under it rise together, so the interface stays one
- * layer and the body stays that layer off the part. Each corner rises by the least
- * room found anywhere over the crest's top faces around it, sampled against the part
+ * layer and the body stays that layer off the part. Each section rises by the least
+ * room found anywhere over the crest's top faces beside it, sampled against the part
  * across their full width: under a tilted, curved or stepped underside the nearest
  * point touches and nothing enters. A crest beside a step may stay at the support gap.
  *
@@ -78,30 +78,26 @@ export function liftCrests(tris, part) {
   const isCrest = (p) => p[3] === 1 && p[4]?.role !== 'tine';
   const crest = tris.filter(isCrest), { at, cols } = columnsOf(crest);
   if (!cols.length) return tris;
+  // A top face between two sections is two triangles, [a, B, b] then [a, A, B] (solids.js
+  // ribbon: a b one section's corners, A B the next's), which says whose corners pair up.
+  const isTop = (i) => i + 2 < at.length && [0, 1, 2].every((k) => crest[i + k][2] === at[i + k].top);
   for (let i = 0; i < at.length; i += 3) {
-    const f = [at[i], at[i + 1], at[i + 2]];
-    if (!f.every((c, k) => crest[i + k][2] === c.top)) continue;   // not a top face
-    const room = roomOver(...f, part);
-    for (const c of f) c.lift = Math.min(c.lift, room);
+    if (!isTop(i)) continue;
+    const [a, B, b] = [at[i], at[i + 1], at[i + 2]], A = at[i + 4];
+    if (!isTop(i + 3) || at[i + 3] !== a || at[i + 5] !== B) continue;
+    a.mate = b; b.mate = a; A.mate = B; B.mate = A;
+    const room = Math.min(roomOver(a, B, b, part), roomOver(a, A, B, part));
+    for (const c of [a, b, A, B]) c.lift = Math.min(c.lift, room);
+    i += 3;
   }
-  // both corners of a section rise alike, so the interface stays level across the wall
-  const near = PROP.th * 0.999, grid = new Map(), cell = (v) => Math.floor(v / PROP.th);
-  for (const c of cols) {
-    c.lift = Number.isFinite(c.lift) ? Math.max(0, Math.min(MOST * PROP.gap, c.lift - PROP.ifaceGap)) : 0;
-    const k = `${cell(c.x)},${cell(c.y)}`;
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(c);
-  }
-  const level = cols.map((c) => {
-    let lift = c.lift;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      for (const o of grid.get(`${cell(c.x) + i},${cell(c.y) + j}`) ?? []) {
-        if (o.solid === c.solid && Math.hypot(o.x - c.x, o.y - c.y) < near) lift = Math.min(lift, o.lift);
-      }
-    }
-    return lift;
+  // Both corners of a section rise alike. Apart, they'd twist the face between two
+  // sections, and the crest and the body split a twisted face along opposite diagonals:
+  // a slit between them on one half.
+  const rise = cols.map((c) => {
+    const room = Math.min(c.lift, c.mate?.lift ?? 0) - PROP.ifaceGap;
+    return Number.isFinite(room) ? Math.max(0, Math.min(MOST * PROP.gap, room)) : 0;
   });
-  cols.forEach((c, i) => { c.lift = level[i]; });
+  cols.forEach((c, i) => { c.lift = rise[i]; });
 
   const under = new Map();                                      // the body's corners by XY
   for (const c of cols) {
