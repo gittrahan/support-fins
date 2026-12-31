@@ -65,6 +65,7 @@ import { headingField } from './field.js';
 import { rowWalls } from './rows.js';
 import { wallsAcrossCuts } from './stepsplit.js';
 import { heldCapture, keepTines, restoreTines } from './heldtines.js';
+import { footLine } from './footclear.js';
 import { boxInAreas, nearArea, trisInAreas } from './keepout.js';
 
 export const FILL = {
@@ -99,7 +100,7 @@ export const FILL = {
 // wall, [{ foot: [a, b], need }] -- a fill wall within `need` of one is refused, as the
 // traced fins stop short of them
 function inKeepOut(r, keepOut) {
-  return (r.top ?? []).some((p) => nearKeepOut(p, keepOut));
+  return footLine(r).some((p) => nearKeepOut(p, keepOut));
 }
 
 /** True when point p is within `need` of a brace foot in keepOut ([{ foot: [a, b], need }]),

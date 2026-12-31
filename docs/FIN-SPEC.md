@@ -592,6 +592,20 @@ the bridge holds at 4-8 mm spacing, along it fails at every spacing).
 | the rest | an area still, not measured again, with a heading from its own cells; in Auto the fill's share test (`TRACED.fillShare`) is also put to it alone | the patch's fins held enough of the region to stop the fill the rest had relied on |
 | unchanged | narrow level strips (bands) keep their arcs along the strip | a turned strip gives stubs; not decided |
 
+## Foot clearance (Auto and Full) — `web/fins/footclear.js`
+
+The traced fins and the fill pass build through Draw's builder, which only refuses a foot
+that cuts into the part. A foot could stand 0.03 mm off a wall beside it (GitHub #526),
+and the slicer joined the two. Each plate fin's foot is now measured against the part.
+
+| feature | value | rationale |
+|---|---|---|
+| clearance | `sideClear` (**0.35**) off the part at the foot; the overhang above it (within 45° of straight up) is not counted | the fin is meant to reach that |
+| foot shifted | first, by what is missing + 0.02 mm, up to `footMin` − `th`/2 − 0.2 (**0.9** mm); the wall doesn't move | the fin holds where it did, and the foot keeps its width and stays under the wall. Not a resin foot: its strip is under the wall |
+| fin moved, end trimmed | next, by the same; never onto a Keep out area, a brace foot or a cut's other side | the whole fin, never back the way it came, 12 builds at most |
+| refused | when none of these clears it. A traced line still tries its shifts (`TRACED.shifts`) and its two halves, each held to the same clearance; what is left shows as unsupported | a fused foot doesn't snap off |
+| unchanged | hand-drawn walls; the wall above its foot | drawn walls stay as drawn |
+
 ## Rim walls (Auto and Full) — `web/prop/rim.js`, `web/prop/judge.js`
 
 Not printed yet. Local issue 062 / #269: rows cross a patch one way, so along an edge
