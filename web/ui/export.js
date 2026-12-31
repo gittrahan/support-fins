@@ -370,7 +370,7 @@ async function runExport(fn) {
   setOpen(false);
   try {
     await fn();
-    el('export-warning').textContent = exportWarnings.join(' ');
+    el('export-warning').textContent = exportWarnings.join('\n');
     el('export-warning').hidden = !exportWarnings.length;
   }
   catch (error) {
