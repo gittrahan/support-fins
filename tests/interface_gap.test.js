@@ -9,6 +9,7 @@
 //   - the page's strings are translated.
 import { WEB, assert, block, loadModel, analyze, fins, prop, rotX, rotY, isClosed } from './_util.js';
 import { insidePart, solidClearance } from '../web/inside.js';
+import { CUTOUT_PATTERNS } from '../web/cutout.js';
 import { liftCrests } from '../web/prop/crestlift.js';
 import { surfaceZsAt } from '../web/prop/surface.js';
 import { seatedPartTris } from '../web/fins/seating.js';
@@ -171,10 +172,14 @@ Deno.test('interface gap 0: a ceiling step or a rib beside a drawn line stops th
 });
 
 Deno.test('interface gap 0: cutouts, thicker walls, auto gussets and a first layer of its own', () => {
-  for (const o of [{ cutout: 'honeycomb' }, { wallLines: 4 }, { opts: { autoGussets: true } }, { opts: { levels: [0, 0.28, 0.48] } }]) {
-    for (const [name, rot] of [['portal', rotX(8)], ['lbracket', rotY(8)], ['torus', rotX(8)]]) {
+  for (const o of [...CUTOUT_PATTERNS.filter((c) => c !== 'none').map((cutout) => ({ cutout })), { wallLines: 4 }, { opts: { autoGussets: true } }, { opts: { levels: [0, 0.28, 0.48] } }]) {
+    for (const [name, rot] of [['portal', rotX(90)], ['staircase', rotY(95)], ['portal', rotX(8)], ['torus', rotX(8)]]) {
       try {
         const plain = build(name, rot, { ...o, ifaceGap: null }), on = build(name, rot, o), what = `${name} ${JSON.stringify(o)}`;
+        if (o.cutout && name === 'portal' && rot[4] < 0.1) {
+          const solid = build(name, rot, { ifaceGap: null, cutout: 'none' });
+          assert(plain.triangles.length !== solid.triangles.length, `${what}: nothing was cut`);
+        }
         if (!plain.iface.length) continue;
         checkOnlyRaised({ ...plain, gap: 0.2 }, on);
         assert(isClosed(on.body) && isClosed(on.iface), `${what}: not closed`);

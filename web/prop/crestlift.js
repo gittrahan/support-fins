@@ -81,11 +81,13 @@ export function liftCrests(tris, part) {
   // A top face between two sections is two triangles, [a, B, b] then [a, A, B] (solids.js
   // ribbon: a b one section's corners, A B the next's), which says whose corners pair up.
   const isTop = (i) => i + 2 < at.length && [0, 1, 2].every((k) => crest[i + k][2] === at[i + k].top);
+  const edges = [];                                             // the crest's long edges
   for (let i = 0; i < at.length; i += 3) {
     if (!isTop(i)) continue;
     const [a, B, b] = [at[i], at[i + 1], at[i + 2]], A = at[i + 4];
     if (!isTop(i + 3) || at[i + 3] !== a || at[i + 5] !== B) continue;
     a.mate = b; b.mate = a; A.mate = B; B.mate = A;
+    edges.push([a, A], [b, B]);
     const room = Math.min(roomOver(a, B, b, part), roomOver(a, A, B, part));
     for (const c of [a, b, A, B]) c.lift = Math.min(c.lift, room);
     i += 3;
@@ -99,12 +101,26 @@ export function liftCrests(tris, part) {
   });
   cols.forEach((c, i) => { c.lift = rise[i]; });
 
-  const under = new Map();                                      // the body's corners by XY
-  for (const c of cols) {
-    const k = xy({ 0: c.x, 1: c.y });
-    if (!under.has(k)) under.set(k, []);
-    under.get(k).push(c);
+  // The body's top corners lie along those edges: at the sections, and between them where
+  // a cutout has split the wall (cutout.js)
+  const grid = new Map(), cell = (v) => Math.floor(v / 2);
+  for (const e of edges) {
+    const [p, q] = e, x1 = cell(Math.max(p.x, q.x) + 1e-5), y1 = cell(Math.max(p.y, q.y) + 1e-5);
+    for (let x = cell(Math.min(p.x, q.x) - 1e-5); x <= x1; x++) for (let y = cell(Math.min(p.y, q.y) - 1e-5); y <= y1; y++) {
+      const k = `${x},${y}`;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(e);
+    }
   }
+  const under = ([x, y, z]) => {
+    for (const [p, q] of grid.get(`${cell(x)},${cell(y)}`) ?? []) {
+      const dx = q.x - p.x, dy = q.y - p.y;
+      const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / (dx * dx + dy * dy || 1)));
+      const on = (k) => p[k] + t * (q[k] - p[k]);
+      if (same(x, on('x')) && same(y, on('y')) && same(z, on('bot') + CREST_OVERLAP)) return on('lift');
+    }
+    return 0;
+  };
   const moved = new Map();                                      // a shared vertex stays shared
   const raise = (p, lift) => {
     if (!(lift > 0)) return p;
@@ -113,5 +129,5 @@ export function liftCrests(tris, part) {
   };
   let n = 0;
   return tris.map((p) => (isCrest(p) ? raise(p, at[n++].lift)
-    : raise(p, (under.get(xy(p)) ?? []).find((c) => same(p[2], c.bot + CREST_OVERLAP))?.lift ?? 0)));
+    : raise(p, under(p))));
 }
