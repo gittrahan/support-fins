@@ -134,6 +134,8 @@ export function applyTunables(t = {}) {
   if (CUTOUT_PATTERNS.includes(t.cutout)) CUT.pattern = t.cutout;
   // So is the interface crest's mode (GitHub #21, prop/crest.js).
   if ([false, 'flat', 'all', 'tines'].includes(t.iface)) PROP.iface = t.iface;
+  // ...and the gap over its flat contacts (null: the support gap)
+  if (t.ifaceGap === null || (Number.isFinite(t.ifaceGap) && t.ifaceGap >= 0)) PROP.ifaceGap = t.ifaceGap;
   // Page controls also send partial patches (for example, just clearances).
   if (Object.hasOwn(t, 'separateTines')) PROP.separateTines = t.separateTines === true;
   // And the tine direction (#309): 'vertical' lays resin pins (prop/pins.js).

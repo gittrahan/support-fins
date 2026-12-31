@@ -495,6 +495,13 @@ export default {
 	"Interface material": "Contactmateriaal",
 	"Flat contacts": "Vlakke contactpunten",
 	"Interface material: no flat contacts here, so every support prints in one material": "Contactmateriaal: hier zijn geen vlakke contactpunten, dus alle steunen worden in één materiaal geprint",
+	"Interface gap": "Contactafstand",
+	"Same as Support gap": "Zelfde als Afstand tot steun",
+	"None (touching)": "Geen (raakt)",
+	"The gap over flat contacts. None lets the interface touch the part for the smoothest underside, so print it in a material that won’t bond to the part. Slopes, tines and feet keep the Support gap.": "De afstand boven vlakke contactpunten. Bij Geen raakt de contactlaag het onderdeel, voor de gladste onderkant. Print die laag dus in een materiaal dat niet aan het onderdeel hecht. Hellingen, tanden en voeten houden de Afstand tot steun.",
+	"Change the interface filament": "Wijzig het filament van de contactlaag",
+	"Interface gap is None, so the interface part touches the model. In the model’s own material it will fuse.": "Contactafstand staat op Geen, dus de contactlaag raakt het model. In het materiaal van het model zelf smelt die eraan vast.",
+	"Interface gap is None, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same as Support gap.": "Contactafstand staat op Geen, maar een STL kan de contactlaag niet als apart onderdeel bewaren. In één materiaal met het model geprint, smelten deze steunen eraan vast. Exporteer 3MF, of zet Contactafstand op Zelfde als Afstand tot steun.",
 	"Everywhere": "Overal",
 	"For a printer with two or more toolheads. The top layer of a wall exports as its own part of the supports, shown purple: give it a material that won't bond to the part (PETG under PLA) for a clean release. Flat contacts: only under flat undersides, where it works and costs a few tool changes. Everywhere: every wall top and the tines too, a tool change every layer on a tilted part. 3MF only.": "Voor een printer met twee of meer printkoppen. De bovenste laag van een wand wordt als een afzonderlijk deel van de steunen geëxporteerd en paars weergegeven. Gebruik daarvoor een materiaal dat niet aan het onderdeel hecht (PETG onder PLA), zodat het netjes loslaat. Vlakke contactpunten: alleen onder vlakke onderzijden, waar dit werkt en slechts enkele gereedschapswissels kost. Overal: ook op elke wandbovenkant en de steuntanden; bij een gekanteld onderdeel is er bij elke laag een gereedschapswissel. Alleen 3MF.",
 

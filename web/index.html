@@ -456,6 +456,15 @@
         <option value="tines" data-i18n="Tines only">Tines only</option>
       </select>
     </label>
+    <!-- Interface gap (GitHub #428, prop/crest.js crestTop): only Flat contacts has it.
+         Everywhere's slopes and tines reach the part at the support gap. -->
+    <label id="iface-gap-fld" class="fld row" hidden data-i18n-title title="The gap over flat contacts. None lets the interface touch the part for the smoothest underside, so print it in a material that won’t bond to the part. Slopes, tines and feet keep the Support gap.">
+      <span data-i18n="Interface gap">Interface gap</span>
+      <select id="iface-gap">
+        <option value="same" data-i18n="Same as Support gap" selected>Same as Support gap</option>
+        <option value="0" data-i18n="None (touching)">None (touching)</option>
+      </select>
+    </label>
     <label id="separate-tines-fld" class="fld row" hidden data-i18n-title title="Export support bodies, tines and top interfaces as independently assignable parts of the supports object. Choose their filaments in the slicer. Different-material tines may lose grip; check stability and removal on a test print. 3MF only.">
       <span data-i18n="Separate tine material">Separate tine material</span>
       <input type="checkbox" id="separate-tines">

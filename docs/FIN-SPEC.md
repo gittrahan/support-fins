@@ -239,8 +239,12 @@ checked inside the part. **Not tested on a resin printer.**
   a crest. The 3MF export writes the interface as a second part of the supports object,
   `<name> interface` (an object of its own starts in mid-air, and Orca refuses it:
   "empty first layer"); the readout says when the mode is on and no wall got one. The
-  gap stays the material's: what it should be over PETG (0 / 0.1 / 0.2) is a coupon
-  question. Not split: a sway rib's own inner edge (a vertical contact the full height
+  gap is the Support gap unless **Interface gap** (`PROP.ifaceGap`, Flat contacts only,
+  #428) is None: then a flat contact's crest touches the part, still one layer, and the
+  body rises with it. Under a tilted "flat" face its nearer edge touches and the rest
+  stays below, so it never enters the part. Slopes, tines and feet keep the Support gap.
+  Which walls exist is still judged at the Support gap (heights, weld checks), so the
+  field never adds or drops one. 0 versus one layer over PETG is not print-tested here. Not split: a sway rib's own inner edge (a vertical contact the full height
   of the rib), the foot of a wall standing on the part, and a wedge whose contact line
   steps straight up.
 

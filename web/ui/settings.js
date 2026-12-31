@@ -375,6 +375,9 @@ function syncMaterialParts() {
   el('iface').querySelector('[value="tines"]').disabled = resin;
   PROP.separateTines = !resin && el('separate-tines').checked && ['flat', 'all'].includes(el('iface').value);
   PROP.iface = resin && el('iface').value === 'tines' ? false : ifaceMode();
+  // the flat contacts' own gap (GitHub #428); resin prints one material
+  el('iface-gap-fld').hidden = resin || PROP.iface !== 'flat';
+  PROP.ifaceGap = !el('iface-gap-fld').hidden && el('iface-gap').value === '0' ? 0 : null;
   el('material-format-fld').hidden = resin || !(PROP.iface === 'tines' || PROP.separateTines);
 }
 el('iface').addEventListener('change', () => {
@@ -382,6 +385,7 @@ el('iface').addEventListener('change', () => {
   syncTineGrip();
   refreshFins();
 });
+el('iface-gap').addEventListener('change', () => { syncMaterialParts(); refreshFins(); });
 el('separate-tines').addEventListener('change', () => { syncMaterialParts(); refreshFins(); });
 
 // The grams receipt's filament density: PLA's (../materials.js). The PLA/PETG

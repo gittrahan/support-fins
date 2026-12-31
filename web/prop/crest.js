@@ -29,6 +29,12 @@
  * solids are tagged, and their vertices are their own arrays, never shared with an
  * untagged solid. The export splits on it (splitInterface).
  *
+ * THE GAP (`PROP.ifaceGap`, 'flat' only). The crest normally stops `PROP.gap` under
+ * the part like any wall top. A material that won't bond to the part needs none, so
+ * at 0 the crest touches it and the body rises with it (crestTop). Which walls exist
+ * is still decided at the plain gap: the height checks use it, and the weld checks
+ * measure the wall as it would be swept there (atPlainGap).
+ *
  * Off (the default) nothing here runs and every wall is what it was.
  *
  * Split out of prop.js, which re-exports the public names.
@@ -59,16 +65,45 @@ export const crestH = () => PROP.ifaceLayers * layerH;
 // boundaries (prop/levels.js), on the boundary under the crest's layers.
 const cutUnder = (top) => (levelsOn() ? levelCut(top, PROP.ifaceLayers) : top - crestH());
 
-/** Is the part's underside at contact point p (x, y, surface z) flat enough? */
-function flatAt(p) {
-  if (!part) return false;
+/** cos of the tilt from level of the part's underside at contact point p (x, y,
+ *  surface z); 0 when no face is there. */
+function levelness(p) {
+  if (!part) return 0;
   let best = null;
   for (const [z, nz] of surfaceHitsAt(part, p[0], p[1])) {
     if (!best || Math.abs(z - p[2]) < Math.abs(best[0] - p[2])) best = [z, nz];
   }
   // the face the wall stands under: down-facing, at the contact
-  return !!best && Math.abs(best[0] - p[2]) < 0.5
-    && -best[1] >= Math.cos((PROP.ifaceFlatDeg * Math.PI) / 180);
+  return best && Math.abs(best[0] - p[2]) < 0.5 ? Math.max(0, -best[1]) : 0;
+}
+
+/** Is the part's underside at contact point p flat enough? */
+const flatAt = (p) => levelness(p) >= Math.cos((PROP.ifaceFlatDeg * Math.PI) / 180);
+
+/** The flat crests' own gap in mm, or null when they keep the support gap. */
+export const crestGap = () => (crestOn() && PROP.iface === 'flat' && Number.isFinite(PROP.ifaceGap)
+  ? PROP.ifaceGap : null);
+
+/** Run fn with every crest at the plain support gap, then put its own gap back. */
+export function atPlainGap(fn) {
+  const was = PROP.ifaceGap;
+  PROP.ifaceGap = null;
+  try { return fn(); } finally { PROP.ifaceGap = was; }
+}
+
+/**
+ * A station's wall top under contact point p, for its crestKinds `kind`: `gap` below
+ * the part, except a flat crest with a gap of its own. That one is measured at the
+ * crest's EDGE: under an underside tilted a few degrees the top comes down by the
+ * rise over `past`, so a crest at 0 touches the part and never enters it. `past` is how
+ * far the crest reaches beyond the width its line was settled for: a wall's line is
+ * already clear across the tip (contact.js), a wedge's only at its centre.
+ */
+export function crestTop(p, kind, gap = PROP.gap, past = Math.max(0, (PROP.th - PROP.tip) / 2)) {
+  const own = kind === 'flat' ? crestGap() : null;
+  if (own === null) return p[2] - gap;
+  const c = Math.min(1, levelness(p));
+  return p[2] - own - past * Math.sqrt(1 - c * c) / c;
 }
 
 /**
@@ -101,7 +136,7 @@ export function emitCrest(sections, out) {
       ribbon(run, out);
       if (separateSupportRoles()) markSupportRole(out, start, 'interface', { direction: [0, 0, 1], footprint:
         [...run.map((s) => s[1]), ...run.toReversed().map((s) => s[2])]
-          .map((p) => [p[0], p[1], p[2] + PROP.gap]) });
+          .map((p) => [p[0], p[1], p[2] + (crestGap() ?? PROP.gap)]) });
     }
     i = j + 1;
   }
@@ -124,6 +159,10 @@ export function dropCollapsed(out, from) {
   }
   out.length = w;
 }
+
+/** A wall's triangles for a does-it-run-into-the-part test: without the crest when
+ *  the crest is meant to touch the part, else the same list. */
+export const bodyOf = (tris) => (crestGap() === null ? tris : splitInterface(tris).body);
 
 /** Split a triangle list into its body and interface triangles. */
 export function splitInterface(tris) {

@@ -59,6 +59,11 @@ export const PROP = {
   ifaceLayers: 1,
   // 'flat': 10deg keeps a th-wide crest's edge 0.09 mm off the part (under the gap)
   ifaceFlatDeg: 10,
+  // The gap over a flat contact's crest (iface 'flat' only), in mm: null is `gap`, as
+  // every other support; 0 lets the crest touch the part, for a material that won't
+  // bond to it (GitHub #428, prop/crest.js crestTop). Walls without a crest, slopes,
+  // tines and feet keep `gap` either way.
+  ifaceGap: null,
   // Foot half-width. Kept well under maxUnsupportedSpan/2 on purpose: props are
   // laid in ROWS spaced maxUnsupportedSpan apart, so a foot wider than half that
   // spacing overlaps its neighbour and the row's feet fuse into one slab -- the

@@ -20,7 +20,7 @@ import { bodyCut } from './prop/bodycut.js';
 import { seatPartWall } from './prop/foot-seat.js';
 import { arcStations, arcThrough, DRAW_MIN_RADIUS } from './drawarc.js';
 import { waveWall } from './prop/wave.js';
-import { PROP, PART_BAND, footFor, surfaceZsAt as gridZsAt, surfaceHitsAt as gridHitsAt, sweep, sweepSquat, braceWall, floorLine, moldLine, contourTop, lowerSag, settleTop, emitTines, tineStepFor, crestOn, crestPart, trimmedEnds } from './prop.js';
+import { bodyOf, PROP, PART_BAND, footFor, surfaceZsAt as gridZsAt, surfaceHitsAt as gridHitsAt, sweep, sweepSquat, braceWall, floorLine, moldLine, contourTop, lowerSag, settleTop, emitTines, tineStepFor, crestOn, crestPart, trimmedEnds } from './prop.js';
 import { withLevels } from './prop/levels.js';
 import { refused } from './refused.js';
 
@@ -256,7 +256,7 @@ function drawnWallOn(a, b, tris, zBed, opts) {
   // (fins/stepsplit.js). Needs the topology; the live preview omits it and stays as drawn,
   // and `unmeasured` skips it for a search whose results are built again before they're kept.
   const cutRefusal = (built, stations) => {
-    const cutAt = opts.topo && !opts.unmeasured && bodyCut(opts.topo, opts.rot, opts.offset, built);
+    const cutAt = opts.topo && !opts.unmeasured && bodyCut(opts.topo, opts.rot, opts.offset, bodyOf(built));
     return cutAt ? { ok: false, cutAt, top: stations, reason: 'the wall would cut into the part '
       + 'where its surface steps — draw two lines, one each side of the step' } : null;
   };

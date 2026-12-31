@@ -584,6 +584,13 @@ export default {
   "Interface material": "Kontaktmaterial",
   "Flat contacts": "Flache Kontakte",
   "Interface material: no flat contacts here, so every support prints in one material": "Kontaktmaterial: keine flachen Kontakte, daher werden alle Stützen in einem Material gedruckt",
+  "Interface gap": "Kontaktabstand",
+  "Same as Support gap": "Wie Stützenabstand",
+  "None (touching)": "Keiner (berührend)",
+  "The gap over flat contacts. None lets the interface touch the part for the smoothest underside, so print it in a material that won’t bond to the part. Slopes, tines and feet keep the Support gap.": "Der Abstand über flachen Kontakten. Bei „Keiner“ berührt die Kontaktschicht das Bauteil, für die glatteste Unterseite. Drucken Sie sie daher in einem Material, das nicht am Bauteil haftet. Schrägen, Haltezacken und Füße behalten den Stützenabstand.",
+  "Change the interface filament": "Filament der Kontaktschicht ändern",
+  "Interface gap is None, so the interface part touches the model. In the model’s own material it will fuse.": "Der Kontaktabstand steht auf „Keiner“, die Kontaktschicht berührt also das Modell. Im Material des Modells verschmilzt sie damit.",
+  "Interface gap is None, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same as Support gap.": "Der Kontaktabstand steht auf „Keiner“, aber eine STL kann die Kontaktschicht nicht als eigenes Teil enthalten. In einem Material mit dem Modell gedruckt, verschmelzen diese Stützen damit. Exportieren Sie 3MF oder stellen Sie den Kontaktabstand auf „Wie Stützenabstand“.",
   "Everywhere": "Überall",
   "For a printer with two or more toolheads. The top layer of a wall exports as its own part of the supports, shown purple: give it a material that won't bond to the part (PETG under PLA) for a clean release. Flat contacts: only under flat undersides, where it works and costs a few tool changes. Everywhere: every wall top and the tines too, a tool change every layer on a tilted part. 3MF only.": "Für Drucker mit zwei oder mehr Druckköpfen. Die oberste Schicht einer Wand werden als eigener Teil der Stützen exportiert (lila dargestellt): einem Material zuweisen, das nicht am Bauteil haftet (PETG unter PLA), für ein sauberes Ablösen. Flache Kontakte: nur unter flachen Unterseiten, wo es funktioniert und wenige Werkzeugwechsel kostet. Überall: jede Wandoberkante und auch die Haltezacken, bei geneigten Teilen ein Werkzeugwechsel pro Schicht. Nur 3MF.",
 

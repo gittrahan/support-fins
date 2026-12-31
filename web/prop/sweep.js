@@ -11,7 +11,7 @@ import { cutWall } from '../cutout.js';
 import { ribbon, roundedFlange } from '../solids.js';
 import { surfaceZAt } from './surface.js';
 import { PROP } from './config.js';
-import { crestCut, crestKinds, dropCollapsed, emitCrest } from './crest.js';
+import { crestCut, crestKinds, crestTop, dropCollapsed, emitCrest } from './crest.js';
 import { windowedFlange } from './resinfoot.js';
 import { bottomAnchors, AnchorContactError } from './anchors.js';
 
@@ -102,8 +102,9 @@ export function sweep(line, zBed, out, minH = PROP.minHeight, frame = null) {
     rx /= rn; ry /= rn;
     const sx = ry, sy = -rx;              // horizontal, across the wall
 
-    const top = p[2] - PROP.gap;
-    const h = top - zBed;
+    const top = crestTop(p, kinds?.[i]);
+    // at the plain gap: a crest's own gap must not change which walls exist, or their feet
+    const h = p[2] - PROP.gap - zBed;
     if (h < minH) return false;
     const foot = footFor(h);
     // A low TAIL station (see withLowTails) has less headroom than the flange +
@@ -201,12 +202,12 @@ export function sweepBetween(topLine, botLine, out, minH = PROP.minHeight, frame
     rx /= rn; ry /= rn;
     const sx = ry, sy = -rx;                 // horizontal, across the wall
 
-    const top = p[2] - PROP.gap;
+    const top = crestTop(p, kinds?.[i]);
     const g = botLine[i][2] > 0 ? PROP.footGap : 0;
     const bot = botLine[i][2] + g;
     // judged on the headroom, not the lifted wall: the gap must not change
     // WHICH walls exist (hub_corner X60 lost a 31 mm wall to a 1.6 mm station)
-    if (top - botLine[i][2] < minH) return false;
+    if (p[2] - PROP.gap - botLine[i][2] < minH) return false;
     // a lifted bottom tilts with the floor under each side (floorLine's
     // sideFloors); welded, or with no side floors, it is level at `bot`
     // (a molded side can sit above `bot`: never within 0.5 of the top, which the

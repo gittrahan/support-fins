@@ -507,6 +507,13 @@ export default {
   "Interface material": "مادة التلامس",
   "Flat contacts": "الملامسات المسطحة",
   "Interface material: no flat contacts here, so every support prints in one material": "مادة التلامس: لا توجد ملامسات مسطحة هنا، لذا تُطبع كل الدعامات بمادة واحدة",
+  "Interface gap": "فجوة التلامس",
+  "Same as Support gap": "مثل فجوة الدعامة",
+  "None (touching)": "بلا فجوة (ملامسة)",
+  "The gap over flat contacts. None lets the interface touch the part for the smoothest underside, so print it in a material that won’t bond to the part. Slopes, tines and feet keep the Support gap.": "الفجوة فوق الملامسات المسطحة. مع «بلا فجوة» تلامس طبقة التلامس القطعة للحصول على أنعم سطح سفلي، لذا اطبعها بمادة لا تلتصق بالقطعة. تحتفظ المنحدرات والأسنان والقواعد بفجوة الدعامة.",
+  "Change the interface filament": "غيّر خيط طبقة التلامس",
+  "Interface gap is None, so the interface part touches the model. In the model’s own material it will fuse.": "فجوة التلامس مضبوطة على «بلا فجوة»، لذا تلامس طبقة التلامس النموذج. إذا طُبعت بمادة النموذج نفسها فستلتحم به.",
+  "Interface gap is None, but an STL can’t keep the interface as its own part. Printed in one material with the model, these supports will fuse to it. Export 3MF, or set Interface gap to Same as Support gap.": "فجوة التلامس مضبوطة على «بلا فجوة»، لكن ملف STL لا يستطيع إبقاء طبقة التلامس جزءاً منفصلاً. إذا طُبعت هذه الدعامات مع النموذج بمادة واحدة فستلتحم به. صدّر بصيغة 3MF، أو اضبط فجوة التلامس على «مثل فجوة الدعامة».",
   "Everywhere": "في كل مكان",
   "For a printer with two or more toolheads. The top layer of a wall exports as its own part of the supports, shown purple: give it a material that won't bond to the part (PETG under PLA) for a clean release. Flat contacts: only under flat undersides, where it works and costs a few tool changes. Everywhere: every wall top and the tines too, a tool change every layer on a tilted part. 3MF only.": "هذا الخيار مخصص لطابعة مزوّدة برأسي أدوات أو أكثر. تُصدَّر الطبقة العلوية من الجدار بوصفها جزءاً مستقلاً من الدعامات، وتظهر باللون الأرجواني؛ عيّن لها مادة لا تلتصق بالقطعة (مثل PETG أسفل قطعة مطبوعة بـ PLA) لضمان انفصال نظيف. الملامسات المسطحة: تُستخدم فقط أسفل الأسطح السفلية المسطحة، حيث تكون فعّالة وتتطلب بضع عمليات لتبديل الأداة. في كل المواضع: تُستخدم عند أعلى كل جدار وعند أسنان التثبيت أيضاً، ما يتطلب تبديل الأداة في كل طبقة عند طباعة قطعة مائلة. بصيغة 3MF فقط.",
 

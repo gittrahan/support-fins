@@ -50,6 +50,7 @@ const SITE_EXCLUDED = {
   'section-layer': 'site print-layer slider in Section view (display only)',
   'material-format': 'browser 3MF compatibility; host adapters own their export format',
   'slicer': 'site slicer preference that sets 3MF compatibility; plugins run inside their own host slicer',
+  'iface-gap': 'the gap under the interface material, which the plugins have no field for (iface)',
   'separate-tines': 'browser-only material-part export; plugin adapters keep their existing single support mesh',
   'full-brace-depth': 'browser opt-in; plugin dialogs retain the established 60 mm Sway depth limit',
   'cal-angle': 'Calibrate menu: a test print result, written into the setting it is for',
