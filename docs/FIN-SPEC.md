@@ -245,9 +245,10 @@ checked inside the part. **Not tested on a resin printer.**
   touches the part, so the field never changes which walls exist. The interface stays one
   layer. The rise is the least room found over the crest's whole width (sampled every
   0.1 mm), so under a tilted, curved or stepped underside the nearest point touches and
-  nothing enters by more than 0.01 mm. Slopes, tines and feet keep the Support gap. 0 versus one layer over PETG is not print-tested here. Not split: a sway rib's own inner edge (a vertical contact the full height
-  of the rib), the foot of a wall standing on the part, and a wedge whose contact line
-  steps straight up.
+  nothing enters by more than 0.01 mm. Slopes, tines and feet keep the Support gap. 0
+  versus one layer over PETG is not print-tested here. Not split: a sway rib's own inner
+  edge (a vertical contact the full height of the rib), the foot of a wall standing on
+  the part, and a wedge whose contact line steps straight up.
 
   **Independent tine material (optional, FDM only; #428).** `iface: 'tines'`
   keeps the ordinary wall top and separates only the sideways tines.
