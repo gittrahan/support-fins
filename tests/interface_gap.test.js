@@ -171,7 +171,7 @@ Deno.test('interface gap 0: a ceiling step or a rib beside a drawn line stops th
 });
 
 Deno.test('interface gap 0: cutouts, thicker walls, auto gussets and a first layer of its own', () => {
-  for (const o of [{ cutout: 'hex' }, { wallLines: 4 }, { opts: { autoGussets: true } }, { opts: { levels: [0, 0.28, 0.48] } }]) {
+  for (const o of [{ cutout: 'honeycomb' }, { wallLines: 4 }, { opts: { autoGussets: true } }, { opts: { levels: [0, 0.28, 0.48] } }]) {
     for (const [name, rot] of [['portal', rotX(8)], ['lbracket', rotY(8)], ['torus', rotX(8)]]) {
       try {
         const plain = build(name, rot, { ...o, ifaceGap: null }), on = build(name, rot, o), what = `${name} ${JSON.stringify(o)}`;
