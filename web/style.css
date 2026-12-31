@@ -1747,6 +1747,8 @@ body.debug-fps #fps { display: block; }
   bottom: 66px;
   transform: translateX(-50%);
   width: min(380px, calc(100vw - 28px));
+  max-height: calc(100dvh - var(--topbar-h) - var(--chips-h, 0px) - 78px);   /* below the top bar, in a short window too */
+  overflow-y: auto;
   padding: 10px 12px 10px 14px;
   border: 1px solid color-mix(in srgb, #59d98e 45%, var(--btn-line));
   border-left: 3px solid #59d98e;
@@ -1784,6 +1786,7 @@ body.debug-fps #fps { display: block; }
   cursor: pointer;
 }
 .handoff-close:hover { background: var(--btn-hi); color: var(--text); }
+#export-warning { margin: 0 0 6px; max-width: none; overflow-wrap: anywhere; white-space: pre-line; font-size: 12px; }   /* a line per plate */
 #handoff-list {
   margin: 0;
   padding-left: 1.2em;

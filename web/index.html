@@ -102,7 +102,6 @@
      pointer-events:none lets clicks pass to the canvas, all but its Cancel, which
      turns fins off (ui/settings.js) -- a build on a huge part can run for minutes. -->
 <p id="export-progress" class="note" role="status" aria-live="polite" hidden data-i18n="Preparing support parts…">Preparing support parts…</p>
-<p id="export-warning" class="note warn" role="alert" hidden></p>
 <p id="import-error" class="note warn import-error" role="alert" hidden></p>
 <div id="spinner" aria-live="polite"><span class="ring"></span><span id="spinner-label" data-i18n="generating supports…">generating supports…</span>
   <button type="button" class="btn sm" id="spinner-cancel" data-i18n-title title="Stop building and turn fins off." data-i18n="Cancel">Cancel</button></div>
@@ -1324,6 +1323,8 @@
     <strong id="handoff-title"></strong>
     <button type="button" class="handoff-close" id="handoff-close" data-i18n-aria aria-label="Close">×</button>
   </div>
+  <!-- What went wrong with this file, before the steps (ui/export.js runExport). -->
+  <p id="export-warning" class="note warn" role="alert" hidden></p>
   <ul id="handoff-list"></ul>
 </div>
 <!-- Another way up needs far less support (ui/orientnudge.js). -->
