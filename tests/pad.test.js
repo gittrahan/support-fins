@@ -3,8 +3,8 @@
 // part's flank -- and stay watertight. These pin all three so a revert to the grid
 // (or a broken mesh) fails loudly.
 
-import { loadModel, analyze, fins, isClosed, isOriented, rotX, assert, block, WEB } from './_util.js';
-const { buildPad } = await import(`${WEB}fins/pad.js`);
+import { loadModel, analyze, fins, isClosed, isOriented, rotX, assert, block, buildTopology, WEB } from './_util.js';
+const { buildPad, clusterContacts } = await import(`${WEB}fins/pad.js`);
 
 // Build with a pad style set for this call only (PAD.style is module state).
 function withStyle(style, fn) {
@@ -330,5 +330,124 @@ Deno.test('pad (light): no top facet folds over, even at the oval\'s tips', () =
       if (nz > 1e-10) up++; else if (nz < -1e-10) down++;
     }
     assert(up > 0 && down === 0, `${down} top facets face down (contact x +-${E})`);
+  }
+});
+
+// --- Per-cluster bed pads for multi-foot parts ----------------------------
+
+function concatBlocks(...blocks) {
+  const total = blocks.reduce((s, b) => s + b.length, 0);
+  const arr = new Float32Array(total);
+  let off = 0;
+  for (const b of blocks) { arr.set(b, off); off += b.length; }
+  return arr;
+}
+
+function meshVolume(tris) {
+  let vol = 0;
+  for (let i = 0; i < tris.length; i += 3) {
+    const [p, q, r] = [tris[i], tris[i + 1], tris[i + 2]];
+    vol += p[0] * (q[1] * r[2] - q[2] * r[1])
+         - p[1] * (q[0] * r[2] - q[2] * r[0])
+         + p[2] * (q[0] * r[1] - q[1] * r[0]);
+  }
+  return vol / 6;
+}
+
+function assertNoDownwardTopFacets(tris, label) {
+  let up = 0, down = 0;
+  for (let i = 0; i < tris.length; i += 3) {
+    const [p, q, r] = [tris[i], tris[i + 1], tris[i + 2]];
+    if (Math.min(p[2], q[2], r[2]) <= 0) continue;
+    const nz = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    if (nz > 1e-10) up++; else if (nz < -1e-10) down++;
+  }
+  assert(up > 0 && down === 0, `${label}: ${down} top facets face down`);
+}
+
+// Two 6x6 mm feet spaced 60 mm apart (x = -30 and x = +30), bridged overhead
+// at z = 15..20 so only the two feet touch the build plate.
+function twoFootPart(halfFoot = 3, spacing = 60) {
+  const cx = spacing / 2;
+  const left = block(-cx - halfFoot, -cx + halfFoot, -halfFoot, halfFoot, 0, 15);
+  const right = block(cx - halfFoot, cx + halfFoot, -halfFoot, halfFoot, 0, 15);
+  const bridge = block(-cx - halfFoot, cx + halfFoot, -halfFoot, halfFoot, 15, 20);
+  const part = concatBlocks(left, right, bridge);
+  const contact = [
+    [-cx - halfFoot, -halfFoot], [-cx + halfFoot, -halfFoot],
+    [-cx + halfFoot, halfFoot],  [-cx - halfFoot, halfFoot],
+    [cx - halfFoot, -halfFoot],  [cx + halfFoot, -halfFoot],
+    [cx + halfFoot, halfFoot],   [cx - halfFoot, halfFoot],
+  ];
+  const globalCorners = [
+    [-cx - halfFoot, -halfFoot], [cx + halfFoot, -halfFoot],
+    [cx + halfFoot, halfFoot],   [-cx - halfFoot, halfFoot],
+  ];
+  return { part, contact, globalCorners };
+}
+
+Deno.test('pad (multi-foot): clusterContacts splits separated feet and merges close feet', () => {
+  const { contact } = twoFootPart(3, 60);
+  const sep = clusterContacts(contact, 12);
+  assert(sep.length === 2 && sep[0].length === 4 && sep[1].length === 4,
+    `expected 2 clusters of 4, got ${JSON.stringify(sep.map((c) => c.length))}`);
+  const close = twoFootPart(3, 14).contact; // inner edge gap = 8 mm <= 12 mm
+  const merged = clusterContacts(close, 12);
+  assert(merged.length === 1 && merged[0].length === 8,
+    `expected 1 merged cluster of 8, got ${merged.length}`);
+});
+
+Deno.test('pad (multi-foot): two 6x6mm feet 60mm apart emit 2 closed outward pads, >=45% smaller, empty center gap', () => {
+  const { part, contact, globalCorners } = twoFootPart(3, 60);
+  for (const style of ['light', 'sure']) {
+    const out = [];
+    const pad = withStyle(style, () => buildPad(contact, part, out, 0.2));
+    assert(pad && pad.clusters === 2, `${style}: expected pad.clusters === 2, got ${pad?.clusters}`);
+    assert(pad.style === style, `${style}: expected pad.style === ${style}, got ${pad.style}`);
+    assert(isClosed(out) && isOriented(out), `${style}: multi-foot pad is not closed and outward-oriented`);
+    assertNoDownwardTopFacets(out, `${style} multi-foot`);
+
+    // No pad triangle may enter the empty center gap (|x| < 18 mm).
+    for (let i = 0; i < out.length; i += 3) {
+      const xs = [out[i][0], out[i + 1][0], out[i + 2][0]];
+      const minAbsX = Math.min(...xs.map(Math.abs));
+      assert(minAbsX >= 18, `${style}: pad triangle intrudes into center gap (x = ${xs.map((v) => v.toFixed(2)).join(', ')})`);
+    }
+
+    // Per-cluster pad volume must be >= 45% smaller than one global oval spanning the gap.
+    const globalOut = [];
+    withStyle(style, () => buildPad(globalCorners, part, globalOut, 0.2));
+    const clusterVol = meshVolume(out);
+    const globalVol = meshVolume(globalOut);
+    const saved = 1 - clusterVol / globalVol;
+    assert(saved >= 0.45,
+      `${style}: expected >=45% volume savings over global oval, got ${(saved * 100).toFixed(1)}% (${clusterVol.toFixed(1)} vs ${globalVol.toFixed(1)} mm3)`);
+  }
+});
+
+Deno.test('pad (multi-foot): Auto evaluates smallFoot per foot and buildFins emits 2 clusters end-to-end', () => {
+  // Two tiny 3x3mm feet: each has 12mm outline (< 20mm minGripOutline), though
+  // combined outline is 24mm (>= 20mm). Auto must swap each foot to Sure hold.
+  const tiny = twoFootPart(1.5, 60);
+  const tinyOut = [];
+  const tinyPad = withStyle('auto', () => buildPad(tiny.contact, tiny.part, tinyOut, 0.2));
+  assert(tinyPad && tinyPad.clusters === 2, `tiny feet: expected 2 clusters, got ${tinyPad?.clusters}`);
+  assert(tinyPad.style === 'sure' && tinyPad.autoSure && tinyPad.smallFoot,
+    `tiny feet: expected per-foot Auto->Sure hold, got ${JSON.stringify({ style: tinyPad.style, autoSure: tinyPad.autoSure, smallFoot: tinyPad.smallFoot })}`);
+  assert(tinyPad.outline > 11 && tinyPad.outline < 13, `the readout should quote one foot's outline, 12 mm, not both: ${tinyPad.outline}`);
+  assert(isClosed(tinyOut) && isOriented(tinyOut), 'tiny multi-foot pad is not closed and outward-oriented');
+
+  // End-to-end buildFins on a bridged two-foot part under FIN.padMinArea (60 mm^2):
+  // two 5.2x5.2mm feet -> 54.08 mm^2 total bed contact, each 20.8mm outline (>= 20mm).
+  const { part } = twoFootPart(2.6, 60);
+  const topo = buildTopology({ getAttribute: (k) => (k === 'position' ? { array: part } : null) });
+  const rot = rotX(0);
+  const res = analyze(topo, 45, rot);
+  const built = withStyle('auto', () => fins.buildFins(topo, res, rot, { mode: 'draw', bedPad: true, layerHeight: 0.2 }));
+  assert(built.pad && built.pad.clusters === 2, `buildFins multi-foot: expected 2 clusters, got ${built.pad?.clusters}`);
+  assert(built.pad.style === 'light', `buildFins multi-foot: expected light style, got ${built.pad.style}`);
+  assert(isClosed(built.padTriangles) && isOriented(built.padTriangles), 'buildFins multi-foot pad not closed/oriented');
+  for (const v of built.padTriangles) {
+    assert(Math.abs(v[0]) >= 18, `buildFins multi-foot pad vertex in center gap: x=${v[0].toFixed(2)}`);
   }
 });

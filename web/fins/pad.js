@@ -91,6 +91,148 @@ function firstLayerOutline(partTris, zc) {
 }
 
 /**
+ * Partition 2D contact points into single-linkage clusters: any two points
+ * within `linkDist` in XY belong to the same cluster. Uses a spatial hash
+ * grid of cell size `max(linkDist, 1e-6)`; a point leaves its cell once taken, so a
+ * dense foot doesn't compare every pair.
+ */
+export function clusterContacts(contact, linkDist) {
+  const n = contact.length;
+  if (n === 0) return [];
+  const step = Math.max(linkDist, 1e-6);
+  const grid = new Map();
+  for (let i = 0; i < n; i++) {
+    const bi = Math.floor(contact[i][0] / step);
+    const bj = Math.floor(contact[i][1] / step);
+    const key = `${bi},${bj}`;
+    let cell = grid.get(key);
+    if (!cell) grid.set(key, (cell = []));
+    cell.push(i);
+  }
+  const visited = new Uint8Array(n);
+  const clusters = [];
+  for (let start = 0; start < n; start++) {
+    if (visited[start]) continue;
+    visited[start] = 1;
+    const queue = [start];
+    const cluster = [];
+    for (let head = 0; head < queue.length; head++) {
+      const u = queue[head];
+      cluster.push(contact[u]);
+      const ux = contact[u][0], uy = contact[u][1];
+      const bi = Math.floor(ux / step), bj = Math.floor(uy / step);
+      for (let di = -1; di <= 1; di++) {
+        for (let dj = -1; dj <= 1; dj++) {
+          const cell = grid.get(`${bi + di},${bj + dj}`);
+          if (!cell) continue;
+          let left = 0;
+          for (let k = 0; k < cell.length; k++) {
+            const v = cell[k];
+            if (visited[v]) continue;
+            if (Math.hypot(ux - contact[v][0], uy - contact[v][1]) <= linkDist) {
+              visited[v] = 1;
+              queue.push(v);
+            } else cell[left++] = v;
+          }
+          cell.length = left;
+        }
+      }
+    }
+    clusters.push(cluster);
+  }
+  return clusters;
+}
+
+/** Count distinct 2D contact positions (1 µm grid) so duplicate STL corner vertices don't spoof a multi-point foot. */
+function uniqueXYCount(pts) {
+  const seen = new Set();
+  for (const p of pts) seen.add(`${Math.round(p[0] * 1e3)},${Math.round(p[1] * 1e3)}`);
+  return seen.size;
+}
+
+function clusterBoxes(clusters, reach) {
+  return clusters.map((c) => {
+    let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+    for (const p of c) {
+      if (p[0] < xMin) xMin = p[0];
+      if (p[0] > xMax) xMax = p[0];
+      if (p[1] < yMin) yMin = p[1];
+      if (p[1] > yMax) yMax = p[1];
+    }
+    return [xMin - reach, xMax + reach, yMin - reach, yMax + reach];
+  });
+}
+
+function ownerCluster(x, y, clusters, boxes) {
+  let hit = -1, hits = 0;
+  for (let k = 0; k < boxes.length; k++) {
+    const b = boxes[k];
+    if (x >= b[0] && x <= b[1] && y >= b[2] && y <= b[3]) { hit = k; hits++; }
+  }
+  if (hits <= 1) return hit;
+  // Rare: overlapping expanded AABBs (e.g. L-foot around an inner foot) -- pick nearest point.
+  let best = hit, bestD2 = Infinity;
+  for (let k = 0; k < boxes.length; k++) {
+    const b = boxes[k];
+    if (x < b[0] || x > b[1] || y < b[2] || y > b[3]) continue;
+    for (const p of clusters[k]) {
+      const dx = p[0] - x, dy = p[1] - y, d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) { bestD2 = d2; best = k; }
+    }
+  }
+  return best;
+}
+
+/**
+ * Merge any contact clusters that are actually connected by the part's own
+ * first-layer outline (e.g. a chamfered long edge whose two ends have >= 3
+ * vertices each, bridged by a straight first-layer segment along the plate).
+ */
+function mergeBridgedClusters(clusters, segs, reach) {
+  const K = clusters.length;
+  if (K < 2 || segs.length === 0) return clusters;
+
+  const boxes = clusterBoxes(clusters, reach);
+
+  // Union-Find over clusters (0..K-1) + quantized outline vertices (K..).
+  const parent = [];
+  for (let i = 0; i < K; i++) parent.push(i);
+  const find = (x) => {
+    while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+    return x;
+  };
+  const unite = (a, b) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent[ra] = rb;
+  };
+  const vertId = new Map();
+  const idOf = (x, y) => {
+    const key = `${Math.round(x * 1e3)},${Math.round(y * 1e3)}`;
+    let id = vertId.get(key);
+    if (id === undefined) {
+      id = parent.length;
+      parent.push(id);
+      vertId.set(key, id);
+      const c = ownerCluster(x, y, clusters, boxes);
+      if (c >= 0) unite(id, c);
+    }
+    return id;
+  };
+  for (let i = 0; i < segs.length; i += 4) {
+    unite(idOf(segs[i], segs[i + 1]), idOf(segs[i + 2], segs[i + 3]));
+  }
+
+  const groups = new Map();
+  for (let k = 0; k < K; k++) {
+    const r = find(k);
+    let g = groups.get(r);
+    if (!g) groups.set(r, (g = []));
+    for (const p of clusters[k]) g.push(p);
+  }
+  return [...groups.values()];
+}
+
+/**
  * A breakaway pad under the part's bed contact.
  *
  * Not a nicety: a part tilted into a strong orientation rests on an EDGE, so its
@@ -113,10 +255,69 @@ function firstLayerOutline(partTris, zc) {
  * `padH` for the wide bed grip; under the part it caps at `part_low + grab`, a light
  * tack that connects without the deep weld. The disc is one watertight solid (top
  * cap + flat bottom + side wall), so there are no cells to drop and no holes.
+ *
+ * MULTI-FOOT PARTS: when contact vertices separate into 2+ multi-point feet
+ * farther than `2 * margin + 4` apart (and not bridged on the first layer),
+ * each foot gets its own conforming/brim oval instead of one giant oval
+ * spanning empty air between the feet. Any single-foot part (or sparse contact
+ * where a cluster has < 3 distinct XY points) runs the exact single-pad path
+ * unchanged.
  */
 export function buildPad(contact, partTris, out, layerH = FIN.tineH) {
   if (contact.length < 3) return null;
 
+  const margin = PAD.style === 'custom' ? PAD.custom.margin : FIN.padMargin;
+  const L1 = Number.isFinite(layerH) && layerH > 0.05 ? layerH : FIN.tineH;
+  const rawClusters = clusterContacts(contact, 2 * margin + 4);
+  if (rawClusters.length < 2 || rawClusters.some((c) => uniqueXYCount(c) < 3)) {
+    return buildSinglePad(contact, partTris, out, L1, margin, null);
+  }
+
+  const outline = firstLayerOutline(partTris, L1 / 2);
+  const segs = outline.segs;
+  const reach = margin + 2;
+  const clusters = mergeBridgedClusters(rawClusters, segs, reach);
+  if (clusters.length < 2) {
+    return buildSinglePad(contact, partTris, out, L1, margin, outline);
+  }
+
+  const boxes = clusterBoxes(clusters, reach);
+  const localLen = new Float64Array(clusters.length);
+  for (let i = 0; i < segs.length; i += 4) {
+    const x0 = segs[i], y0 = segs[i + 1], x1 = segs[i + 2], y1 = segs[i + 3];
+    const k = ownerCluster((x0 + x1) * 0.5, (y0 + y1) * 0.5, clusters, boxes);
+    if (k >= 0) localLen[k] += Math.hypot(x1 - x0, y1 - y0);
+  }
+  const pads = [];
+  for (let k = 0; k < clusters.length; k++) {
+    const p = buildSinglePad(clusters[k], partTris, out, L1, margin, { segs, length: localLen[k] });
+    if (p) pads.push(p);
+  }
+  if (!pads.length) return null;
+
+  let maxR1 = 0, maxR2 = 0, totalCells = 0, maxHeight = 0;
+  // the readout says why Auto chose Sure hold, so it quotes the smallest foot's outline
+  const smallest = pads.reduce((m, p) => Math.min(m, p.outline), Infinity);
+  let anySure = false, anyAutoSure = false, anySmallFoot = false;
+  for (const p of pads) {
+    if (p.r1 > maxR1) maxR1 = p.r1;
+    if (p.r2 > maxR2) maxR2 = p.r2;
+    totalCells += p.cells;
+    if (p.height > maxHeight) maxHeight = p.height;
+    if (p.style === 'sure') anySure = true;
+    if (p.autoSure) anyAutoSure = true;
+    if (p.smallFoot) anySmallFoot = true;
+  }
+  return {
+    r1: maxR1, r2: maxR2, cells: totalCells, height: maxHeight,
+    points: contact.length, oval: true,
+    style: PAD.style === 'custom' ? 'custom' : (anySure ? 'sure' : 'light'),
+    autoSure: anyAutoSure, smallFoot: anySmallFoot,
+    outline: smallest, clusters: pads.length,
+  };
+}
+
+function buildSinglePad(contact, partTris, out, L1, margin, precomputedOutline) {
   let cx = 0, cy = 0;
   for (const p of contact) { cx += p[0]; cy += p[1]; }
   cx /= contact.length; cy /= contact.length;
@@ -141,7 +342,6 @@ export function buildPad(contact, partTris, out, layerH = FIN.tineH) {
     e1 = Math.max(e1, Math.abs(dx * ax + dy * ay));
     e2 = Math.max(e2, Math.abs(dx * bx + dy * by));
   }
-  const margin = PAD.style === 'custom' ? PAD.custom.margin : FIN.padMargin;
   const r1 = e1 + margin, r2 = e2 + margin;
 
   // A CONFORMING ELLIPTICAL DISC, not a boxy grid. Matthew wanted the pad to read
@@ -169,7 +369,6 @@ export function buildPad(contact, partTris, out, layerH = FIN.tineH) {
     return Math.max(0.05, Math.min(FIN.padH, low + sureGrab));
   };
   const frame = { cx, cy, ax, ay, bx, by, r1, r2 };
-  const L1 = Number.isFinite(layerH) && layerH > 0.05 ? layerH : FIN.tineH;
   // The Light pad holds by first-layer squish along the part's first-layer
   // OUTLINE, 0.12mm off. Along a cube's edge that is 80mm of contact and it held a
   // PETG print; around a part balanced on a point or a small nub (a sphere, a cone
@@ -179,7 +378,7 @@ export function buildPad(contact, partTris, out, layerH = FIN.tineH) {
   // Auto builds Sure hold and says so (pad.autoSure); otherwise Light. An explicit
   // Light or Custom is the user's call and is left alone; `smallFoot` rides along
   // so the UI can warn when that pad has a gap.
-  const outline = firstLayerOutline(partTris, L1 / 2);
+  const outline = precomputedOutline || firstLayerOutline(partTris, L1 / 2);
   const smallFoot = outline.length < PAD.minGripOutline;
   const tag = (pad) => pad && Object.assign(pad, { smallFoot, outline: outline.length });
   const light = PAD.style === 'light' || (PAD.style === 'auto' && !smallFoot);
