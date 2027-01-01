@@ -26,8 +26,9 @@ import { windowedFlange } from './resinfoot.js';
  * side there: a stretch that runs inside a full wall's stem (draw.js's mixed run), or
  * past another squat run's, would otherwise have the same section and meet it face
  * on face, flush instead of overlapping.
+ * `footShift`: the brim that far left of the line, as sweep's flange (prop/sweep.js).
  */
-export function sweepSquat(line, zBed, out, inset = null) {
+export function sweepSquat(line, zBed, out, inset = null, footShift = 0) {
   const wall = [], brim = [], crest = [], feet = [];
   const kinds = crestKinds(line);          // the interface crest's plan, null when off
   const brimTop = zBed + PROP.squatBrimH;
@@ -61,7 +62,8 @@ export function sweepSquat(line, zBed, out, inset = null) {
     ]);
     // the brim: a thin flat slab overlapping the wall's base, for plate grip
     const bw = PROP.squatBrimW - inn;
-    brim.push([P(+bw, zBed), P(+bw, brimTop), P(-bw, brimTop), P(-bw, zBed)]);
+    const B = footShift ? (o, z) => P(o - footShift, z) : P;
+    brim.push([B(+bw, zBed), B(+bw, brimTop), B(-bw, brimTop), B(-bw, zBed)]);
     feet.push({ p, sx, sy, foot: bw, sh, zBed, baseTop: brimTop });
   }
   const from = out.length;

@@ -82,11 +82,14 @@ function flangeSection(P, foot, bed, top) {
  * one -- the slicer unions them, the same overlap approach the rest of the repo
  * uses -- which keeps each section convex and sidesteps capping a T's concave
  * outline. Replaces the single cone-footed solid that read as a golf tee.
+ * `footShift`: the flange that many mm to the left of the line (from its first station to
+ * its last), the wall where it is: a foot clear of a part beside it (fins/footclear.js).
+ * It must stay under the wall: under footFor - PROP.th / 2. Not for windowed resin feet.
  */
-export function sweep(line, zBed, out, minH = PROP.minHeight, frame = null) {
+export function sweep(line, zBed, out, minH = PROP.minHeight, frame = null, footShift = 0) {
   if (frame) {
     const local = [];
-    if (!sweep(line, zBed, local, minH)) return false;
+    if (!sweep(line, zBed, local, minH, null, footShift)) return false;
     for (const p of frameSweep(local, frame)) out.push(p);
     return true;
   }
@@ -125,7 +128,7 @@ export function sweep(line, zBed, out, minH = PROP.minHeight, frame = null) {
       P(-wTop, zTop), P(-sh, zt), P(-sh, zBed),
     ]);
     // the foot: a flat slab, its own closed solid overlapping the wall's base
-    flange.push(flangeSection(P, foot, zBed, baseTop));
+    flange.push(flangeSection(footShift ? (o, z) => P(o - footShift, z) : P, foot, zBed, baseTop));
     feet.push({ p, sx, sy, foot, sh, zBed, baseTop });
     st.push({ p, sx, sy, top: zTop, ztip: zt, holeTop: ztip, tipHalf: wTop, sh, bot: zBed, botTip: baseTop, taperBot: false });
   }

@@ -57,6 +57,7 @@ import { bareAfterWedges, buildPerpFins, PERP, propServesPatch } from './wedges.
 import { buildSwayBraces } from '../sway.js';
 import { amongFins, withSwayRoom } from './swayroom.js';
 import { insidePart } from '../inside.js';
+import { clearedFoot, footLine } from './footclear.js';
 import { rimRuns } from './rimfins.js';
 import { acrossBridge } from './levelhead.js';
 import { sameWay, splitLevelPatches } from './levelpatch.js';
@@ -325,30 +326,49 @@ function layout(topo, result, rot, opts, spacing, edgeInset) {
     }
     const A = P(t0), B = P(t1), M = P((t0 + t1) / 2);
     if (![A, B, M].every((p) => Number.isFinite(p[2]))) { refuse('no surface at an end'); return; }
-    let r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M });
-    // (a line shifted sideways, or an arc's bulge, into a Keep out area the run stopped short of)
-    if (r.ok && opts.areas && trisInAreas(r.tris, opts.areas)) r = { ok: false, reason: 'in a Keep out area' };
-    // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
-    // minSpan, no taller than maxShortAspect x its actual height above plate or part floor
-    if (r.ok && lenMm < PROP.minSpan) {
-      const wallH = r.partAttached && Number.isFinite(r.height) ? r.height : Math.max(A[2], B[2], M[2]) - PROP.gap;
-      if (wallH > PROP.maxShortAspect * lenMm) r = { ok: false, reason: 'toothpick' };
-    }
-    // a wall standing on the part keeps the Side clearance from the part beside it at every
-    // station, as Auto's do (prop/attached.js clearBetween); Draw's builder checks only its
-    // ends, a hand-drawn line being kept as drawn
-    // ...and never stands inside it: a line shifted onto a face between two overlapping
-    // boxes (a ceiling block's underside over a side block) finds a surface there
-    if (r.ok && r.top.some((q, i) => {
-      const lo = r.floors?.[i] ?? 0, hi = q[2] - PROP.gap;
-      return hi - lo > 1 && insidePart(topo, rot, result.offset, q[0], q[1], (lo + hi) / 2);
-    })) r = { ok: false, reason: 'inside the part' };
-    if (r.ok && r.partAttached && r.floors) {
-      const floor = r.top.map((q, i) => [q[0], q[1], r.floors[i]]);
-      const badK = r.top.findIndex((_, k) => !clearBetween(r.top, floor, k, topo, rot, result.offset));
-      if (badK >= 0) {
-        r = { ok: false, reason: 'too close to the part beside it', blockedAt: r.top[badK] };
+    const build = (A, B, M, lenMm, footShift = 0) => {
+      let r = heldDrawnWall(A, B, tris, 0, { ...wallOpts, ...extra, through: M, footShift });
+      // (a line shifted sideways, or an arc's bulge, into a Keep out area the run stopped short of)
+      if (r.ok && opts.areas && trisInAreas(r.tris, opts.areas)) r = { ok: false, reason: 'in a Keep out area' };
+      // a short wall stays stocky (Auto's last-resort rule, PROP.maxShortAspect): under
+      // minSpan, no taller than maxShortAspect x its actual height above plate or part floor
+      if (r.ok && lenMm < PROP.minSpan) {
+        const wallH = r.partAttached && Number.isFinite(r.height) ? r.height : Math.max(A[2], B[2], M[2]) - PROP.gap;
+        if (wallH > PROP.maxShortAspect * lenMm) r = { ok: false, reason: 'toothpick' };
       }
+      // a wall standing on the part keeps the Side clearance from the part beside it at every
+      // station, as Auto's do (prop/attached.js clearBetween); Draw's builder checks only its
+      // ends, a hand-drawn line being kept as drawn
+      // ...and never stands inside it: a line shifted onto a face between two overlapping
+      // boxes (a ceiling block's underside over a side block) finds a surface there
+      if (r.ok && r.top.some((q, i) => {
+        const lo = r.floors?.[i] ?? 0, hi = q[2] - PROP.gap;
+        return hi - lo > 1 && insidePart(topo, rot, result.offset, q[0], q[1], (lo + hi) / 2);
+      })) r = { ok: false, reason: 'inside the part' };
+      if (r.ok && r.partAttached && r.floors) {
+        const floor = r.top.map((q, i) => [q[0], q[1], r.floors[i]]);
+        const badK = r.top.findIndex((_, k) => !clearBetween(r.top, floor, k, topo, rot, result.offset));
+        if (badK >= 0) {
+          r = { ok: false, reason: 'too close to the part beside it', blockedAt: r.top[badK] };
+        }
+      }
+      return r;
+    };
+    let r = build(A, B, M, lenMm);
+    // ...and so does the foot of one standing on the plate: the foot shifted off what is
+    // beside it, else the fin, or an end taken back, by what is missing (fins/footclear.js)
+    if (r.ok) {
+      r = clearedFoot((m) => {
+        const u0 = t0 + m.trim0 / len, u1 = t1 - m.trim1 / len, left = (u1 - u0) * len;
+        if (left < (extra.minLen ?? TRACED.minPiece)) return { ok: false };
+        const on = (t) => { const q = at(t), x = q[0] + m.side[0], y = q[1] + m.side[1]; return [x, y, surfAt(x, y)]; };
+        // (a fin moved sideways keeps off what its line was laid to stop short of)
+        if (m.side[0] || m.side[1]) for (let t = u0; t <= u1; t += 0.5 / len) { const q = on(t); if (inKeepOut(q) || pastCut(q[0], q[1])) return { ok: false }; }
+        const [a, b, c] = [on(u0), on(u1), on((u0 + u1) / 2)];
+        if (![a, b, c].every((q) => Number.isFinite(q[2]))) return { ok: false };
+        const w = build(a, b, c, left, m.foot);
+        return m.foot && w.ok && footLine({ top: w.top, footShift: m.foot }).some(inKeepOut) ? { ok: false } : w;
+      }, r, topo, rot, result.offset).r;
     }
     if (r.ok && r.seatingSkipped > 0 && !extra.shifted) {
       const p0 = at(t0), p1 = at(t1), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;

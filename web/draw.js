@@ -185,10 +185,12 @@ export function drawnLine(a, b, tris, step = PROP.stationStep, band = Infinity, 
 
 /**
  * Build one drawn breakaway wall. Returns `{ ok: true, tris, length, height, top }`
- * (`top`: the wall's contact line, the surface-z stations its top follows).
+ * (`top`: the wall's contact line, the surface-z stations its top follows; on a plate
+ * wall `bodyEnd`: the points of `tris` that are the wall itself, before its ribs and tines).
  * `opts.under`: follow only down-facing surfaces (drawnLine) -- the fill pass's walls;
  *   a line with none over any station is refused, "no surface found" (#475).
  * `opts.plateOnly`: never stand on the part; a line with part under it is refused (#218).
+ * `opts.footShift`: a plate wall's foot (a squat one's brim) this far left of its line (prop/sweep.js).
  * `opts.wavy`: bend the body into a wave below the tip (prop/wave.js; `wavy` says it took).
  * `opts.brace`: a wall that stands on the plate over BRACE.aspect x its length gets
  *   ribs at the plate (prop/brace.js; `braces` counts them). `opts.braceTall`: one
@@ -351,19 +353,20 @@ function drawnWallOn(a, b, tris, zBed, opts) {
   // The clicked endpoints' heights are exactly "what the user pointed at", so a
   // high clickTop with a failed sweep is the unreachable case, not a low line.
   const plateAt = out.length;
-  if (!sweep(line, zBed, out)) {
+  if (!sweep(line, zBed, out, PROP.minHeight, null, opts.footShift ?? 0)) {
     // Neither full-height wall fits. Before refusing, the two SQUAT walls a user
     // drawing by hand can still want (local issue 011) -- tried only now, so every
     // drawn wall that built before builds exactly the same:
     //   - on the part, with as little as minHeightSquat headroom (a hand just over a thigh);
     //   - on the plate, its low stations a brimmed squat stem, the tall ones the full wall.
-    const squat = squatWall(topPA, line, tris, zBed, !!opts.plateOnly, opts.layerHeight ?? PROP.tineH, opts.keepClear);
+    const squat = squatWall(topPA, line, tris, zBed, !!opts.plateOnly, opts.layerHeight ?? PROP.tineH, opts.keepClear, opts.footShift ?? 0);
     const squatCut = squat && cutRefusal(squat.tris.slice(0, squat.bodyEnd), squat.top);
     if (squatCut) return squatCut;
     if (squat) {
       out.push(...squat.tris);
+      const bodyEnd = out.length;
       const tines = withTines(squat.top, squat.partAttached ? undefined : PROP.squatBrimH);
-      return { ok: true, tris: out, length: len, height: squat.height, partAttached: squat.partAttached, seatingSkipped: squat.seatingSkipped ?? 0, anchorsSkipped: squat.anchorsSkipped ?? 0, squat: true, tines, top: squat.top };
+      return { ok: true, tris: out, length: len, height: squat.height, partAttached: squat.partAttached, seatingSkipped: squat.seatingSkipped ?? 0, anchorsSkipped: squat.anchorsSkipped ?? 0, squat: true, tines, bodyEnd, top: squat.top };
     }
     const clickTop = Math.min(a[2], b[2]) - zBed;
     if (clickTop >= PROP.minHeight + PROP.gap) {
@@ -378,9 +381,10 @@ function drawnWallOn(a, b, tris, zBed, opts) {
   let height = 0;
   for (const p of line) height = Math.max(height, p[2] - PROP.gap - zBed);
   withWave(line, line.map(() => zBed), plateAt);
+  const bodyEnd = out.length;
   const braces = withBraces(line, () => zBed);
   const tines = withTines(line);
-  return { ok: true, tris: out, length: len, height, tines, braces, ...(wave ? { wavy: true } : {}), top: line, floors: line.map(() => zBed) };
+  return { ok: true, tris: out, length: len, height, tines, braces, bodyEnd, ...(wave ? { wavy: true } : {}), top: line, floors: line.map(() => zBed) };
 }
 
 /**
@@ -391,7 +395,7 @@ function drawnWallOn(a, b, tris, zBed, opts) {
  * (sweepSquat, what Auto builds near the bed), taller runs keep the flanged wall.
  * A station under minHeightSquat still refuses the whole line. `plateOnly`: the plate only.
  */
-function squatWall(topPA, line, tris, zBed, plateOnly = false, layerHeight = PROP.tineH, keepClear = null) {
+function squatWall(topPA, line, tris, zBed, plateOnly = false, layerHeight = PROP.tineH, keepClear = null, footShift = 0) {
   if (!plateOnly && topPA && topPA.length >= PROP.minStations && underAnOverhang(topPA, tris)) {
     const floor = floorLine(topPA, tris);
     // the wall's middle, between its floor and its top, is air (on an upward slope
@@ -433,7 +437,7 @@ function squatWall(topPA, line, tris, zBed, plateOnly = false, layerHeight = PRO
     let j = i;
     while (j + 1 < line.length && tall[j + 1] === tall[i]) j++;
     if (tall[i]) {
-      if (!sweep(line.slice(i, j + 1), zBed, t)) return null;
+      if (!sweep(line.slice(i, j + 1), zBed, t, PROP.minHeight, null, footShift)) return null;
     } else {
       // a squat run reaches TWO stations into each tall neighbour: the tall sweep ends at
       // its own first/last station, so one would only meet it face to face -- the pieces
@@ -446,7 +450,7 @@ function squatWall(topPA, line, tris, zBed, plateOnly = false, layerHeight = PRO
       const seg = line.slice(from, Math.min(line.length, j + 3));
       const inn = SQUAT_INSET * (1 + squats++ % 2);
       const inset = seg.map((_, k) => (tall[from + k] ? inn : 0));
-      if (seg.length < 2 || !sweepSquat(seg, zBed, t, inset)) return null;
+      if (seg.length < 2 || !sweepSquat(seg, zBed, t, inset, footShift)) return null;
     }
     i = j + 1;
   }
