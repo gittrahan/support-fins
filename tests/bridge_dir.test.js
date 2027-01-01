@@ -3,6 +3,7 @@
 // coupon); the old longer-run rule did that on every ledge off one edge. Each case
 // is a shape PrusaSlicer was sliced on headless, with its measured bridge angle.
 import { buildTopology, analyze, fins, block, assert, loadModel } from './_util.js';
+import { solidClearance } from '../web/inside.js';
 import { sheetTurn } from '../web/fins/levelhead.js';
 
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -67,6 +68,26 @@ const traced = (tris) => {
 Deno.test('bridge direction, traced: a two-legged bridge gets fins across the leg-to-leg line', () => {
   all(traced(new Float32Array([...block(0, 28, -10, 0, 0, 27), ...block(0, 28, 14, 24, 0, 27),
                                ...block(0, 28, 0, 14, 25, 27)])), 'x', 'wide gap');
+});
+
+Deno.test('bridge direction, traced: a step under a narrow roof still leaves a crossing at midspan (#482)', () => {
+  // The roof bridges 50 mm along y. Every straight crossing passes just beside
+  // the 12 mm step, and neither side has room for a separate wall.
+  const topo = topoOf(new Float32Array([
+    ...block(-5.25, 5.25, -27, 27, 30, 33),
+    ...block(-5.25, 5.25, -27, -25, 0, 31), ...block(-5.25, 5.25, 25, 27, 0, 31),
+    ...block(1.1, 5.25, -25, 25, 0, 12),
+  ]));
+  for (const mode of ['auto', 'full']) {
+    const res = analyze(topo, 45, I);
+    const b = fins.buildFins(topo, res, I, { mode, bedPad: true, tines: true, coverage: 0.5 });
+    const crossing = b.props.find((q) => q.traced === 'fin' && [-3, 3].every((x) =>
+      q.line.some((p) => Math.abs(p[0] - x) < 0.6 && Math.abs(p[1]) < 5 && p[2] > 29)));
+    assert(crossing, `${mode}: no traced contact across the middle of the roof`);
+    const wall = crossing.triRanges.flatMap(([i, j]) => b.triangles.slice(i, j));
+    const hit = solidClearance(topo, I, res.offset, wall);
+    assert(hit && Math.abs(hit.d - 0.2) < 1e-8, `${mode}: expected a 0.2 mm gap, got ${hit?.d}`);
+  }
 });
 
 Deno.test('bridge direction, traced: a cantilever gets fins across its longer side', () => {

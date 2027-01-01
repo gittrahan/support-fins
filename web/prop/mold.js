@@ -26,7 +26,7 @@ import { surfaceZsAt } from './surface.js';
  * part over-bed degrades station-by-station to the plate with nothing special-
  * cased -- the current all-to-plate behaviour is just the everywhere-0 case.
  */
-export function floorLine(topLine, tris, margin = 1.0, mold = false) {
+export function floorLine(topLine, tris, margin = 1.0, mold = false, clearStep = false) {
   // Across the bottom's REAL width: the welded tip, or -- for a bottom lifted by
   // footGap (sweepBetween) -- the full th plus footGap past each side. Read across
   // the tip only, a th-wide bottom dug into a floor sloping across the wall; read
@@ -35,6 +35,7 @@ export function floorLine(topLine, tris, margin = 1.0, mold = false) {
   // With `mold`, it also reads along the wall (below), so the bottom sits on the
   // floor offset by footGap in every direction -- the part, dilated.
   const g = PROP.footGap, w = PROP.th / 2, t = PROP.tip / 2;
+  const alongGap = clearStep ? Math.max(g, PROP.sideClear) : g;
   const offs = g > 0 ? [-w - g, -w, -t, 0, t, w, w + g] : [-t, 0, t];
   const bot = [];
   for (let i = 0; i < topLine.length; i++) {
@@ -44,12 +45,10 @@ export function floorLine(topLine, tris, margin = 1.0, mold = false) {
     const rn = Math.hypot(rx, ry) || 1;
     const sx = ry / rn, sy = -rx / rn;      // across the wall
     const ceil = topLine[i][2] - margin;
-    // molding (moldLine), also footGap ahead and behind along the wall: the
-    // bottom keeps its gap from a floor rising along the wall too, not just
-    // straight down. Only for the bottom's SHAPE -- the plain reading is what
-    // buildPartAttached decides where walls go by (fed this one, it placed a
-    // different wall in tube X30Y60, grazing the bore)
-    const along = mold && g > 0 ? [-g, 0, g] : [0];
+    // Molding reads ahead and behind too, out to the side clearance on a
+    // turned crossing. Keep buildPartAttached's placement probes straight
+    // down (reading along the wall there grazed the bore in tube X30Y60).
+    const along = mold && g > 0 ? [-alongGap, 0, alongGap] : [0];
     const ax = rx / rn, ay = ry / rn;
     const f0 = [], fm = [];                  // straight down; and molded (with along)
     for (const o of offs) {
@@ -64,9 +63,11 @@ export function floorLine(topLine, tris, margin = 1.0, mold = false) {
       }
       f0.push(z0); fm.push(zm);
     }
-    // [2] is the plain floor every decision (and sweepBetween's headroom) uses;
-    // the molded reading only places the bottom's two sides
-    const z = Math.max(...f0);
+    // Normally the plain reading decides whether the station is on the plate.
+    // At a step the turned crossing reaches the ledge between stations. Use the
+    // same floor for the gap as for the molded sides, or the last station over
+    // air loses its footGap even though its bottom has climbed onto the ledge.
+    const z = Math.max(...(clearStep ? fm : f0));
     if (!(g > 0)) { bot.push([topLine[i][0], topLine[i][1], z]); continue; }
     bot.push([topLine[i][0], topLine[i][1], z, ...sideFloors(fm, offs, Math.max(...fm), w)]);
   }
@@ -144,9 +145,9 @@ function sideFloors(f, offs, z, w) {
  * @returns { top, floor } for sweepBetween
  */
 const MOLD_STEP = 0.25, MOLD_MIN = 0.1;
-export function moldLine(top, tris) {
+export function moldLine(top, tris, clearStep = false) {
   if (!(PROP.footGap > 0)) return { top, floor: floorLine(top, tris) };
-  let floor = floorLine(top, tris, undefined, true);
+  let floor = floorLine(top, tris, undefined, true, clearStep);
   const jump = (a, b) => Math.max(...[2, 3, 4].map((k) => Math.abs(a[k] - b[k])));
   for (let pass = 0; pass < 8; pass++) {
     const next = [];
@@ -162,7 +163,7 @@ export function moldLine(top, tris) {
     }
     if (!added) break;
     top = next;
-    floor = floorLine(top, tris, undefined, true);
+    floor = floorLine(top, tris, undefined, true, clearStep);
   }
   return { top, floor };
 }
