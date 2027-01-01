@@ -969,6 +969,36 @@
           "text": "OrcaSlicer plugin: when Support Fins isn't on in your process preset, Orca now says so and tells you how to turn it on."
         }
       ]
+    },
+    {
+      "version": "1.0.32",
+      "date": "2027-01-01",
+      "entries": [
+        {
+          "pr": 611,
+          "date": "2026-12-31",
+          "check": "clean",
+          "text": "Interface gap: with Interface material on Flat contacts, choose 0 mm to let the interface touch the part, for materials that don't bond to it such as PETG under PLA."
+        },
+        {
+          "pr": 613,
+          "date": "2026-12-31",
+          "check": "easy",
+          "text": "Export warnings now show in the \"Next in your slicer\" card. They were hidden behind the 3D view."
+        },
+        {
+          "pr": 612,
+          "date": "2026-12-31",
+          "check": "easy",
+          "text": "3MF (Keep project): the fins now stay with the model in Bambu Studio's Assemble view when the project had a saved position there (#610)."
+        },
+        {
+          "pr": 614,
+          "date": "2027-01-01",
+          "check": "clean",
+          "text": "Side clearance now applies at the foot of Auto and Full coverage fins. Some feet stood almost against the part and fused to it."
+        }
+      ]
     }
   ],
   "unreleased": []

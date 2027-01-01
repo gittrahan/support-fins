@@ -115,7 +115,7 @@
 </div>
 
 <header id="topbar">
-  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.31</small><!-- END version --></span></span>
+  <span class="brand"><img src="favicon.svg" alt="" class="brand-mark"><span class="brand-text">Support&nbsp;Fins <!-- BEGIN version (web/changelog.js writes this block) --><small class="brand-ver" title="Version" data-i18n-title="Version">v1.0.32</small><!-- END version --></span></span>
   <!-- accept: the MIME types too, and octet-stream. Android's picker matches by MIME
        and knows none of these extensions, so it greyed every model out (#237); the
        format is read from the bytes (ui/io.js), not the name. -->
@@ -1048,10 +1048,17 @@
          with the card); released entries only, the list scrolls past a few lines. -->
     <!-- BEGIN whatsnew (web/changelog.js writes this block) -->
     <details class="whatsnew-fold">
-      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.31</span></summary>
+      <summary><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.32</span></summary>
     <section id="whatsnew" class="whatsnew">
-      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.31</span></h2>
+      <h2><span data-i18n="What's new">What's new</span> <span class="ver">v1.0.32</span></h2>
       <div class="list" tabindex="0">
+        <ul>
+          <li>Side clearance now applies at the foot of Auto and Full coverage fins. Some feet stood almost against the part and fused to it.</li>
+          <li>3MF (Keep project): the fins now stay with the model in Bambu Studio's Assemble view when the project had a saved position there (#610).</li>
+          <li>Export warnings now show in the &quot;Next in your slicer&quot; card. They were hidden behind the 3D view.</li>
+          <li>Interface gap: with Interface material on Flat contacts, choose 0 mm to let the interface touch the part, for materials that don't bond to it such as PETG under PLA.</li>
+        </ul>
+        <p class="rel">v1.0.31 <span>2026-12-30</span></p>
         <ul>
           <li>OrcaSlicer plugin: when Support Fins isn't on in your process preset, Orca now says so and tells you how to turn it on.</li>
           <li>OrcaSlicer plugin: when fins, the pad or sway braces reach past the plate, a warning names the part and says which way and how far to move it.</li>
